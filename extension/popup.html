@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Save to Cove</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@500&display=swap" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    body { width: 360px; min-height: 0; padding: 16px; background-attachment: scroll; }
+    header { display: flex; align-items: center; gap: 10px; margin-bottom: 4px; }
+    header h1 { font-size: 15px; margin: 0; flex: 1; }
+    .row { display: flex; gap: 8px; margin-top: 16px; }
+    .row .btn { flex: 1; }
+    .done { text-align: center; padding: 18px 4px 4px; }
+    .done svg { width: 36px; height: 36px; fill: none; stroke: var(--primary); stroke-width: 2; }
+    .done h2 { font-size: 16px; margin: 8px 0 4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <img class="mark" src="icons/32.png" alt="" />
+    <h1>Save to Cove</h1>
+  </header>
+
+  <form id="form" hidden novalidate>
+    <label class="label" for="title">Title</label>
+    <input class="input" id="title" autocomplete="off" />
+    <label class="label" for="url">URL</label>
+    <input class="input mono" id="url" type="url" autocomplete="off" spellcheck="false" required />
+    <label class="label" for="group">Group</label>
+    <select class="input" id="group"></select>
+    <p class="hint" style="margin-top:10px">Tags, category and a preview picture are added for you.</p>
+    <div class="error" id="error" role="alert"></div>
+    <div class="row"><button type="submit" class="btn primary" id="save">Save</button></div>
+  </form>
+
+  <section class="done" id="done" hidden>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>
+    <h2>Saved</h2>
+    <p class="hint" id="done-text"></p>
+    <div class="row"><a class="btn" id="open-library" href="#" target="_blank" rel="noreferrer">Open library</a></div>
+  </section>
+
+  <section id="connect" hidden>
+    <p class="hint" style="margin:10px 0 0">Connect this browser to your Cove first.</p>
+    <div class="row"><button class="btn primary" id="connect-btn">Connect Cove</button></div>
+  </section>
+
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

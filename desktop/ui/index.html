@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cove</title>
+  <style>
+    :root {
+      --ink: hsl(204 42% 14%);
+      --muted: hsl(204 16% 38%);
+      --line: hsl(204 24% 86%);
+      --card: hsl(36 40% 98% / 0.86);
+      --primary: hsl(184 62% 30%);
+      --primary-ink: hsl(36 40% 98%);
+      --warn: hsl(18 72% 52%);
+      color-scheme: light dark;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --ink: hsl(190 30% 92%);
+        --muted: hsl(198 14% 66%);
+        --line: hsl(204 24% 26%);
+        --card: hsl(206 34% 13% / 0.82);
+        --primary: hsl(176 52% 56%);
+        --primary-ink: hsl(204 42% 10%);
+      }
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      font: 15px/1.5 "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      color: var(--ink);
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      background:
+        radial-gradient(1100px 700px at 10% -10%, hsl(22 92% 82% / .9), transparent 60%),
+        radial-gradient(900px 800px at 100% 10%, hsl(186 60% 84% / .9), transparent 60%),
+        linear-gradient(180deg, hsl(36 60% 95%), hsl(190 40% 94%));
+    }
+    @media (prefers-color-scheme: dark) {
+      body {
+        background:
+          radial-gradient(1000px 700px at 0% 0%, hsl(190 60% 22% / .8), transparent 60%),
+          radial-gradient(900px 700px at 100% 100%, hsl(22 50% 24% / .6), transparent 60%),
+          linear-gradient(180deg, hsl(206 40% 9%), hsl(200 36% 12%));
+      }
+    }
+    .card {
+      width: min(440px, 100%);
+      background: var(--card);
+      backdrop-filter: blur(24px);
+      border: 1px solid var(--line);
+      border-radius: 24px;
+      padding: 36px 32px 28px;
+      text-align: center;
+      box-shadow: 0 24px 60px -24px hsl(204 40% 20% / .35);
+    }
+    .mark { width: 52px; height: 52px; margin: 0 auto 14px; }
+    h1 { font-size: 24px; line-height: 1.2; margin: 0 0 6px; letter-spacing: -0.01em; }
+    p { margin: 0; color: var(--muted); }
+    form { margin-top: 22px; text-align: left; }
+    label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+    input {
+      width: 100%; height: 42px; padding: 0 12px; border-radius: 12px;
+      border: 1px solid var(--line); background: transparent; color: var(--ink);
+      font: 14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    input:focus { outline: 2px solid var(--primary); outline-offset: 1px; }
+    .row { display: flex; gap: 8px; margin-top: 14px; }
+    button {
+      flex: 1; height: 42px; border-radius: 12px; border: 1px solid var(--line);
+      background: transparent; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer;
+    }
+    button.primary { background: var(--primary); color: var(--primary-ink); border-color: transparent; }
+    button:disabled { opacity: .6; cursor: default; }
+    .error { color: var(--warn); font-size: 13px; margin-top: 10px; min-height: 18px; }
+    .spinner {
+      width: 22px; height: 22px; margin: 20px auto 0; border-radius: 50%;
+      border: 2px solid var(--line); border-top-color: var(--primary); animation: spin .8s linear infinite;
+    }
+    .hint { margin-top: 18px; font-size: 12px; }
+    kbd { font: 11px ui-monospace, Menlo, Consolas, monospace; border: 1px solid var(--line); border-radius: 6px; padding: 1px 5px; }
+    [hidden] { display: none !important; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+  </style>
+</head>
+<body>
+  <main class="card" aria-live="polite">
+    <svg class="mark" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="g" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse"><stop stop-color="#2E8F96"/><stop offset="1" stop-color="#1B5F70"/></linearGradient>
+        <linearGradient id="s" x1="20" y1="18" x2="44" y2="30" gradientUnits="userSpaceOnUse"><stop stop-color="#F7B58C"/><stop offset="1" stop-color="#EE8A62"/></linearGradient>
+      </defs>
+      <rect x="2" y="2" width="60" height="60" rx="18" fill="url(#g)"/>
+      <circle cx="32" cy="27" r="9" fill="url(#s)"/>
+      <path d="M10 38c6-4 10-4 15 0s10 4 15 0 10-4 14 0v12a10 10 0 0 1-10 10H20a10 10 0 0 1-10-10V38Z" fill="#E9F5F3" fill-opacity=".92"/>
+      <path d="M14 46c5-3 8-3 12 0s8 3 12 0 8-3 12 0" stroke="#2E8F96" stroke-opacity=".45" stroke-width="2" stroke-linecap="round"/>
+    </svg>
+
+    <section id="connecting">
+      <h1>Opening your Cove</h1>
+      <p id="connecting-to">Connecting…</p>
+      <div class="spinner" role="status" aria-label="Connecting"></div>
+    </section>
+
+    <section id="setup" hidden>
+      <h1 id="setup-title">Connect to your Cove</h1>
+      <p id="setup-text">Enter the address of your Cove server. You'll sign in on the next screen.</p>
+      <form id="form" novalidate>
+        <label for="server">Cove address</label>
+        <input id="server" name="server" type="url" inputmode="url" autocomplete="url" spellcheck="false" placeholder="https://your-cove.example.com" required />
+        <div class="error" id="error" role="alert"></div>
+        <div class="row">
+          <button type="button" id="retry" hidden>Try again</button>
+          <button type="submit" class="primary" id="connect">Connect</button>
+        </div>
+      </form>
+      <p class="hint">Spotlight shortcut: <kbd id="shortcut">…</kbd>. Cove stays in the tray when you close this window.</p>
+    </section>
+  </main>
+
+  <script>
+    const ipc = window.__TAURI_INTERNALS__;
+    const $ = (id) => document.getElementById(id);
+    const show = (id) => { $("connecting").hidden = id !== "connecting"; $("setup").hidden = id !== "setup"; };
+
+    async function reachable(origin) {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 8000);
+      try {
+        const res = await fetch(origin + "/api/healthz", { cache: "no-store", signal: ctrl.signal });
+        return res.ok;
+      } catch {
+        return false;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    async function open(origin) {
+      show("connecting");
+      $("connecting-to").textContent = origin.replace(/^https?:\/\//, "");
+      if (await reachable(origin)) {
+        window.location.replace(origin + "/home");
+        return;
+      }
+      $("setup-title").textContent = "Can't reach your Cove";
+      $("setup-text").textContent = "Check your connection, or change the address if your Cove has moved.";
+      $("server").value = origin;
+      $("retry").hidden = false;
+      show("setup");
+    }
+
+    $("retry").addEventListener("click", () => open($("server").value.trim()));
+
+    $("form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      $("error").textContent = "";
+      $("connect").disabled = true;
+      try {
+        const origin = await ipc.invoke("set_server_url", { url: $("server").value });
+        await open(origin);
+      } catch (err) {
+        $("error").textContent = typeof err === "string" ? err : "That address didn't work.";
+      } finally {
+        $("connect").disabled = false;
+      }
+    });
+
+    (async () => {
+      if (!ipc) { show("setup"); return; }
+      const cfg = await ipc.invoke("get_config");
+      $("shortcut").textContent = cfg.shortcut.replace("Alt", navigator.platform.includes("Mac") ? "Option" : "Alt");
+      if (cfg.serverUrl) await open(cfg.serverUrl);
+      else { show("setup"); $("server").focus(); }
+    })();
+  </script>
+</body>
+</html>

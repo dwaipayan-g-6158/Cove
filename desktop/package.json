@@ -1,0 +1,14 @@
+{
+  "name": "cove-desktop",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Tauri v2 shell for Cove (Windows + macOS). Built by GitHub Actions.",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}

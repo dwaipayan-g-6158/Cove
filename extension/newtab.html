@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>New Tab</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@500;600&display=swap" />
+  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="newtab.css" />
+</head>
+<body>
+  <header class="top">
+    <a class="brand" id="open-cove" href="#" title="Open Cove">
+      <img class="mark" src="icons/48.png" alt="" />
+      <span>Cove</span>
+    </a>
+    <label class="search glass" for="q">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" type="search" placeholder="Search your Cove… try “saved this week” or site:github.com" autocomplete="off" spellcheck="false" />
+      <kbd>/</kbd>
+    </label>
+    <button class="icon-btn" id="options" title="Extension settings" aria-label="Extension settings">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
+    </button>
+  </header>
+
+  <main class="wrap">
+    <nav class="tabs" id="tabs" role="tablist" aria-label="Groups"></nav>
+    <div class="status" id="status" role="status" aria-live="polite"></div>
+    <section class="grid" id="grid" aria-label="Speed dial"></section>
+    <section class="results glass" id="results" hidden aria-label="Search results"></section>
+
+    <section class="empty glass" id="connect" hidden>
+      <img class="mark big" src="icons/128.png" alt="" />
+      <h1>Bring your Cove to every new tab</h1>
+      <p class="hint">Connect this browser with your Cove address and a personal token from Cove → Settings → Extension &amp; tokens.</p>
+      <button class="btn primary" id="connect-btn">Connect Cove</button>
+    </section>
+  </main>
+
+  <script type="module" src="newtab.js"></script>
+</body>
+</html>

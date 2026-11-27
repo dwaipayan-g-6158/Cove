@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cove extension settings</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@500;600&display=swap" />
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    main { width: min(560px, 100% - 32px); margin: 8vh auto; }
+    .card { border-radius: 22px; padding: 28px; margin-bottom: 16px; }
+    h1 { font-size: 24px; margin: 12px 0 4px; }
+    h2 { font-size: 16px; margin: 0 0 4px; }
+    .row { display: flex; gap: 8px; margin-top: 16px; align-items: center; }
+    .check { display: flex; gap: 10px; align-items: flex-start; margin-top: 4px; }
+    .check input { margin-top: 4px; accent-color: var(--primary); }
+    ol { padding-left: 18px; margin: 10px 0 0; color: var(--muted); }
+    ol li { margin: 4px 0; }
+    .pill { display: inline-block; font: 600 11px var(--mono); padding: 3px 9px; border-radius: 999px; background: hsl(184 62% 30% / .12); color: var(--primary); }
+    .pill.off { background: hsl(204 16% 50% / .14); color: var(--muted); }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="card glass">
+      <img class="mark" src="icons/48.png" alt="" style="width:44px;height:44px" />
+      <h1>Connect Cove</h1>
+      <p class="hint">This browser talks to your Cove with a personal token. Nothing else in your browser is shared.</p>
+      <ol>
+        <li>In Cove, open Settings → Extension &amp; tokens.</li>
+        <li>Copy the server address and create a token.</li>
+        <li>Paste both here.</li>
+      </ol>
+      <form id="form" novalidate>
+        <label class="label" for="server">Cove address</label>
+        <input class="input mono" id="server" type="url" placeholder="https://your-cove.example.com" spellcheck="false" autocomplete="url" />
+        <label class="label" for="token">Personal token</label>
+        <input class="input mono" id="token" type="password" placeholder="cove_…" spellcheck="false" autocomplete="off" />
+        <div class="error" id="error" role="alert"></div>
+        <div class="row">
+          <button type="submit" class="btn primary" id="save">Connect</button>
+          <button type="button" class="btn" id="disconnect" hidden>Disconnect</button>
+          <span class="hint ok" id="status" role="status"></span>
+        </div>
+      </form>
+    </section>
+
+    <section class="card glass">
+      <h2>New tab</h2>
+      <label class="check">
+        <input type="checkbox" id="switch" />
+        <span>Switch to a tab if the link is already open<br /><span class="hint">Ctrl/Cmd-click a dial to open it in a new background tab instead.</span></span>
+      </label>
+    </section>
+
+    <section class="card glass">
+      <h2>Focus Mode <span class="pill off" id="focus-pill">off</span></h2>
+      <p class="hint" id="focus-text">Set up categories, sites and a schedule in Cove → Settings → Focus mode. This browser checks for changes every minute.</p>
+      <div class="row"><button class="btn" id="focus-sync">Check now</button></div>
+    </section>
+
+    <section class="card glass">
+      <h2>Shortcuts</h2>
+      <p class="hint">Save the current page: <span class="pill">Alt+Shift+S</span> · Save window: <span class="pill">Alt+Shift+D</span></p>
+      <div class="row"><button class="btn" id="shortcuts">Change shortcuts</button></div>
+    </section>
+  </main>
+  <script type="module" src="options.js"></script>
+</body>
+</html>
