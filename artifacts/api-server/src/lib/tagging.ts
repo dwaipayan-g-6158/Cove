@@ -61,7 +61,23 @@ export interface TagOutput {
   contentType: string;
 }
 
-export const REQUESTY_BASE_URL = "https://router.requesty.ai/v1";
+const DEFAULT_REQUESTY_BASE_URL = "https://router.requesty.ai/v1";
+
+/**
+ * Requesty endpoint, overridable with REQUESTY_BASE_URL (e.g. a regional router).
+ * Accepts "https://router.requesty.ai", ".../v1" or ".../v1/"; a bare host gets "/v1".
+ */
+export function requestyBaseUrl(): string {
+  const raw = (process.env.REQUESTY_BASE_URL ?? "").trim();
+  if (!raw) return DEFAULT_REQUESTY_BASE_URL;
+  try {
+    const u = new URL(raw);
+    const path = u.pathname.replace(/\/+$/, "").replace(/\/chat\/completions$/, "");
+    return `${u.origin}${path || "/v1"}`;
+  } catch {
+    return DEFAULT_REQUESTY_BASE_URL;
+  }
+}
 export const taggingAvailable = (): boolean => Boolean(process.env.REQUESTY_API_KEY);
 
 // ---------------------------------------------------------------- rules
@@ -277,7 +293,7 @@ async function aiTagBatch(items: TagInput[], knownTags: string[]): Promise<TagOu
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 45000);
   try {
-    const res = await fetch(`${REQUESTY_BASE_URL}/chat/completions`, {
+    const res = await fetch(`${requestyBaseUrl()}/chat/completions`, {
       method: "POST",
       signal: controller.signal,
       headers: { "content-type": "application/json", authorization: `Bearer ${key}` },

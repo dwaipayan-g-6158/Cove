@@ -9,7 +9,7 @@ Cove is a private, invite-only bookmark home in the spirit of Speed Dial 2: a vi
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate React Query hooks + Zod from `lib/api-spec/openapi.yaml` (run after every contract change).
 - `pnpm --filter @workspace/db run push` — push Drizzle schema (dev only).
 - Env/secrets: `DATABASE_URL`, `CLERK_SECRET_KEY`, `CLERK_PUBLISHABLE_KEY`, `VITE_CLERK_PUBLISHABLE_KEY`, `SESSION_SECRET`, object storage (`DEFAULT_OBJECT_STORAGE_BUCKET_ID`, `PRIVATE_OBJECT_DIR`, `PUBLIC_OBJECT_SEARCH_PATHS`).
-  - `REQUESTY_API_KEY` — platform key for AI auto-tagging on save/import (falls back to rule-based tags when missing). `COVE_TAGGING_MODEL` overrides the model (default `openai/gpt-4o-mini`).
+  - `REQUESTY_API_KEY` — platform key for AI auto-tagging on save/import (falls back to rule-based tags when missing). `COVE_TAGGING_MODEL` overrides the model (default `openai/gpt-4o-mini`). `REQUESTY_BASE_URL` overrides the endpoint for tagging and Requesty chat (default `https://router.requesty.ai/v1`; a bare host gets `/v1`).
   - `COVE_SUPERADMIN_EMAILS` — comma-separated verified emails that get the hidden, view-only `/vault` (every view is audit-logged) and bypass invites.
   - `CHROMIUM_PATH` — optional; otherwise `chromium` on PATH is used for page screenshots.
 
