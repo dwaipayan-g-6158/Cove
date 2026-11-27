@@ -11,13 +11,14 @@ import { Switch } from "@/components/ui/switch";
 import { JobProgress, PageHeader, Pill, RowSkeletons, StatCard, isJobActive, useJobPoll } from "@/components/common";
 import { ago, errMessage, invalidateLibrary } from "@/lib/cove";
 import { cn } from "@/lib/utils";
+import { IMPORT_ACCEPT, readImportFile, type ImportPayload } from "@/lib/import-file";
 
 export default function ImportPage() {
   const qc = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
   const [drag, setDrag] = useState(false);
   const [fileName, setFileName] = useState("");
-  const [parsed, setParsed] = useState<Record<string, unknown> | null>(null);
+  const [parsed, setParsed] = useState<ImportPayload | null>(null);
   const [preview, setPreview] = useState<ImportPreview | null>(null);
   const [checkLinks, setCheckLinks] = useState(true);
   const [skipDup, setSkipDup] = useState(true);
@@ -31,15 +32,15 @@ export default function ImportPage() {
   const readFile = async (f: File) => {
     setFileName(f.name); setPreview(null); setResult(null);
     try {
-      const data = JSON.parse(await f.text());
-      setParsed(data);
-      previewM.mutate({ data: { data } }, { onSuccess: setPreview, onError: (e) => toast.error(errMessage(e, "That file doesn't look like a Speed Dial 2 or Cove export")) });
-    } catch {
-      toast.error("We couldn't read that file as JSON");
+      const payload = await readImportFile(f);
+      setParsed(payload);
+      previewM.mutate({ data: payload }, { onSuccess: setPreview, onError: (e) => toast.error(errMessage(e, "That file doesn't look like a Speed Dial 2, Cove or browser bookmarks export")) });
+    } catch (e) {
+      toast.error(errMessage(e));
       setParsed(null);
     }
   };
-  const run = () => parsed && runM.mutate({ data: { data: parsed, checkLinks, skipDuplicates: skipDup } }, {
+  const run = () => parsed && runM.mutate({ data: { ...parsed, checkLinks, skipDuplicates: skipDup } }, {
     onSuccess: (r) => { setResult(r); toast.success(`${r.dialsCreated} links imported`, { description: `${r.groupsCreated} groups · safety restore point saved` }); invalidateLibrary(qc); },
     onError: (e) => toast.error(errMessage(e)),
   });
@@ -57,7 +58,7 @@ export default function ImportPage() {
 
   return (
     <div className="mx-auto max-w-4xl">
-      <PageHeader eyebrow="Bring it all aboard" title={<>Import & <span className="font-serif-i font-normal text-primary">export</span></>} sub="Move in from Speed Dial 2 (or another Cove) in one go. Your groups come along; pictures, tags and link checks follow in the background." actions={<Button variant="outline" className="glass" onClick={doExport} disabled={exp.isFetching} data-testid="button-export"><Icon icon={exp.isFetching ? "lucide:loader-circle" : "lucide:download"} className={exp.isFetching ? "animate-spin" : ""} />Export my library</Button>} />
+      <PageHeader eyebrow="Bring it all aboard" title={<>Import & <span className="font-serif-i font-normal text-primary">export</span></>} sub="Move in from Speed Dial 2, Chrome, Edge, Firefox or another Cove in one go. Your groups come along; pictures, tags and link checks follow in the background." actions={<Button variant="outline" className="glass" onClick={doExport} disabled={exp.isFetching} data-testid="button-export"><Icon icon={exp.isFetching ? "lucide:loader-circle" : "lucide:download"} className={exp.isFetching ? "animate-spin" : ""} />Export my library</Button>} />
 
       <motion.div
         onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
@@ -68,10 +69,10 @@ export default function ImportPage() {
         className={cn("glass flex cursor-pointer flex-col items-center justify-center rounded-3xl border-2 border-dashed px-6 py-14 text-center transition-colors", drag ? "border-primary bg-primary/5" : "border-border/80 hover:border-primary/40")}
         data-testid="dropzone-import"
       >
-        <input ref={fileRef} type="file" accept=".json,application/json" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) readFile(f); e.target.value = ""; }} data-testid="input-import-file" />
+        <input ref={fileRef} type="file" accept={IMPORT_ACCEPT} className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) readFile(f); e.target.value = ""; }} data-testid="input-import-file" />
         <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-primary/15 to-dawn/20 text-primary"><Icon icon="lucide:file-json-2" className="h-6 w-6" /></div>
         <div className="font-display text-lg font-semibold">{fileName || "Drop your export here"}</div>
-        <p className="mt-1 text-sm text-muted-foreground">In Speed Dial 2: Settings, Backup, Export. Then drop the .json file here or click to choose.</p>
+        <p className="mt-1 max-w-lg text-sm text-muted-foreground">Speed Dial 2: Settings, Backup, Export (.json). Chrome or Edge: Bookmarks manager, ⋮ menu, Export bookmarks (.html). Firefox: Bookmarks, Manage bookmarks, Import and Backup, Export to HTML. Drop the file here or click to choose.</p>
       </motion.div>
 
       {previewM.isPending && <div className="mt-6"><RowSkeletons n={3} /></div>}

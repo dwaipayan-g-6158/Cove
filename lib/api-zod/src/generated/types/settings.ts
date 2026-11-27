@@ -7,6 +7,7 @@
  */
 import type { AiStatus } from './aiStatus';
 import type { FocusSettings } from './focusSettings';
+import type { SettingsDensity } from './settingsDensity';
 import type { SettingsSortMode } from './settingsSortMode';
 import type { SettingsThemeMode } from './settingsThemeMode';
 import type { SettingsTileSize } from './settingsTileSize';
@@ -38,12 +39,15 @@ export interface Settings {
      */
   columns: number;
   tileSize: SettingsTileSize;
+  density: SettingsDensity;
   compactLayout: boolean;
   sortMode: SettingsSortMode;
   showTitles: boolean;
   openInNewTab: boolean;
   /** Desktop global shortcut, e.g. "CommandOrControl+Space" */
   spotlightShortcut: string;
+  /** The first-run welcome has been completed or skipped */
+  onboarded: boolean;
   focus: FocusSettings;
   ai: AiStatus;
 }

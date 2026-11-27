@@ -34,15 +34,20 @@ export function Thumb({
       {showThumb ? (
         <img src={thumbnailUrl!} alt="" loading="lazy" onError={() => setThumbOk(false)} className="absolute inset-0 h-full w-full object-cover object-top" />
       ) : (
-        <div className="absolute inset-0 flex items-center justify-center dark:brightness-[.55]">
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 dark:brightness-[.55]">
           {faviconUrl && favOk ? (
             <img src={faviconUrl} alt="" onError={() => setFavOk(false)} className="h-10 w-10 rounded-xl bg-white/70 p-1.5 shadow-sm" />
           ) : (
             <span className="font-display text-4xl font-semibold text-[hsl(204_42%_14%/.55)]">{letter}</span>
           )}
+          {pending && (
+            <span className="flex max-w-[85%] items-center gap-1 truncate rounded-full bg-white/55 px-2 py-0.5 text-[10px] font-medium text-[hsl(204_42%_14%/.7)]">
+              <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-[hsl(204_42%_14%/.5)]" />
+              <span className="truncate">{domain}</span>
+            </span>
+          )}
         </div>
       )}
-      {pending && !showThumb && <div className="shimmer absolute inset-0" />}
     </div>
   );
 }

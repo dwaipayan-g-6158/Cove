@@ -4,6 +4,7 @@ import publicRouter from "./public";
 import { invitesRouter, meRouter, publicInviteRouter } from "./me";
 import vaultRouter from "./vault";
 import groupsRouter from "./groups";
+import workspacesRouter from "./workspaces";
 import dialsRouter from "./dials";
 import libraryRouter from "./library";
 import collectionsRouter from "./collections";
@@ -34,6 +35,7 @@ router.use(async (req: Request, _res: Response, next: NextFunction) => {
   if (req.method !== "GET" && !req.path.endsWith("/visit")) await maybeAutoSnapshot(req.coveUser!.id);
   next();
 });
+router.use(workspacesRouter);
 router.use(groupsRouter);
 router.use(dialsRouter);
 router.use(libraryRouter);

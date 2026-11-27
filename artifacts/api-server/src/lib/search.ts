@@ -214,6 +214,7 @@ const FIELDS: Array<{ name: string; weight: number; get: (d: Dial) => string }> 
   { name: "domain", weight: 2.2, get: (d) => d.domain },
   { name: "tags", weight: 2, get: (d) => d.tags.join(" ") },
   { name: "category", weight: 1.2, get: (d) => `${d.category ?? ""} ${d.contentType ?? ""}` },
+  { name: "notes", weight: 1.8, get: (d) => d.notes ?? "" },
   { name: "description", weight: 1, get: (d) => d.description ?? "" },
   { name: "url", weight: 1, get: (d) => d.url.replace(/^https?:\/\//, "") },
   { name: "content", weight: 0.5, get: (d) => (d.pageText ?? "").slice(0, 1500) },

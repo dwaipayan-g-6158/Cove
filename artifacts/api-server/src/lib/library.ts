@@ -11,6 +11,7 @@ import {
   type Group,
 } from "@workspace/db";
 import { verifyUnlockToken } from "./crypto";
+import { activeWorkspaceId } from "./workspaces";
 
 export type ActivityKind =
   | "added"
@@ -47,16 +48,17 @@ export function visibleDialFilter(hidden: number[]) {
 }
 
 export async function ensureDefaultGroup(userId: string): Promise<Group> {
+  const ws = await activeWorkspaceId(userId);
   const [first] = await db
     .select()
     .from(groupsTable)
-    .where(eq(groupsTable.userId, userId))
+    .where(and(eq(groupsTable.userId, userId), eq(groupsTable.workspaceId, ws)))
     .orderBy(asc(groupsTable.position), asc(groupsTable.id))
     .limit(1);
   if (first) return first;
   const [created] = await db
     .insert(groupsTable)
-    .values({ userId, name: "Home", icon: "lucide:house", position: 0 })
+    .values({ userId, workspaceId: ws, name: "Home", icon: "lucide:house", position: 0 })
     .returning();
   return created!;
 }
@@ -100,10 +102,12 @@ export function serializeDial(d: Dial, groupName: string | null, collectionIds: 
     url: d.url,
     title: d.title,
     description: d.description,
+    notes: d.notes,
+    inbox: d.inbox,
     domain: d.domain,
     faviconUrl: d.faviconUrl,
     thumbnailUrl: d.thumbnailUrl,
-    thumbnailSource: d.thumbnailSource as "og" | "screenshot" | "favicon" | "none",
+    thumbnailSource: d.thumbnailSource as "og" | "screenshot" | "favicon" | "custom" | "upload" | "none",
     category: d.category,
     contentType: d.contentType,
     tags: d.tags,
@@ -144,6 +148,7 @@ export async function serializeGroups(rows: Group[]) {
 export function serializeGroup(g: Group, dialCount: number) {
   return {
     id: g.id,
+    workspaceId: g.workspaceId,
     name: g.name,
     color: g.color,
     icon: g.icon,

@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   useCreateDial, usePreviewUrl, useCreateDialsBulk, useGetDial, getGetDialQueryKey, useUpdateDial, useRefreshDial,
-  useDeleteDial, useListGroups, useListCollections, useBulkDialAction, type UrlPreview, type Dial,
+  useListGroups, useListCollections, useBulkDialAction, useSetDialThumbnail, type UrlPreview, type Dial,
 } from "@workspace/api-client-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
@@ -16,6 +16,81 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Confirm, Favicon, HealthBadge, Pill, Thumb } from "@/components/common";
 import { ago, errMessage, invalidateLibrary, useDebounced, useOpenDial } from "@/lib/cove";
+import { deleteWithUndo } from "@/lib/undo";
+import { cn } from "@/lib/utils";
+
+const MAX_UPLOAD = 5 * 1024 * 1024;
+const THUMB_SOURCES = [
+  { id: "favicon", label: "Site icon", icon: "lucide:globe" },
+  { id: "capture", label: "Capture page", icon: "lucide:camera" },
+  { id: "url", label: "Image link", icon: "lucide:link" },
+  { id: "upload", label: "Upload", icon: "lucide:upload" },
+] as const;
+
+/** Change a tile's picture: the site's icon, a fresh capture of the page, an image address, or an uploaded image. */
+function ThumbnailEditor({ dial }: { dial: Dial }) {
+  const qc = useQueryClient();
+  const setThumb = useSetDialThumbnail();
+  const [mode, setMode] = useState<"url" | null>(null);
+  const [imageUrl, setImageUrl] = useState("");
+  const [busy, setBusy] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const current = dial.thumbnailSource === "screenshot" ? "capture" : dial.thumbnailSource === "custom" ? "url" : dial.thumbnailSource;
+
+  const run = (source: "favicon" | "capture" | "url" | "upload", extra: { imageUrl?: string; data?: string } = {}) => {
+    setBusy(source);
+    setThumb.mutate({ id: dial.id, data: { source, ...extra } }, {
+      onSuccess: (d) => {
+        qc.setQueryData(getGetDialQueryKey(d.id), d);
+        invalidateLibrary(qc);
+        toast.success("Picture updated");
+        setMode(null); setImageUrl("");
+      },
+      onError: (e) => toast.error(errMessage(e, "Couldn't change the picture")),
+      onSettled: () => setBusy(null),
+    });
+  };
+  const onFile = (f: File | undefined) => {
+    if (!f) return;
+    if (!/^image\/(png|jpe?g|webp|gif)$/i.test(f.type)) { toast.error("Choose a PNG, JPEG, WebP or GIF image."); return; }
+    if (f.size > MAX_UPLOAD) { toast.error("That image is larger than 5 MB."); return; }
+    const r = new FileReader();
+    r.onload = () => run("upload", { data: String(r.result) });
+    r.readAsDataURL(f);
+  };
+
+  return (
+    <div className="space-y-2">
+      <Label>Picture</Label>
+      <div className="grid grid-cols-4 gap-1.5">
+        {THUMB_SOURCES.map((o) => (
+          <button
+            key={o.id}
+            type="button"
+            disabled={!!busy}
+            onClick={() => (o.id === "url" ? setMode(mode === "url" ? null : "url") : o.id === "upload" ? fileRef.current?.click() : run(o.id))}
+            className={cn(
+              "flex flex-col items-center gap-1 rounded-xl border px-1 py-2 text-[11px] font-medium transition hover:border-primary/50 hover:bg-primary/5 disabled:opacity-60",
+              (current === o.id || mode === o.id) && "border-primary bg-primary/5 text-primary",
+            )}
+            data-testid={`button-thumb-${o.id}`}
+          >
+            <Icon icon={busy === o.id ? "lucide:loader-circle" : o.icon} className={cn("h-4 w-4", busy === o.id && "animate-spin")} />
+            {o.label}
+          </button>
+        ))}
+      </div>
+      <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp,image/gif" className="hidden" onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ""; }} data-testid="input-thumb-file" />
+      {mode === "url" && (
+        <div className="flex gap-2">
+          <Input autoFocus value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} onKeyDown={(e) => e.key === "Enter" && imageUrl.trim() && run("url", { imageUrl: imageUrl.trim() })} placeholder="https://…/image.png" className="font-mono text-xs" data-testid="input-thumb-url" />
+          <Button size="sm" onClick={() => run("url", { imageUrl: imageUrl.trim() })} disabled={!imageUrl.trim() || !!busy} data-testid="button-thumb-url-save">Use</Button>
+        </div>
+      )}
+      {busy === "capture" && <p className="text-xs text-muted-foreground">Opening the page and taking a picture. This takes a few seconds.</p>}
+    </div>
+  );
+}
 
 const normalize = (u: string) => (/^[a-z]+:\/\//i.test(u.trim()) ? u.trim() : `https://${u.trim()}`);
 
@@ -181,17 +256,15 @@ export function DialDrawer({ id, onOpenChange }: { id: number | null; onOpenChan
   const { data: groups } = useListGroups();
   const update = useUpdateDial();
   const refresh = useRefreshDial();
-  const del = useDeleteDial();
   const openDial = useOpenDial();
-  const [form, setForm] = useState({ title: "", url: "", description: "", tags: "", category: "", contentType: "", groupId: "none" });
-  const [confirm, setConfirm] = useState(false);
+  const [form, setForm] = useState({ title: "", url: "", description: "", notes: "", tags: "", category: "", contentType: "", groupId: "none" });
   const initFor = useRef<number | null>(null);
 
   useEffect(() => {
     if (dial && initFor.current !== dial.id) {
       initFor.current = dial.id;
       setForm({
-        title: dial.title, url: dial.url, description: dial.description ?? "", tags: dial.tags.join(", "),
+        title: dial.title, url: dial.url, description: dial.description ?? "", notes: dial.notes ?? "", tags: dial.tags.join(", "),
         category: dial.category ?? "", contentType: dial.contentType ?? "", groupId: dial.groupId ? String(dial.groupId) : "none",
       });
     }
@@ -204,8 +277,10 @@ export function DialDrawer({ id, onOpenChange }: { id: number | null; onOpenChan
       id: dial.id,
       data: {
         title: form.title.trim() || dial.title, url: form.url.trim() || dial.url, description: form.description.trim() || null,
+        notes: form.notes.trim() || null,
         tags: form.tags.split(",").map((t) => t.trim()).filter(Boolean), category: form.category.trim() || null,
-        contentType: form.contentType.trim() || null, groupId: form.groupId === "none" ? null : Number(form.groupId),
+        contentType: form.contentType.trim() || null,
+        ...(form.groupId !== (dial.groupId ? String(dial.groupId) : "none") ? { groupId: form.groupId === "none" ? null : Number(form.groupId) } : {}),
       },
     }, {
       onSuccess: (d) => { qc.setQueryData(getGetDialQueryKey(d.id), d); invalidateLibrary(qc); toast.success("Saved"); },
@@ -219,10 +294,11 @@ export function DialDrawer({ id, onOpenChange }: { id: number | null; onOpenChan
   const togglePin = () => dial && update.mutate({ id: dial.id, data: { pinned: !dial.pinned } }, {
     onSuccess: (d) => { qc.setQueryData(getGetDialQueryKey(d.id), d); invalidateLibrary(qc); toast.success(d.pinned ? "Pinned" : "Unpinned"); },
   });
-  const doDelete = () => dial && del.mutate({ id: dial.id }, {
-    onSuccess: () => { toast.success("Deleted", { description: dial.title }); invalidateLibrary(qc); onOpenChange(false); },
-    onError: (e) => toast.error(errMessage(e)),
-  });
+  const doDelete = () => {
+    if (!dial) return;
+    deleteWithUndo(qc, [dial.id], `Deleted “${dial.title}”`);
+    onOpenChange(false);
+  };
   const set = (k: keyof typeof form) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
   return (
@@ -250,7 +326,7 @@ export function DialDrawer({ id, onOpenChange }: { id: number | null; onOpenChan
                 <Button size="sm" onClick={() => openDial(dial)} data-testid="button-drawer-open"><Icon icon="lucide:arrow-up-right" />Open</Button>
                 <Button size="sm" variant="outline" onClick={togglePin} data-testid="button-drawer-pin"><Icon icon={dial.pinned ? "lucide:pin-off" : "lucide:pin"} />{dial.pinned ? "Unpin" : "Pin"}</Button>
                 <Button size="sm" variant="outline" onClick={doRefresh} disabled={refresh.isPending} data-testid="button-drawer-refresh"><Icon icon="lucide:refresh-cw" className={refresh.isPending ? "animate-spin" : ""} />Refresh</Button>
-                <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setConfirm(true)} data-testid="button-drawer-delete"><Icon icon="lucide:trash-2" />Delete</Button>
+                <Button size="sm" variant="ghost" className="text-destructive" onClick={doDelete} data-testid="button-drawer-delete"><Icon icon="lucide:trash-2" />Delete</Button>
               </div>
               <div className="grid grid-cols-3 gap-2 text-center">
                 {[["Visits", dial.visitCount], ["Last open", ago(dial.lastVisitedAt)], ["Saved", ago(dial.createdAt)]].map(([l, v]) => (
@@ -258,9 +334,15 @@ export function DialDrawer({ id, onOpenChange }: { id: number | null; onOpenChan
                 ))}
               </div>
               <div className="space-y-3">
+                <ThumbnailEditor dial={dial} />
                 <div className="space-y-1"><Label>Title</Label><Input value={form.title} onChange={set("title")} data-testid="input-edit-title" /></div>
                 <div className="space-y-1"><Label>URL</Label><Input value={form.url} onChange={set("url")} className="font-mono text-xs" data-testid="input-edit-url" /></div>
-                <div className="space-y-1"><Label>Note</Label><Textarea value={form.description} onChange={set("description")} rows={3} data-testid="input-edit-description" /></div>
+                <div className="space-y-1">
+                  <Label>Your notes</Label>
+                  <Textarea value={form.notes} onChange={set("notes")} rows={3} placeholder="Why you saved it, login hints, what to read first…" data-testid="input-edit-notes" />
+                  <p className="text-[11px] text-muted-foreground">Shown when you hover the tile. Spotlight and the Assistant search them too.</p>
+                </div>
+                <div className="space-y-1"><Label>Description</Label><Textarea value={form.description} onChange={set("description")} rows={2} data-testid="input-edit-description" /></div>
                 <div className="space-y-1"><Label>Tags</Label><Input value={form.tags} onChange={set("tags")} placeholder="design, reading" data-testid="input-edit-tags" /></div>
                 <div className="grid grid-cols-2 gap-2">
                   <div className="space-y-1"><Label>Category</Label><Input value={form.category} onChange={set("category")} data-testid="input-edit-category" /></div>
@@ -271,7 +353,7 @@ export function DialDrawer({ id, onOpenChange }: { id: number | null; onOpenChan
                   <Select value={form.groupId} onValueChange={(v) => setForm((f) => ({ ...f, groupId: v }))}>
                     <SelectTrigger data-testid="select-edit-group"><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="none">No group</SelectItem>
+                      <SelectItem value="none">{dial.inbox ? "Inbox" : "No group (library only)"}</SelectItem>
                       {groups?.map((g) => <SelectItem key={g.id} value={String(g.id)}>{g.name}</SelectItem>)}
                     </SelectContent>
                   </Select>
@@ -283,7 +365,6 @@ export function DialDrawer({ id, onOpenChange }: { id: number | null; onOpenChan
             </div>
           </div>
         )}
-        <Confirm open={confirm} onOpenChange={setConfirm} title="Delete this link?" body={dial?.title} onConfirm={doDelete} />
       </SheetContent>
     </Sheet>
   );

@@ -21,6 +21,10 @@ domain?: string;
 collectionId?: number;
 health?: HealthStatusValue;
 pinned?: boolean;
+/**
+ * true = only Inbox links, false = exclude them
+ */
+inbox?: boolean;
 sort?: DialSort;
 /**
  * @minimum 1

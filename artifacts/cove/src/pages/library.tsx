@@ -13,10 +13,11 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { Confirm, EmptyState, ErrorState, Favicon, HealthBadge, PageHeader, Pill, StatCard, Thumb, TileSkeletons, RowSkeletons } from "@/components/common";
+import { EmptyState, ErrorState, Favicon, HealthBadge, PageHeader, Pill, StatCard, Thumb, TileSkeletons, RowSkeletons } from "@/components/common";
 import { CollectionPickDialog, DialDrawer, MoveDialog } from "@/components/dial-dialogs";
 import { HEALTH_META, ago, errMessage, invalidateLibrary, useDebounced, useOpenDial } from "@/lib/cove";
 import { cn } from "@/lib/utils";
+import { deleteWithUndo, usePendingDeletes } from "@/lib/undo";
 
 type View = "grid" | "list" | "table" | "gallery";
 type Filters = { tags: string[]; category?: string; contentType?: string; domain?: string; health?: string; groupId?: number; collectionId?: number };
@@ -112,7 +113,7 @@ export default function LibraryPage() {
   const [col, setCol] = useState<{ ids: number[]; remove?: boolean } | null>(null);
   const [tagDlg, setTagDlg] = useState<"add" | "remove" | null>(null);
   const [tagsOpen, setTagsOpen] = useState(false);
-  const [confirmDel, setConfirmDel] = useState(false);
+  const deleting = usePendingDeletes();
   const [showFacets, setShowFacets] = useState(false);
 
   const params: ListDialsParams = useMemo(() => ({
@@ -126,7 +127,7 @@ export default function LibraryPage() {
   const bulk = useBulkDialAction();
   const openDial = useOpenDial();
 
-  const dials = dialsQ.data?.items ?? [];
+  const dials = (dialsQ.data?.items ?? []).filter((d) => !deleting.has(d.id));
   const total = dialsQ.data?.total ?? 0;
   const toggleTag = (t: string) => setF((x) => ({ ...x, tags: x.tags.includes(t) ? x.tags.filter((y) => y !== t) : [...x.tags, t] }));
   const pick = <K extends keyof Filters>(k: K, v: Filters[K]) => setF((x) => ({ ...x, [k]: x[k] === v ? undefined : v }));
@@ -268,7 +269,7 @@ export default function LibraryPage() {
             <Button size="sm" variant="ghost" onClick={() => run("pin")} data-testid="button-bulk-pin"><Icon icon="lucide:pin" /></Button>
             <Button size="sm" variant="ghost" onClick={() => run("recheck_health")} data-testid="button-bulk-recheck"><Icon icon="lucide:heart-pulse" />Recheck</Button>
             <Button size="sm" variant="ghost" onClick={() => run("re_enrich")} data-testid="button-bulk-reenrich"><Icon icon="lucide:sparkles" />Re-read</Button>
-            <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setConfirmDel(true)} data-testid="button-bulk-delete"><Icon icon="lucide:trash-2" /></Button>
+            <Button size="sm" variant="ghost" className="text-destructive" onClick={() => { deleteWithUndo(qc, ids, `Deleted ${ids.length} link${ids.length === 1 ? "" : "s"}`); setSel(new Set()); }} data-testid="button-bulk-delete"><Icon icon="lucide:trash-2" /></Button>
             <Button size="sm" variant="ghost" onClick={() => setSel(new Set())} data-testid="button-bulk-clear"><Icon icon="lucide:x" /></Button>
           </motion.div>
         )}
@@ -279,7 +280,6 @@ export default function LibraryPage() {
       {col && <CollectionPickDialog ids={col.ids} remove={col.remove} open onOpenChange={(o) => !o && setCol(null)} onDone={() => setSel(new Set())} />}
       <TagInputDialog title={tagDlg === "remove" ? "Remove tags" : "Add tags"} open={!!tagDlg} onOpenChange={(o) => !o && setTagDlg(null)} onSubmit={(t) => run(tagDlg === "remove" ? "remove_tags" : "add_tags", t)} />
       <TagsDialog open={tagsOpen} onOpenChange={setTagsOpen} />
-      <Confirm open={confirmDel} onOpenChange={setConfirmDel} title={`Delete ${sel.size} links?`} body="You can bring them back from a restore point." onConfirm={() => run("delete")} />
     </div>
   );
 }

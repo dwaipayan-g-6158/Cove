@@ -9,7 +9,9 @@ import type { ImportInputData } from './importInputData';
 
 export interface ImportInput {
   /** Parsed contents of a Speed Dial 2 .json export (or a Cove export) */
-  data: ImportInputData;
+  data?: ImportInputData;
+  /** Contents of a browser bookmarks export (bookmarks.html from Chrome, Edge, Firefox, Safari or Brave) */
+  html?: string;
   /** Check each link after import (default true) */
   checkLinks?: boolean;
   /** Skip URLs already in the library (default true) */

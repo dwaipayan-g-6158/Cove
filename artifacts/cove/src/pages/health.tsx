@@ -4,14 +4,16 @@ import { motion } from "framer-motion";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
-  useGetHealthReport, getGetHealthReportQueryKey, useStartHealthCheck, useUpdateDial, useDeleteDial, type Dial, type HealthCounts,
+  useGetHealthReport, getGetHealthReportQueryKey, useStartHealthCheck, useUpdateDial, type Dial, type HealthCounts,
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Confirm, EmptyState, ErrorState, Favicon, HealthBadge, JobProgress, PageHeader, RowSkeletons, isJobActive, useJobPoll } from "@/components/common";
+import { EmptyState, ErrorState, Favicon, HealthBadge, JobProgress, PageHeader, RowSkeletons, isJobActive, useJobPoll } from "@/components/common";
 import { MoveDialog } from "@/components/dial-dialogs";
 import { HEALTH_META, ago, errMessage, invalidateLibrary, useOpenDial } from "@/lib/cove";
 import { cn } from "@/lib/utils";
+import { deleteWithUndo, usePendingDeletes } from "@/lib/undo";
+import { DuplicatesSection } from "@/components/duplicates";
 
 function ScoreRing({ score }: { score: number }) {
   const r = 70, c = 2 * Math.PI * r;
@@ -35,12 +37,11 @@ export default function HealthPage() {
   const report = useGetHealthReport();
   const start = useStartHealthCheck();
   const update = useUpdateDial();
-  const del = useDeleteDial();
   const openDial = useOpenDial();
   const [jobId, setJobId] = useState<number | null>(null);
   const [sel, setSel] = useState<Set<number>>(new Set());
   const [filter, setFilter] = useState<string | null>(null);
-  const [delDial, setDelDial] = useState<Dial | null>(null);
+  const deleting = usePendingDeletes();
   const [moveIds, setMoveIds] = useState<number[] | null>(null);
 
   const activeId = jobId ?? (isJobActive(report.data?.activeJob) ? report.data!.activeJob!.id : null);
@@ -62,7 +63,7 @@ export default function HealthPage() {
 
   if (report.isError) return <ErrorState onRetry={() => report.refetch()} />;
   const r = report.data;
-  const issues = (r?.issues ?? []).filter((d) => !filter || d.healthStatus === filter);
+  const issues = (r?.issues ?? []).filter((d) => !deleting.has(d.id) && (!filter || d.healthStatus === filter));
   const keys: (keyof HealthCounts)[] = ["ok", "redirected", "broken", "blocked", "unreadable", "timeout", "unchecked"];
 
   return (
@@ -128,14 +129,14 @@ export default function HealthPage() {
                 {d.finalUrl && d.finalUrl !== d.url && <Button size="sm" variant="outline" onClick={() => fixUrl(d)} data-testid={`button-fix-url-${d.id}`}><Icon icon="lucide:wand-sparkles" />Use new URL</Button>}
                 <Button size="sm" variant="ghost" onClick={() => run([d.id])} data-testid={`button-recheck-${d.id}`}><Icon icon="lucide:refresh-cw" /></Button>
                 <Button size="sm" variant="ghost" onClick={() => setMoveIds([d.id])} data-testid={`button-move-${d.id}`}><Icon icon="lucide:folder-input" /></Button>
-                <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setDelDial(d)} data-testid={`button-delete-${d.id}`}><Icon icon="lucide:trash-2" /></Button>
+                <Button size="sm" variant="ghost" className="text-destructive" onClick={() => deleteWithUndo(qc, [d.id], `Deleted “${d.title}”`, () => qc.invalidateQueries({ queryKey: getGetHealthReportQueryKey() }))} data-testid={`button-delete-${d.id}`}><Icon icon="lucide:trash-2" /></Button>
               </div>
             </motion.div>
           ))}
         </div>
       )}
       {moveIds && <MoveDialog ids={moveIds} open onOpenChange={(o) => !o && setMoveIds(null)} onDone={() => setSel(new Set())} />}
-      <Confirm open={!!delDial} onOpenChange={(o) => !o && setDelDial(null)} title="Let this one go?" body={delDial?.title} onConfirm={() => delDial && del.mutate({ id: delDial.id }, { onSuccess: () => { toast.success("Deleted"); invalidateLibrary(qc); } })} />
+      <DuplicatesSection />
     </div>
   );
 }

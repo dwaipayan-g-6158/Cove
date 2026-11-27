@@ -7,6 +7,8 @@
  */
 
 export interface GroupUpdate {
+  /** Move the group to another workspace */
+  workspaceId?: number;
   /**
      * @minLength 1
      * @maxLength 80

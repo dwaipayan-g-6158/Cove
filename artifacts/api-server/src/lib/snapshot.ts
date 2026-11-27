@@ -7,14 +7,30 @@ import {
   groupsTable,
   restorePointsTable,
   userSettingsTable,
+  workspacesTable,
   type RestorePointRow,
 } from "@workspace/db";
 import { getSettingsRow } from "./settings";
+import { listWorkspaceRows } from "./workspaces";
 import { canonicalUrl } from "./urls";
 import { logger } from "./logger";
 
+export interface SnapshotWorkspace {
+  ref: number;
+  name: string;
+  icon: string | null;
+  color: string | null;
+  position: number;
+  backgroundLight: string | null;
+  backgroundDark: string | null;
+  autoStart: string | null;
+  autoEnd: string | null;
+  autoDays: number[];
+}
+
 export interface SnapshotGroup {
   ref: number;
+  workspaceRef?: number | null;
   name: string;
   color: string | null;
   icon: string | null;
@@ -31,6 +47,8 @@ export interface SnapshotDial {
   title: string;
   titleLocked: boolean;
   description: string | null;
+  notes?: string | null;
+  inbox?: boolean;
   faviconUrl: string | null;
   thumbnailUrl: string | null;
   thumbnailSource: string;
@@ -63,6 +81,7 @@ export interface Snapshot {
   version: 1;
   exportedAt: string;
   settings: Record<string, unknown>;
+  workspaces?: SnapshotWorkspace[];
   groups: SnapshotGroup[];
   dials: SnapshotDial[];
   collections: SnapshotCollection[];
@@ -71,6 +90,7 @@ export interface Snapshot {
 export type Counts = { groups: number; dials: number; collections: number; tags: number };
 
 export async function buildSnapshot(userId: string, opts: { forExport?: boolean } = {}): Promise<Snapshot> {
+  const workspaces = await listWorkspaceRows(userId);
   const groups = await db.select().from(groupsTable).where(eq(groupsTable.userId, userId)).orderBy(asc(groupsTable.position));
   const dials = await db.select().from(dialsTable).where(eq(dialsTable.userId, userId)).orderBy(asc(dialsTable.position));
   const collections = await db.select().from(collectionsTable).where(eq(collectionsTable.userId, userId));
@@ -91,8 +111,21 @@ export async function buildSnapshot(userId: string, opts: { forExport?: boolean 
     version: 1,
     exportedAt: new Date().toISOString(),
     settings: settings.prefs ?? {},
+    workspaces: workspaces.map((w) => ({
+      ref: w.id,
+      name: w.name,
+      icon: w.icon,
+      color: w.color,
+      position: w.position,
+      backgroundLight: w.backgroundLight,
+      backgroundDark: w.backgroundDark,
+      autoStart: w.autoStart,
+      autoEnd: w.autoEnd,
+      autoDays: w.autoDays,
+    })),
     groups: groups.map((g) => ({
       ref: g.id,
+      workspaceRef: g.workspaceId,
       name: g.name,
       color: g.color,
       icon: g.icon,
@@ -106,6 +139,8 @@ export async function buildSnapshot(userId: string, opts: { forExport?: boolean 
       title: d.title,
       titleLocked: d.titleLocked,
       description: d.description,
+      notes: d.notes,
+      inbox: d.inbox,
       faviconUrl: d.faviconUrl,
       thumbnailUrl: d.thumbnailUrl,
       thumbnailSource: d.thumbnailSource,
@@ -205,6 +240,18 @@ export async function applySnapshot(userId: string, snap: Snapshot): Promise<num
     await tx.delete(collectionsTable).where(eq(collectionsTable.userId, userId));
     await tx.delete(dialsTable).where(eq(dialsTable.userId, userId));
     await tx.delete(groupsTable).where(eq(groupsTable.userId, userId));
+    await tx.delete(workspacesTable).where(eq(workspacesTable.userId, userId));
+
+    const wsMap = new Map<number, number>();
+    const wsList = snap.workspaces?.length
+      ? snap.workspaces
+      : [{ ref: -1, name: "Personal", icon: "lucide:house", color: null, position: 0, backgroundLight: null, backgroundDark: null, autoStart: null, autoEnd: null, autoDays: [1, 2, 3, 4, 5] }];
+    for (const w of wsList) {
+      const { ref, ...vals } = w;
+      const [row] = await tx.insert(workspacesTable).values({ userId, ...vals }).returning({ id: workspacesTable.id });
+      wsMap.set(ref, row!.id);
+    }
+    const firstWs = wsMap.values().next().value!;
 
     const groupMap = new Map<number, number>();
     for (const g of snap.groups) {
@@ -212,6 +259,7 @@ export async function applySnapshot(userId: string, snap: Snapshot): Promise<num
         .insert(groupsTable)
         .values({
           userId,
+          workspaceId: (g.workspaceRef != null ? wsMap.get(g.workspaceRef) : undefined) ?? firstWs,
           name: g.name,
           color: g.color,
           icon: g.icon,
@@ -239,6 +287,8 @@ export async function applySnapshot(userId: string, snap: Snapshot): Promise<num
             title: d.title,
             titleLocked: d.titleLocked,
             description: d.description,
+            notes: d.notes ?? null,
+            inbox: d.inbox ?? false,
             domain: (() => {
               try {
                 return new URL(d.url).hostname.replace(/^www\./, "");
@@ -281,10 +331,12 @@ export async function applySnapshot(userId: string, snap: Snapshot): Promise<num
       if (ids.length) await tx.insert(collectionItemsTable).values(ids.map((dialId) => ({ collectionId: row!.id, dialId })));
     }
 
+    const oldActive = Number((snap.settings as { activeWorkspaceId?: unknown } | undefined)?.activeWorkspaceId);
+    const prefs = { ...(snap.settings ?? {}), activeWorkspaceId: wsMap.get(oldActive) ?? firstWs };
     await tx
       .insert(userSettingsTable)
-      .values({ userId, prefs: snap.settings ?? {} })
-      .onConflictDoUpdate({ target: userSettingsTable.userId, set: { prefs: snap.settings ?? {} } });
+      .values({ userId, prefs })
+      .onConflictDoUpdate({ target: userSettingsTable.userId, set: { prefs } });
   });
   return pendingIds;
 }

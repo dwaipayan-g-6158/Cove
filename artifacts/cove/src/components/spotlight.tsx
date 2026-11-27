@@ -8,13 +8,16 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Favicon, Pill } from "@/components/common";
 import { useDebounced, useOpenDial } from "@/lib/cove";
 import { searchLocal, useSpotlightIndex } from "@/lib/spotlight-cache";
+import { useSwitchWorkspace, useWorkspaces } from "@/lib/workspaces";
 import { cn } from "@/lib/utils";
 
-const HINTS = ["saved this week", "most visited", "older than a year", "site:github.com", "group:Work", "tag:design", "year:2024"];
+const HINTS = ["switch workspace", "saved this week", "most visited", "older than a year", "site:github.com", "group:Work", "tag:design", "year:2024"];
+
+type Command = { id: string; label: string; hint: string; icon: string; run: () => void };
 
 export function SpotlightPanel({
-  onOpened, onEscape, focusSignal = 0, standalone = false,
-}: { onOpened?: () => void; onEscape?: () => void; focusSignal?: number; standalone?: boolean }) {
+  onOpened, onEscape, onShortcuts, focusSignal = 0, standalone = false,
+}: { onOpened?: () => void; onEscape?: () => void; onShortcuts?: () => void; focusSignal?: number; standalone?: boolean }) {
   const [q, setQ] = useState("");
   const [active, setActive] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -35,6 +38,31 @@ export function SpotlightPanel({
   }, [dq, search.data, top.data, offline, localIndex]);
   const usingLocal = offline && localIndex.length > 0;
 
+  // Commands: switch workspace ("work", "switch", "workspace personal") and show shortcuts.
+  const ws = useWorkspaces();
+  const switchTo = useSwitchWorkspace();
+  const commands: Command[] = useMemo(() => {
+    const ql = dq.toLowerCase();
+    if (!ql) return [];
+    const first = ql.split(" ")[0]!;
+    const generic = first.length >= 2 && ["switch", "workspace", "ws"].some((w) => w.startsWith(first) || first === w);
+    const rest = generic ? ql.slice(first.length).replace(/^\s*(to\s+)?/, "").trim() : "";
+    const list: Command[] = ws.items
+      .filter((w) => w.id !== ws.active?.id && (generic ? !rest || w.name.toLowerCase().includes(rest) : w.name.toLowerCase().includes(ql)))
+      .map((w) => ({
+        id: `ws-${w.id}`,
+        label: `Switch to ${w.name}`,
+        hint: "Workspace",
+        icon: w.icon ?? "lucide:house",
+        run: () => switchTo(w),
+      }));
+    if (onShortcuts && ("keyboard shortcuts".includes(ql) || ql === "?")) {
+      list.push({ id: "keys", label: "Keyboard shortcuts", hint: "Help", icon: "lucide:keyboard", run: onShortcuts });
+    }
+    return list.slice(0, 4);
+  }, [dq, ws.items, ws.active?.id, switchTo, onShortcuts]);
+  const total = commands.length + items.length;
+
   useEffect(() => setActive(0), [dq]);
   useEffect(() => {
     inputRef.current?.focus();
@@ -50,10 +78,21 @@ export function SpotlightPanel({
     onOpened?.();
   };
 
+  const runCommand = (c: Command) => {
+    setQ("");
+    onOpened?.();
+    c.run();
+  };
+
   const onKey = (e: React.KeyboardEvent) => {
-    if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => Math.min(a + 1, items.length - 1)); }
+    if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => Math.min(a + 1, total - 1)); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
-    else if (e.key === "Enter") { e.preventDefault(); const it = items[active]; if (it) choose(it.dial); }
+    else if (e.key === "Enter") {
+      e.preventDefault();
+      if (active < commands.length) { runCommand(commands[active]!); return; }
+      const it = items[active - commands.length];
+      if (it) choose(it.dial);
+    }
     else if (e.key === "Escape") { e.preventDefault(); onEscape?.(); }
   };
 
@@ -87,8 +126,23 @@ export function SpotlightPanel({
 
       <div ref={listRef} className="scroll-thin min-h-0 flex-1 overflow-y-auto p-2">
         {!dq && <div className="eyebrow px-3 pb-1 pt-2">Most opened</div>}
+        {commands.map((c, i) => (
+          <button
+            key={c.id}
+            data-idx={i}
+            onMouseMove={() => setActive(i)}
+            onClick={() => runCommand(c)}
+            className={cn("flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition-colors", i === active ? "bg-primary/10" : "hover:bg-muted/60")}
+            data-testid={`spotlight-command-${c.id}`}
+          >
+            <span className="flex h-10 w-16 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><Icon icon={c.icon} className="h-5 w-5" /></span>
+            <span className="min-w-0 flex-1 truncate text-sm font-medium">{c.label}</span>
+            <Pill>{c.hint}</Pill>
+            {i === active && <Icon icon="lucide:corner-down-left" className="h-4 w-4 shrink-0 text-primary" />}
+          </button>
+        ))}
         <AnimatePresence initial={false}>
-          {items.map(({ dial, matchedOn }, i) => (
+          {items.map(({ dial, matchedOn }, j) => { const i = j + commands.length; return (
             <motion.button
               layout="position"
               key={dial.id}
@@ -109,7 +163,9 @@ export function SpotlightPanel({
                   <Favicon url={dial.faviconUrl} domain={dial.domain} className="h-3 w-3" />
                   {dial.domain}
                   {dial.groupName && <span className="opacity-60">· {dial.groupName}</span>}
+                  {dial.inbox && <span className="opacity-60">· Inbox</span>}
                 </div>
+                {dial.notes && <div className="truncate text-xs italic text-muted-foreground/90"><Icon icon="lucide:sticky-note" className="mr-1 inline h-3 w-3 align-[-2px]" />{dial.notes}</div>}
               </div>
               <div className="hidden shrink-0 items-center gap-1 sm:flex">
                 {dial.contentType && <Pill>{dial.contentType}</Pill>}
@@ -117,14 +173,14 @@ export function SpotlightPanel({
               </div>
               {i === active && <Icon icon="lucide:corner-down-left" className="h-4 w-4 shrink-0 text-primary" />}
             </motion.button>
-          ))}
+          ); })}
         </AnimatePresence>
         {(search.isError || top.isError) && usingLocal && (
           <div className="flex items-center gap-1.5 px-3 pb-1 text-[11px] text-muted-foreground" data-testid="text-spotlight-offline">
             <Icon icon="lucide:cloud-off" className="h-3 w-3" />Offline: showing saved copy
           </div>
         )}
-        {dq && !search.isLoading && !usingLocal && items.length === 0 && (
+        {dq && !search.isLoading && !usingLocal && total === 0 && (
           <div className="px-4 py-10 text-center">
             <Icon icon="lucide:waves" className="mx-auto h-6 w-6 text-muted-foreground" />
             <p className="mt-2 text-sm text-muted-foreground">Nothing washed up for “{dq}”.</p>
@@ -150,12 +206,12 @@ export function SpotlightPanel({
   );
 }
 
-export function SpotlightDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (o: boolean) => void }) {
+export function SpotlightDialog({ open, onOpenChange, onShortcuts }: { open: boolean; onOpenChange: (o: boolean) => void; onShortcuts?: () => void }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="glass-strong top-[18%] max-w-2xl translate-y-0 gap-0 rounded-[22px] p-0 [&>button]:hidden">
         <DialogTitle className="sr-only">Spotlight</DialogTitle>
-        {open && <SpotlightPanel onOpened={() => onOpenChange(false)} onEscape={() => onOpenChange(false)} />}
+        {open && <SpotlightPanel onOpened={() => onOpenChange(false)} onEscape={() => onOpenChange(false)} onShortcuts={onShortcuts} />}
       </DialogContent>
     </Dialog>
   );

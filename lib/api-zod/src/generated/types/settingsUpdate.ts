@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { FocusSettings } from './focusSettings';
+import type { SettingsUpdateDensity } from './settingsUpdateDensity';
 import type { SettingsUpdateSortMode } from './settingsUpdateSortMode';
 import type { SettingsUpdateThemeMode } from './settingsUpdateThemeMode';
 import type { SettingsUpdateTileSize } from './settingsUpdateTileSize';
@@ -30,10 +31,12 @@ export interface SettingsUpdate {
      */
   columns?: number;
   tileSize?: SettingsUpdateTileSize;
+  density?: SettingsUpdateDensity;
   compactLayout?: boolean;
   sortMode?: SettingsUpdateSortMode;
   showTitles?: boolean;
   openInNewTab?: boolean;
   spotlightShortcut?: string;
+  onboarded?: boolean;
   focus?: FocusSettings;
 }

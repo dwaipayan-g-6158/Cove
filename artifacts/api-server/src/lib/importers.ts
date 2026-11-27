@@ -29,7 +29,7 @@ export interface ImportedGroup {
 }
 
 export interface ParsedImport {
-  format: "Speed Dial 2" | "Cove" | "Generic bookmarks";
+  format: "Speed Dial 2" | "Cove" | "Generic bookmarks" | "Browser bookmarks";
   groups: ImportedGroup[];
   invalidUrls: number;
   cove?: Snapshot;
@@ -254,7 +254,86 @@ function parseGeneric(data: unknown): ParsedImport | null {
   return { format: "Generic bookmarks", groups: list, invalidUrls: counter.invalid };
 }
 
+function decodeEntities(s: string): string {
+  return s
+    .replace(/&#(\d+);/g, (_, n: string) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n: string) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&");
+}
+
+export function looksLikeBookmarksHtml(text: string): boolean {
+  return /<!DOCTYPE NETSCAPE-Bookmark-file/i.test(text) || (/<DL>/i.test(text) && /<A\s[^>]*HREF=/i.test(text));
+}
+
+/**
+ * Netscape bookmark file (bookmarks.html) as exported by Chrome, Edge, Brave,
+ * Firefox and Safari. Every folder becomes a group named after its path below
+ * the browser's root folders ("Bookmarks bar / Work" -> "Work").
+ */
+export function parseBookmarksHtml(html: string): ParsedImport {
+  const counter = { invalid: 0 };
+  const groups = new Map<string, ImportedGroup>();
+  const stack: string[] = [];
+  let pendingFolder: string | null = null;
+  const ROOTS = /^(bookmarks bar|bookmarks toolbar|favorites bar|favourites bar|other bookmarks|other favorites|bookmarks menu|mobile bookmarks|bookmarks|menu|toolbar)$/i;
+  const groupFor = () => {
+    const meaningful = stack.filter((n, i) => !(i === 0 && ROOTS.test(n)) && n);
+    const name = meaningful.length ? meaningful.slice(-2).join(" / ") : (stack[0] ?? "Imported bookmarks");
+    let g = groups.get(name.toLowerCase());
+    if (!g) {
+      g = { key: name, name: name.slice(0, 80), position: groups.size, color: null, dials: [] };
+      groups.set(name.toLowerCase(), g);
+    }
+    return g;
+  };
+  const re = /<H3[^>]*>([\s\S]*?)<\/H3>|<DL[^>]*>|<\/DL>|<A\s([^>]*)>([\s\S]*?)<\/A>/gi;
+  let m: RegExpExecArray | null;
+  let depth = 0;
+  while ((m = re.exec(html))) {
+    const tag = m[0].slice(0, 3).toUpperCase();
+    if (m[1] !== undefined) {
+      pendingFolder = decodeEntities(m[1].replace(/<[^>]+>/g, "").trim()) || "Folder";
+    } else if (tag === "<DL") {
+      depth++;
+      if (pendingFolder !== null) stack.push(pendingFolder);
+      else if (depth > 1) stack.push("");
+      pendingFolder = null;
+    } else if (tag === "</D") {
+      depth = Math.max(0, depth - 1);
+      stack.pop();
+    } else if (m[2] !== undefined) {
+      const attrs = m[2];
+      const href = /HREF\s*=\s*"([^"]*)"/i.exec(attrs)?.[1] ?? /HREF\s*=\s*'([^']*)'/i.exec(attrs)?.[1];
+      if (!href || /^(javascript|place|data|file|chrome|edge|about):/i.test(href)) continue;
+      const url = normalizeInputUrl(decodeEntities(href));
+      if (!url) {
+        counter.invalid++;
+        continue;
+      }
+      const added = /ADD_DATE\s*=\s*"(\d+)"/i.exec(attrs)?.[1];
+      const g = groupFor();
+      g.dials.push({
+        url,
+        title: decodeEntities(m[3]!.replace(/<[^>]+>/g, "").trim()) || null,
+        thumbnail: null,
+        visits: 0,
+        position: g.dials.length,
+        createdAt: added ? toDate(Number(added)) : null,
+      });
+    }
+  }
+  const list = [...groups.values()].filter((g) => g.dials.length);
+  if (!list.length) throw new Error("Cove couldn't find any links in this bookmarks file.");
+  return { format: "Browser bookmarks", groups: list, invalidUrls: counter.invalid };
+}
+
 export function parseImport(data: unknown): ParsedImport {
+  if (typeof data === "string" && looksLikeBookmarksHtml(data)) return parseBookmarksHtml(data);
   const d = unwrap(data);
   if (isObj(d)) {
     const cove = parseCove(d);
@@ -268,7 +347,7 @@ export function parseImport(data: unknown): ParsedImport {
   }
   const generic = parseGeneric(d);
   if (generic) return generic;
-  throw new Error("Cove couldn't find any links in this file. Make sure it's a Speed Dial 2 or Cove .json export.");
+  throw new Error("Cove couldn't find any links in this file. Make sure it's a Speed Dial 2 or Cove .json export, or a bookmarks .html file from your browser.");
 }
 
 /** Decode a data: URI thumbnail from an export. */

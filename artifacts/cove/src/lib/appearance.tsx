@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { useQueryClient } from "@tanstack/react-query";
 import { useGetSettings, getGetSettingsQueryKey, useUpdateSettings, type Settings } from "@workspace/api-client-react";
 import { ACCENTS, backgroundCss } from "@/lib/cove";
+import { useWorkspaces } from "@/lib/workspaces";
 
 type Ctx = { settings: Settings | undefined; isDark: boolean };
 const AppearanceCtx = createContext<Ctx>({ settings: undefined, isDark: false });
@@ -97,7 +98,9 @@ export function AppearanceProvider({ enabled, children }: { enabled: boolean; ch
 
 export function BackgroundLayer() {
   const { settings, isDark } = useAppearance();
-  const value = isDark ? settings?.backgroundDark : settings?.backgroundLight;
+  // A workspace can carry its own wallpaper; otherwise the global one is used.
+  const { active } = useWorkspaces(!!settings);
+  const value = (isDark ? active?.backgroundDark : active?.backgroundLight) ?? (isDark ? settings?.backgroundDark : settings?.backgroundLight);
   const css = backgroundCss(value ?? (isDark ? "preset:abyss" : "preset:dawn"));
   const opacity = settings?.backgroundOpacity ?? 0.85;
   return (

@@ -4,6 +4,8 @@ import { collectionItemsTable, db, dialsTable } from "@workspace/db";
 import {
   BulkDialActionBody,
   CreateDialBody,
+  MergeDialsBody,
+  SetDialThumbnailBody,
   CreateDialsBulkBody,
   ListDialsQueryParams,
   PreviewUrlBody,
@@ -26,6 +28,7 @@ import { canonicalUrl, domainOf, normalizeInputUrl, titleFromUrl } from "../lib/
 import { fetchPage, parseMeta } from "../lib/fetchPage";
 import { enrichDial, faviconFallback, markPending, queueEnrichment, queueHealthChecks } from "../lib/enrich";
 import { createJob } from "../lib/jobs";
+import { downloadImage, screenshot, storeImage, thumbnailPublicUrl } from "../lib/thumbnails";
 import { uid } from "../middlewares/auth";
 
 const router: IRouter = Router();
@@ -71,6 +74,7 @@ router.get("/dials", async (req, res) => {
         ilike(dialsTable.title, like),
         ilike(dialsTable.url, like),
         ilike(dialsTable.description, like),
+        ilike(dialsTable.notes, like),
         sql`array_to_string(${dialsTable.tags}, ' ') ILIKE ${like}`,
       )!,
     );
@@ -86,6 +90,8 @@ router.get("/dials", async (req, res) => {
   if (q.contentType) conds.push(eq(dialsTable.contentType, q.contentType));
   if (q.domain) conds.push(eq(dialsTable.domain, q.domain));
   if (q.health) conds.push(eq(dialsTable.healthStatus, q.health));
+  const inbox = queryBool(req.query.inbox);
+  if (inbox !== undefined) conds.push(eq(dialsTable.inbox, inbox));
   const pinned = queryBool(req.query.pinned);
   if (pinned !== undefined) conds.push(eq(dialsTable.pinned, pinned));
   if (q.collectionId) {
@@ -127,14 +133,17 @@ router.post("/dials", async (req, res) => {
     res.status(400).json({ error: "That doesn't look like a web address." });
     return;
   }
-  const groupId = await resolveGroup(userId, body.groupId);
-  if (groupId === null) return notFound(res, "Group not found");
+  const inbox = body.inbox === true;
+  const groupId = inbox ? null : await resolveGroup(userId, body.groupId);
+  if (!inbox && groupId === null) return notFound(res, "Group not found");
   const title = body.title?.trim();
   const [d] = await db
     .insert(dialsTable)
     .values({
       userId,
       groupId,
+      inbox,
+      notes: body.notes?.trim() || null,
       url,
       normalizedUrl: canonicalUrl(url),
       title: title || titleFromUrl(url),
@@ -146,7 +155,7 @@ router.post("/dials", async (req, res) => {
     })
     .returning();
   queueEnrichment([d!.id]);
-  await logActivity(userId, "added", `Saved ${d!.title}`, d!.id);
+  await logActivity(userId, "added", `${inbox ? "Saved to Inbox" : "Saved"} ${d!.title}`, d!.id);
   res.status(201).json(await serializeOne(d!.id));
 });
 
@@ -242,11 +251,12 @@ router.post("/dials/bulk-action", async (req, res) => {
   const plural = `${ids.length} dial${ids.length === 1 ? "" : "s"}`;
   switch (body.action) {
     case "move": {
-      const groupId = await resolveGroup(userId, body.groupId);
-      if (groupId === null) return notFound(res, "Group not found");
+      // groupId null = library only (also how Inbox links are archived).
+      const groupId = body.groupId === null ? null : await resolveGroup(userId, body.groupId);
+      if (body.groupId !== null && groupId === null) return notFound(res, "Group not found");
       let pos = await nextDialPosition(userId, groupId);
       await db.transaction(async (tx) => {
-        for (const id of ids) await tx.update(dialsTable).set({ groupId, position: pos++ }).where(eq(dialsTable.id, id));
+        for (const id of ids) await tx.update(dialsTable).set({ groupId, inbox: false, position: pos++ }).where(eq(dialsTable.id, id));
       });
       await logActivity(userId, "updated", `Moved ${plural}`);
       break;
@@ -341,6 +351,90 @@ router.post("/dials/reorder", async (req, res) => {
   res.json({ ok: true });
 });
 
+// ---------------------------------------------------------------- duplicates
+
+const TRACKING = /^(utm_|fbclid$|gclid$|dclid$|msclkid$|mc_cid$|mc_eid$|ref$|ref_src$|ref_url$|source$|src$|si$|igshid$|_hsenc$|_hsmi$|spm$|share$|feature$)/i;
+
+/** Looser than canonicalUrl: also ignores protocol, case of the path, index pages and common share/tracking params. */
+function looseKey(url: string): string {
+  try {
+    const u = new URL(url);
+    const host = u.hostname.toLowerCase().replace(/^(www|m|mobile)\./, "") + (u.port ? `:${u.port}` : "");
+    const params = [...u.searchParams.entries()].filter(([k]) => !TRACKING.test(k)).sort(([a], [b]) => a.localeCompare(b));
+    const qs = params.length ? `?${new URLSearchParams(params).toString()}` : "";
+    const path = u.pathname
+      .replace(/\/(index|default)\.(html?|php|aspx?)$/i, "")
+      .replace(/\/+$/, "")
+      .toLowerCase();
+    const hash = u.hash.startsWith("#/") ? u.hash : "";
+    return `${host}${path}${qs}${hash}`;
+  } catch {
+    return url.trim().toLowerCase();
+  }
+}
+
+router.get("/dials/duplicates", async (req, res) => {
+  const userId = uid(req);
+  const hidden = await hiddenGroupIds(userId, unlockTokenOf(req));
+  const rows = await db
+    .select()
+    .from(dialsTable)
+    .where(and(eq(dialsTable.userId, userId), visibleDialFilter(hidden)))
+    .orderBy(desc(dialsTable.visitCount), asc(dialsTable.createdAt));
+  const sets = new Map<string, typeof rows>();
+  for (const r of rows) {
+    const k = looseKey(r.url);
+    sets.set(k, [...(sets.get(k) ?? []), r]);
+  }
+  const dupes = [...sets.entries()].filter(([, list]) => list.length > 1);
+  const out = [];
+  for (const [key, list] of dupes.slice(0, 200)) out.push({ key, dials: await serializeDials(list) });
+  res.json({ sets: out, extraCount: dupes.reduce((n, [, l]) => n + l.length - 1, 0) });
+});
+
+router.post("/dials/merge", async (req, res) => {
+  const body = validate(MergeDialsBody, req.body, res);
+  if (!body) return;
+  const userId = uid(req);
+  const keep = await oneDial(userId, body.keepId);
+  if (!keep) return notFound(res, "Dial not found");
+  const ids = (await ownedDialIds(userId, body.mergeIds)).filter((id) => id !== keep.id);
+  if (!ids.length) {
+    res.json(await serializeOne(keep.id));
+    return;
+  }
+  const others = await db.select().from(dialsTable).where(inArray(dialsTable.id, ids));
+  const all = [keep, ...others];
+  const notes = [...new Set(all.map((d) => d.notes?.trim()).filter((n): n is string => !!n))].join("\n\n");
+  const lastVisited = all.map((d) => d.lastVisitedAt).filter((d): d is Date => !!d).sort((a, b) => b.getTime() - a.getTime())[0] ?? null;
+  await db.transaction(async (tx) => {
+    const cols = await tx
+      .select({ c: collectionItemsTable.collectionId })
+      .from(collectionItemsTable)
+      .where(inArray(collectionItemsTable.dialId, ids));
+    if (cols.length)
+      await tx
+        .insert(collectionItemsTable)
+        .values([...new Set(cols.map((c) => c.c))].map((collectionId) => ({ collectionId, dialId: keep.id })))
+        .onConflictDoNothing();
+    await tx
+      .update(dialsTable)
+      .set({
+        tags: [...new Set(all.flatMap((d) => d.tags))].slice(0, 16),
+        notes: notes || null,
+        visitCount: all.reduce((n, d) => n + d.visitCount, 0),
+        lastVisitedAt: lastVisited,
+        pinned: all.some((d) => d.pinned),
+        inbox: keep.groupId === null && all.every((d) => d.inbox),
+        createdAt: all.reduce((m, d) => (d.createdAt < m ? d.createdAt : m), keep.createdAt),
+      })
+      .where(eq(dialsTable.id, keep.id));
+    await tx.delete(dialsTable).where(inArray(dialsTable.id, ids));
+  });
+  await logActivity(userId, "updated", `Merged ${ids.length + 1} copies of ${keep.title}`, keep.id);
+  res.json(await serializeOne(keep.id));
+});
+
 router.get("/dials/:id", async (req, res) => {
   const id = idParam(req, res);
   if (!id) return;
@@ -386,13 +480,17 @@ router.patch("/dials/:id", async (req, res) => {
     patch.titleLocked = true;
   }
   if (body.description !== undefined) patch.description = body.description;
+  if (body.notes !== undefined) patch.notes = body.notes?.trim() || null;
+  if (body.inbox !== undefined) patch.inbox = body.inbox;
   if (body.groupId !== undefined) {
-    const gid = await resolveGroup(userId, body.groupId);
-    if (gid === null) return notFound(res, "Group not found");
+    const gid = body.groupId === null ? null : await resolveGroup(userId, body.groupId);
+    if (body.groupId !== null && gid === null) return notFound(res, "Group not found");
     if (gid !== d.groupId) {
       patch.groupId = gid;
       patch.position = await nextDialPosition(userId, gid);
     }
+    // Filing a link into a group takes it out of the Inbox.
+    if (body.inbox === undefined) patch.inbox = false;
   }
   if (body.tags !== undefined) patch.tags = cleanTags(body.tags);
   if (body.category !== undefined) patch.category = body.category;
@@ -423,6 +521,53 @@ router.post("/dials/:id/visit", async (req, res) => {
     .set({ visitCount: sql`${dialsTable.visitCount} + 1`, lastVisitedAt: new Date(), updatedAt: d.updatedAt })
     .where(eq(dialsTable.id, id));
   await logActivity(uid(req), "visited", `Opened ${d.title}`, id);
+  res.json(await serializeOne(id));
+});
+
+const MAX_UPLOAD = 5 * 1024 * 1024;
+
+router.post("/dials/:id/thumbnail", async (req, res) => {
+  const id = idParam(req, res);
+  if (!id) return;
+  const body = validate(SetDialThumbnailBody, req.body, res);
+  if (!body) return;
+  const d = await oneDial(uid(req), id);
+  if (!d) return notFound(res, "Dial not found");
+  const fail = (msg: string) => res.status(400).json({ error: msg });
+  let patch: { thumbnailUrl: string | null; thumbnailSource: string };
+  switch (body.source) {
+    case "favicon":
+      patch = { thumbnailUrl: null, thumbnailSource: "favicon" };
+      break;
+    case "capture": {
+      const buf = await screenshot(d.finalUrl ?? d.url);
+      if (!buf) return fail("Cove couldn't capture this page. The site may block automated visits; try an image link or upload instead.");
+      patch = { thumbnailUrl: thumbnailPublicUrl(await storeImage(buf, "image/jpeg")), thumbnailSource: "screenshot" };
+      break;
+    }
+    case "url": {
+      const src = body.imageUrl?.trim();
+      if (!src || !/^https?:\/\//i.test(src)) return fail("Paste a full image address starting with https://");
+      const img = await downloadImage(src, { minBytes: 200 });
+      if (!img) return fail("That address didn't return a PNG, JPEG, WebP or GIF image (up to 5 MB).");
+      patch = { thumbnailUrl: thumbnailPublicUrl(await storeImage(img.buf, img.contentType)), thumbnailSource: "custom" };
+      break;
+    }
+    case "upload": {
+      const m = body.data?.match(/^data:(image\/(?:png|jpe?g|webp|gif));base64,(.+)$/i);
+      if (!m) return fail("Upload a PNG, JPEG, WebP or GIF image.");
+      const buf = Buffer.from(m[2]!, "base64");
+      if (buf.length > MAX_UPLOAD) return fail("That image is larger than 5 MB.");
+      if (buf.length < 100) return fail("That image looks empty.");
+      patch = {
+        thumbnailUrl: thumbnailPublicUrl(await storeImage(buf, m[1]!.toLowerCase().replace("jpg", "jpeg"))),
+        thumbnailSource: "upload",
+      };
+      break;
+    }
+  }
+  await db.update(dialsTable).set(patch).where(eq(dialsTable.id, id));
+  await logActivity(uid(req), "updated", `Changed the picture for ${d.title}`, id);
   res.json(await serializeOne(id));
 });
 

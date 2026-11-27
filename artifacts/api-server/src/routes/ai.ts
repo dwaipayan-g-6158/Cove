@@ -119,6 +119,8 @@ function dialLine(d: Dial, groupName: string | null): string {
     `opened ${d.visitCount}x, last ${fmtDate(d.lastVisitedAt)}`,
     d.healthStatus !== "ok" && d.healthStatus !== "unchecked" ? `health: ${d.healthStatus}` : null,
     d.description ? `about: ${d.description.slice(0, 160)}` : null,
+    d.notes ? `my note: ${d.notes.slice(0, 300)}` : null,
+    d.inbox ? "in inbox (not sorted yet)" : null,
   ];
   return `- ${bits.filter(Boolean).join(" | ")}`;
 }

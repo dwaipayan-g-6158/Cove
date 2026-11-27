@@ -3,6 +3,7 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import { db, dialsTable, groupsTable } from "@workspace/db";
 import {
   CreateGroupBody,
+  ListGroupsQueryParams,
   ReorderGroupsBody,
   SetGroupPasswordBody,
   SetGroupSharingBody,
@@ -12,6 +13,7 @@ import {
 import { hashPassword, randomString, signUnlockToken, verifyPassword } from "../lib/crypto";
 import { idParam, notFound, validate } from "../lib/http";
 import { logActivity, ownedGroup, serializeGroup, serializeGroups } from "../lib/library";
+import { activeWorkspaceId, ownedWorkspace } from "../lib/workspaces";
 import { uid } from "../middlewares/auth";
 
 const router: IRouter = Router();
@@ -22,25 +24,43 @@ async function groupWithCount(id: number) {
   return (await serializeGroups([g!]))[0]!;
 }
 
-router.get("/groups", async (req, res) => {
-  const rows = await db
+async function workspaceGroups(userId: string) {
+  const ws = await activeWorkspaceId(userId);
+  return db
     .select()
     .from(groupsTable)
-    .where(eq(groupsTable.userId, uid(req)))
+    .where(and(eq(groupsTable.userId, userId), eq(groupsTable.workspaceId, ws)))
     .orderBy(asc(groupsTable.position), asc(groupsTable.id));
-  res.json(await serializeGroups(rows));
+}
+
+router.get("/groups", async (req, res) => {
+  const q = validate(ListGroupsQueryParams, req.query, res);
+  if (!q) return;
+  const userId = uid(req);
+  if (q.all) {
+    await activeWorkspaceId(userId); // adopts legacy groups
+    const rows = await db
+      .select()
+      .from(groupsTable)
+      .where(eq(groupsTable.userId, userId))
+      .orderBy(asc(groupsTable.position), asc(groupsTable.id));
+    res.json(await serializeGroups(rows));
+    return;
+  }
+  res.json(await serializeGroups(await workspaceGroups(userId)));
 });
 
 router.post("/groups", async (req, res) => {
   const body = validate(CreateGroupBody, req.body, res);
   if (!body) return;
+  const ws = await activeWorkspaceId(uid(req));
   const [{ max } = { max: -1 }] = await db
     .select({ max: sql<number>`coalesce(max(${groupsTable.position}), -1)` })
     .from(groupsTable)
-    .where(eq(groupsTable.userId, uid(req)));
+    .where(and(eq(groupsTable.userId, uid(req)), eq(groupsTable.workspaceId, ws)));
   const [g] = await db
     .insert(groupsTable)
-    .values({ userId: uid(req), name: body.name.trim(), color: body.color ?? null, icon: body.icon ?? null, position: Number(max) + 1 })
+    .values({ userId: uid(req), workspaceId: ws, name: body.name.trim(), color: body.color ?? null, icon: body.icon ?? null, position: Number(max) + 1 })
     .returning();
   res.status(201).json(serializeGroup(g!, 0));
 });
@@ -53,12 +73,7 @@ router.post("/groups/reorder", async (req, res) => {
       await tx.update(groupsTable).set({ position: i }).where(and(eq(groupsTable.id, id), eq(groupsTable.userId, uid(req))));
     }
   });
-  const rows = await db
-    .select()
-    .from(groupsTable)
-    .where(eq(groupsTable.userId, uid(req)))
-    .orderBy(asc(groupsTable.position), asc(groupsTable.id));
-  res.json(await serializeGroups(rows));
+  res.json(await serializeGroups(await workspaceGroups(uid(req))));
 });
 
 router.patch("/groups/:id", async (req, res) => {
@@ -71,6 +86,15 @@ router.patch("/groups/:id", async (req, res) => {
   if (body.name !== undefined) patch.name = body.name.trim();
   if (body.color !== undefined) patch.color = body.color;
   if (body.icon !== undefined) patch.icon = body.icon;
+  if (body.workspaceId !== undefined) {
+    if (!(await ownedWorkspace(uid(req), body.workspaceId))) return notFound(res, "Workspace not found");
+    const [{ max } = { max: -1 }] = await db
+      .select({ max: sql<number>`coalesce(max(${groupsTable.position}), -1)` })
+      .from(groupsTable)
+      .where(eq(groupsTable.workspaceId, body.workspaceId));
+    patch.workspaceId = body.workspaceId;
+    patch.position = Number(max) + 1;
+  }
   if (Object.keys(patch).length) await db.update(groupsTable).set(patch).where(eq(groupsTable.id, id));
   res.json(await groupWithCount(id));
 });

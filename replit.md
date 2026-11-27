@@ -35,11 +35,15 @@ Cove is a private, invite-only bookmark home in the spirit of Speed Dial 2: a vi
 - CORS reflects the request origin (needed for the extension, which has no host permissions).
 - Data access stays behind route/lib functions so the API can later move to Zoho Catalyst AppSail (external Postgres or Catalyst Data Store).
 - Thumbnails are never deleted (restore points reference them).
+- Workspaces: each has its own groups and wallpaper; the active one is stored in prefs. Home, MoveDialog and the extension new tab show only the active workspace; Library, collections, search and the assistant stay global. Deleting a workspace drops its empty groups and moves the rest to the next workspace.
+- Inbox = `dials.inbox`. Archive = inbox false and no group (Library only). Filing into a group clears inbox.
+- Link deletes in the web app are deferred 8s with an Undo toast (`lib/undo.ts`); group deletes still confirm.
 
 ## Product
 
 - Speed dial with groups (password-locked groups, public share links), Library with smart filters/pills/tags/views, Spotlight (Ctrl/Cmd+K in app, global shortcut in desktop), Rediscover, Library Health (link checks), Collections, restore points.
-- Speed Dial 2 `.json` import with link validation and auto tags/category/screenshots (tags and categories come from rules only; no external AI service). Saving a link asks only for URL + title.
+- Inbox (read later), notes on links (hover, Spotlight, assistant), workspaces with time-of-day auto switch, duplicate finder with merge (Health page), thumbnail editor (site icon, page capture, image URL, upload), density presets, keyboard shortcuts (`?` lists them), paste or drop a link to save, drag tiles onto group tabs, open a group in tabs, first-run welcome.
+- Speed Dial 2 `.json` and browser `bookmarks.html` import with link validation and auto tags/category/screenshots (tags and categories come from rules only; no external AI service). Saving a link asks only for URL + title.
 - AI chat uses the user's own Claude (Anthropic) key; it is the only AI feature. Focus Mode is enforced by the extension.
 
 ## User preferences

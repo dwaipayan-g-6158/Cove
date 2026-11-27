@@ -6,7 +6,8 @@ import { useClerk, useUser } from "@clerk/react";
 import {
   useUpdateSettings, getGetSettingsQueryKey, useSetAiKey, useDeleteAiKey, useTestAiKey, useListFocusCategories, useGetFocusBlocklist,
   getGetFocusBlocklistQueryKey, useListApiTokens, getListApiTokensQueryKey, useCreateApiToken, useRevokeApiToken, useListInvites,
-  getListInvitesQueryKey, useCreateInvite, useRevokeInvite, useListGroups, type Settings, type SettingsUpdate,
+  getListInvitesQueryKey, useCreateInvite, useRevokeInvite, useListGroups, useUpdateWorkspace, useDeleteWorkspace, getListWorkspacesQueryKey,
+  type Settings, type SettingsUpdate, type Workspace, type WorkspaceList, type WorkspaceUpdate,
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -20,9 +21,11 @@ import { useAppearance, loadFont } from "@/lib/appearance";
 import { ACCENTS, BASE, BG_PRESETS, FONTS, ago, copyText, errMessage, useHiddenGroups } from "@/lib/cove";
 import { isDesktop, setSpotlightShortcut, getSpotlightShortcut } from "@/lib/desktop";
 import { cn } from "@/lib/utils";
+import { WORKSPACE_ICONS, useWorkspaces } from "@/lib/workspaces";
+import { NewWorkspaceDialog } from "@/components/workspace-switcher";
 
 const SECTIONS = [
-  ["appearance", "Appearance", "lucide:palette"], ["layout", "Layout", "lucide:layout-grid"], ["spotlight", "Spotlight & desktop", "lucide:command"],
+  ["appearance", "Appearance", "lucide:palette"], ["layout", "Layout", "lucide:layout-grid"], ["workspaces", "Workspaces", "lucide:layers-2"], ["spotlight", "Spotlight & desktop", "lucide:command"],
   ["device", "This device", "lucide:monitor-smartphone"], ["ai", "AI", "lucide:sparkles"], ["focus", "Focus mode", "lucide:target"],
   ["tokens", "Extension & tokens", "lucide:puzzle"], ["invites", "Invites", "lucide:mail-plus"], ["account", "Account", "lucide:user-round"],
 ] as const;
@@ -72,6 +75,103 @@ function BgPicker({ value, onChange, dark }: { value: string | null; onChange: (
         <Button variant="outline" onClick={() => custom.trim() && onChange(custom.trim())} disabled={!custom.trim()} data-testid={`button-bg-${dark ? "dark" : "light"}-url`}>Use</Button>
       </div>
     </div>
+  );
+}
+
+function WorkspaceCard({ w, canDelete, isActive }: { w: Workspace; canDelete: boolean; isActive: boolean }) {
+  const qc = useQueryClient();
+  const update = useUpdateWorkspace();
+  const del = useDeleteWorkspace();
+  const [name, setName] = useState(w.name);
+  const [open, setOpen] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  useEffect(() => setName(w.name), [w.name]);
+  const apply = (list: WorkspaceList) => qc.setQueryData(getListWorkspacesQueryKey(), list);
+  const save = (data: WorkspaceUpdate, msg?: string) => update.mutate({ id: w.id, data }, {
+    onSuccess: (list) => { apply(list); if (msg) toast.success(msg); },
+    onError: (e) => toast.error(errMessage(e)),
+  });
+  const scheduled = !!(w.autoStart && w.autoEnd);
+  return (
+    <div className="rounded-2xl border bg-card/50" data-testid={`workspace-card-${w.id}`}>
+      <button className="flex w-full items-center gap-3 p-3 text-left" onClick={() => setOpen(!open)}>
+        <span className="flex h-8 w-8 items-center justify-center rounded-lg text-white" style={{ background: w.color ?? "hsl(var(--primary))" }}><Icon icon={w.icon ?? "lucide:house"} className="h-4 w-4" /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-medium">{w.name}{isActive && <span className="ml-2 text-xs font-normal text-primary">Active</span>}</span>
+          <span className="block text-xs text-muted-foreground">{w.groupCount} group{w.groupCount === 1 ? "" : "s"}{scheduled ? ` · auto ${w.autoStart}–${w.autoEnd}` : ""}</span>
+        </span>
+        <Icon icon="lucide:chevron-down" className={cn("h-4 w-4 text-muted-foreground transition", open && "rotate-180")} />
+      </button>
+      {open && (
+        <div className="space-y-5 border-t p-4">
+          <div className="flex gap-2">
+            <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} data-testid={`input-workspace-rename-${w.id}`} />
+            <Button variant="outline" disabled={!name.trim() || name.trim() === w.name} onClick={() => save({ name: name.trim() }, "Renamed")}>Rename</Button>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {WORKSPACE_ICONS.map((i) => (
+              <button key={i} onClick={() => save({ icon: i })} aria-label={i.split(":")[1]} className={cn("flex h-8 w-8 items-center justify-center rounded-lg border transition hover:border-primary/50", w.icon === i && "border-primary bg-primary/10 text-primary")}><Icon icon={i} className="h-4 w-4" /></button>
+            ))}
+            <span className="mx-1 w-px bg-border" />
+            {ACCENTS.map((a) => <button key={a.id} onClick={() => save({ color: a.hex })} title={a.label} aria-label={a.label} className={cn("h-8 w-8 rounded-full ring-offset-2 ring-offset-card", w.color === a.hex && "ring-2 ring-foreground/60")} style={{ background: a.hex }} />)}
+          </div>
+          <div className="space-y-2">
+            <div className="text-sm font-medium">Wallpaper <span className="font-normal text-muted-foreground">(light theme; leave Plain to use your main wallpaper)</span></div>
+            <BgPicker value={w.backgroundLight} onChange={(v) => save({ backgroundLight: v })} dark={false} />
+          </div>
+          <div className="space-y-2">
+            <div className="text-sm font-medium">Wallpaper <span className="font-normal text-muted-foreground">(dark theme)</span></div>
+            <BgPicker value={w.backgroundDark} onChange={(v) => save({ backgroundDark: v })} dark />
+          </div>
+          <div className="space-y-3">
+            <Row label="Switch automatically" hint="Cove opens this workspace during these hours. Switching by hand still works.">
+              <Switch checked={scheduled} onCheckedChange={(v) => save(v ? { autoStart: "09:00", autoEnd: "18:00", autoDays: [1, 2, 3, 4, 5] } : { autoStart: null, autoEnd: null })} data-testid={`switch-workspace-auto-${w.id}`} />
+            </Row>
+            {scheduled && (
+              <div className="flex flex-wrap items-center gap-2">
+                <Input type="time" className="w-32" defaultValue={w.autoStart!} onBlur={(e) => e.target.value && e.target.value !== w.autoStart && save({ autoStart: e.target.value })} data-testid={`input-workspace-start-${w.id}`} />
+                <span className="text-sm text-muted-foreground">to</span>
+                <Input type="time" className="w-32" defaultValue={w.autoEnd!} onBlur={(e) => e.target.value && e.target.value !== w.autoEnd && save({ autoEnd: e.target.value })} data-testid={`input-workspace-end-${w.id}`} />
+                <div className="flex gap-1">
+                  {DAYS.map((d, i) => (
+                    <button key={d} onClick={() => save({ autoDays: w.autoDays.includes(i) ? w.autoDays.filter((x) => x !== i) : [...w.autoDays, i].sort() })} className={cn("rounded-lg px-2 py-1 text-xs transition", w.autoDays.includes(i) ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground")}>{d}</button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+          {canDelete && (
+            <div className="flex justify-end">
+              <Button variant="ghost" className="text-destructive" onClick={() => setConfirm(true)} data-testid={`button-workspace-delete-${w.id}`}><Icon icon="lucide:trash-2" />Delete workspace</Button>
+            </div>
+          )}
+        </div>
+      )}
+      <Confirm
+        open={confirm}
+        onOpenChange={setConfirm}
+        title={`Delete ${w.name}?`}
+        body="Its groups and links are kept: they move to your next workspace."
+        onConfirm={() => del.mutate({ id: w.id }, {
+          onSuccess: (list) => { apply(list); void qc.invalidateQueries(); toast.success("Workspace deleted"); },
+          onError: (e) => toast.error(errMessage(e)),
+        })}
+      />
+    </div>
+  );
+}
+
+function WorkspacesSection() {
+  const { items, isLoading, active } = useWorkspaces();
+  const [creating, setCreating] = useState(false);
+  return (
+    <Section id="workspaces" title="Workspaces" sub="Separate sets of groups, each with its own wallpaper. Your Library, collections and search cover all of them.">
+      {isLoading ? <RowSkeletons n={2} /> : (
+        <div className="space-y-2">{items.map((w) => <WorkspaceCard key={w.id} w={w} canDelete={items.length > 1} isActive={w.id === active?.id} />)}</div>
+      )}
+      <Button variant="outline" onClick={() => setCreating(true)} disabled={items.length >= 12} data-testid="button-settings-new-workspace"><Icon icon="lucide:plus" />New workspace</Button>
+      <NewWorkspaceDialog open={creating} onOpenChange={setCreating} />
+    </Section>
   );
 }
 
@@ -345,12 +445,14 @@ export default function SettingsPage() {
         </Section>
         <Section id="layout" title="Layout" sub="How Home lays out your speed dial.">
           <Row label="Columns" hint={`${s.columns} per row on wide screens`}><Slider className="w-56" min={2} max={12} step={1} value={[s.columns]} onValueChange={([v]) => qc.setQueryData(getGetSettingsQueryKey(), { ...s, columns: v })} onValueCommit={([v]) => save({ columns: v })} data-testid="slider-columns" /></Row>
+          <Row label="Density" hint="Also on Home, next to the filter"><Seg value={(s.density ?? "comfortable") as "comfortable" | "compact" | "list"} options={[["comfortable", "Comfortable"], ["compact", "Compact"], ["list", "List"]]} onChange={(v) => save({ density: v })} testid="seg-density" /></Row>
           <Row label="Tile size"><Seg value={s.tileSize} options={[["sm", "Small"], ["md", "Medium"], ["lg", "Large"]]} onChange={(v) => save({ tileSize: v })} testid="seg-tile" /></Row>
           <Row label="Sort tiles"><Seg value={s.sortMode} options={[["manual", "My order"], ["alpha", "A to Z"], ["most_visited", "Most visited"]]} onChange={(v) => save({ sortMode: v })} testid="seg-sort" /></Row>
           <Row label="Compact group picker" hint="Show groups as a dropdown instead of tabs"><Switch checked={s.compactLayout} onCheckedChange={(v) => save({ compactLayout: v })} data-testid="switch-compact" /></Row>
           <Row label="Show titles under tiles"><Switch checked={s.showTitles} onCheckedChange={(v) => save({ showTitles: v })} data-testid="switch-titles" /></Row>
           <Row label="Open links in a new tab"><Switch checked={s.openInNewTab} onCheckedChange={(v) => save({ openInNewTab: v })} data-testid="switch-new-tab" /></Row>
         </Section>
+        <WorkspacesSection />
         <SpotlightSection s={s} save={save} />
         <DeviceSection />
         <AiSection s={s} />
