@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Cove"
+description = "Cove is an invite-only personal bookmark and speed-dial app (inspired by Speed Dial 2) with a global Spotlight launcher, a consolidated library with smart filters/tags/pills, collections, AI assistant (BYOK Claude/Requesty), restore points, rediscover, and library health checks. The same UI is wrapped by a Tauri v2 desktop shell for Windows and macOS and paired with a Chrome/Edge extension."
+version = "1.0.0"
+id = "artifacts/cove"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 20942
+
+[services.development]
+run = "pnpm --filter @workspace/cove run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/cove", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/cove/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "20942"
+BASE_PATH = "/"

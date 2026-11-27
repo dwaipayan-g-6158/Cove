@@ -1,0 +1,2040 @@
+openapi: 3.1.0
+info:
+  # Do not change the title, if the title changes, the import paths will be broken
+  title: Api
+  version: 0.1.0
+  description: Cove API — personal speed dial, library, collections, health, AI and restore points.
+servers:
+  - url: /api
+    description: Base API path
+tags:
+  - name: health
+  - name: me
+  - name: invites
+  - name: groups
+  - name: dials
+  - name: search
+  - name: library
+  - name: collections
+  - name: rediscover
+  - name: linkhealth
+  - name: jobs
+  - name: restore
+  - name: transfer
+  - name: settings
+  - name: focus
+  - name: tokens
+  - name: ai
+  - name: share
+  - name: vault
+paths:
+  /healthz:
+    get:
+      operationId: healthCheck
+      tags: [health]
+      summary: Health check
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  # ---------------------------------------------------------------- me
+  /me:
+    get:
+      operationId: getMe
+      tags: [me]
+      summary: Current user, activation (invite) state and role
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Me" }
+  /me/activate:
+    post:
+      operationId: activateMe
+      tags: [me]
+      summary: Redeem an invite code to activate the signed-in account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InviteRedeemInput" }
+      responses:
+        "200":
+          description: Activated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Me" }
+        "400":
+          description: Invalid code
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  # ---------------------------------------------------------------- invites
+  /invites:
+    get:
+      operationId: listInvites
+      tags: [invites]
+      responses:
+        "200":
+          description: Invites created by the current user
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Invite" }
+    post:
+      operationId: createInvite
+      tags: [invites]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/InviteInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Invite" }
+  /invites/{id}:
+    delete:
+      operationId: revokeInvite
+      tags: [invites]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "204": { description: Revoked }
+  /invites/check/{code}:
+    get:
+      operationId: checkInvite
+      tags: [invites]
+      summary: Public check whether an invite code is valid
+      parameters:
+        - { name: code, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Invite check
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InviteCheck" }
+
+  # ---------------------------------------------------------------- groups
+  /groups:
+    get:
+      operationId: listGroups
+      tags: [groups]
+      responses:
+        "200":
+          description: Groups in display order
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Group" }
+    post:
+      operationId: createGroup
+      tags: [groups]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GroupInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Group" }
+  /groups/reorder:
+    post:
+      operationId: reorderGroups
+      tags: [groups]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ReorderInput" }
+      responses:
+        "200":
+          description: New order
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Group" }
+  /groups/{id}:
+    patch:
+      operationId: updateGroup
+      tags: [groups]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GroupUpdate" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Group" }
+    delete:
+      operationId: deleteGroup
+      tags: [groups]
+      summary: Delete a group and its dials (move dials first with bulkDialAction "move" to keep them)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "204": { description: Deleted }
+  /groups/{id}/password:
+    put:
+      operationId: setGroupPassword
+      tags: [groups]
+      summary: Set, change or remove (password null) a group password
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GroupPasswordInput" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Group" }
+        "403":
+          description: Wrong current password
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+  /groups/{id}/unlock:
+    post:
+      operationId: unlockGroup
+      tags: [groups]
+      summary: Unlock a password-protected group; returns a short-lived token to pass as unlockToken
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GroupUnlockInput" }
+      responses:
+        "200":
+          description: Unlocked
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GroupUnlockResult" }
+        "403":
+          description: Wrong password
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+  /groups/{id}/share:
+    put:
+      operationId: setGroupSharing
+      tags: [groups]
+      summary: Enable or disable a public read-only share link for a group
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GroupShareInput" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Group" }
+
+  # ---------------------------------------------------------------- dials
+  /dials:
+    get:
+      operationId: listDials
+      tags: [dials]
+      summary: List/filter dials (used by the dial grid and the Library)
+      parameters:
+        - { name: groupId, in: query, required: false, schema: { type: integer } }
+        - { name: q, in: query, required: false, schema: { type: string } }
+        - name: tags
+          in: query
+          required: false
+          description: Comma-separated tags (all must match)
+          schema: { type: string }
+        - { name: category, in: query, required: false, schema: { type: string } }
+        - { name: contentType, in: query, required: false, schema: { type: string } }
+        - { name: domain, in: query, required: false, schema: { type: string } }
+        - { name: collectionId, in: query, required: false, schema: { type: integer } }
+        - name: health
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/HealthStatusValue" }
+        - { name: pinned, in: query, required: false, schema: { type: boolean } }
+        - name: sort
+          in: query
+          required: false
+          schema: { $ref: "#/components/schemas/DialSort" }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500 } }
+        - { name: offset, in: query, required: false, schema: { type: integer, minimum: 0 } }
+        - name: unlockToken
+          in: query
+          required: false
+          description: Token from unlockGroup; required to see dials of a locked group
+          schema: { type: string }
+      responses:
+        "200":
+          description: Page of dials
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DialPage" }
+    post:
+      operationId: createDial
+      tags: [dials]
+      summary: Save a URL. Only url (and optionally title) needed; everything else is auto-generated
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DialInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Dial" }
+  /dials/preview:
+    post:
+      operationId: previewUrl
+      tags: [dials]
+      summary: Fetch title/description/image for a URL before saving, and detect duplicates
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UrlPreviewInput" }
+      responses:
+        "200":
+          description: Preview
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UrlPreview" }
+  /dials/bulk:
+    post:
+      operationId: createDialsBulk
+      tags: [dials]
+      summary: Paste many URLs at once
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DialBulkInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BulkCreateResult" }
+  /dials/bulk-action:
+    post:
+      operationId: bulkDialAction
+      tags: [dials]
+      summary: Apply an action to many selected dials
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DialBulkActionInput" }
+      responses:
+        "200":
+          description: Result
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BulkActionResult" }
+  /dials/reorder:
+    post:
+      operationId: reorderDials
+      tags: [dials]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DialReorderInput" }
+      responses:
+        "200":
+          description: Reordered
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OkResponse" }
+  /dials/{id}:
+    get:
+      operationId: getDial
+      tags: [dials]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: Dial
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Dial" }
+    patch:
+      operationId: updateDial
+      tags: [dials]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DialUpdate" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Dial" }
+    delete:
+      operationId: deleteDial
+      tags: [dials]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "204": { description: Deleted }
+  /dials/{id}/visit:
+    post:
+      operationId: recordDialVisit
+      tags: [dials]
+      summary: Record that the dial was opened (click stats, rediscover)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: Updated dial
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Dial" }
+  /dials/{id}/refresh:
+    post:
+      operationId: refreshDial
+      tags: [dials]
+      summary: Re-fetch metadata, thumbnail, tags and health for one dial
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: Refreshed dial (enrichment may continue in background)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Dial" }
+
+  # ---------------------------------------------------------------- search
+  /search:
+    get:
+      operationId: searchDials
+      tags: [search]
+      summary: Spotlight search. Natural language ("saved this week", "most visited", "older than a year") plus filters group:, site:, tag:, year:. Typo tolerant.
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 50 } }
+      responses:
+        "200":
+          description: Ranked results
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SearchResponse" }
+
+  # ---------------------------------------------------------------- library
+  /library/facets:
+    get:
+      operationId: getLibraryFacets
+      tags: [library]
+      summary: Counts for every filter dimension (tags, categories, content types, domains, health, groups, collections)
+      responses:
+        "200":
+          description: Facets
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LibraryFacets" }
+  /library/summary:
+    get:
+      operationId: getLibrarySummary
+      tags: [library]
+      responses:
+        "200":
+          description: Summary stats
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LibrarySummary" }
+  /library/activity:
+    get:
+      operationId: listActivity
+      tags: [library]
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 100 } }
+      responses:
+        "200":
+          description: Recent activity
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ActivityItem" }
+  /tags:
+    get:
+      operationId: listTags
+      tags: [library]
+      responses:
+        "200":
+          description: All tags with counts
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/FacetCount" }
+  /tags/rename:
+    post:
+      operationId: renameTag
+      tags: [library]
+      summary: Rename or merge a tag across the library
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TagRenameInput" }
+      responses:
+        "200":
+          description: Affected count
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/BulkActionResult" }
+
+  # ---------------------------------------------------------------- collections
+  /collections:
+    get:
+      operationId: listCollections
+      tags: [collections]
+      responses:
+        "200":
+          description: Collections
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Collection" }
+    post:
+      operationId: createCollection
+      tags: [collections]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CollectionInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Collection" }
+  /collections/suggestions:
+    get:
+      operationId: listCollectionSuggestions
+      tags: [collections]
+      summary: Auto-suggested collections built from tags, categories and domains
+      responses:
+        "200":
+          description: Suggestions
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/CollectionSuggestion" }
+  /collections/{id}:
+    get:
+      operationId: getCollection
+      tags: [collections]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: Collection with dials
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CollectionDetail" }
+    patch:
+      operationId: updateCollection
+      tags: [collections]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CollectionUpdate" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Collection" }
+    delete:
+      operationId: deleteCollection
+      tags: [collections]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "204": { description: Deleted }
+  /collections/{id}/items:
+    post:
+      operationId: addCollectionItems
+      tags: [collections]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CollectionItemsInput" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Collection" }
+  /collections/{id}/items/remove:
+    post:
+      operationId: removeCollectionItems
+      tags: [collections]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CollectionItemsInput" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Collection" }
+
+  # ---------------------------------------------------------------- rediscover
+  /rediscover:
+    get:
+      operationId: getRediscover
+      tags: [rediscover]
+      summary: Older saves not opened in a while, never-opened saves, on-this-day, and recurring topics
+      responses:
+        "200":
+          description: Rediscover feed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RediscoverResponse" }
+
+  # ---------------------------------------------------------------- link health
+  /link-health:
+    get:
+      operationId: getHealthReport
+      tags: [linkhealth]
+      responses:
+        "200":
+          description: Library health report
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/HealthReport" }
+  /link-health/check:
+    post:
+      operationId: startHealthCheck
+      tags: [linkhealth]
+      summary: Start checking links (all when dialIds empty)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/HealthCheckInput" }
+      responses:
+        "202":
+          description: Job started
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+
+  # ---------------------------------------------------------------- jobs
+  /jobs/{id}:
+    get:
+      operationId: getJob
+      tags: [jobs]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: Job progress
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
+  /jobs:
+    get:
+      operationId: listJobs
+      tags: [jobs]
+      summary: Recent background jobs (imports, health checks, enrichment)
+      responses:
+        "200":
+          description: Jobs
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Job" }
+
+  # ---------------------------------------------------------------- restore points
+  /restore-points:
+    get:
+      operationId: listRestorePoints
+      tags: [restore]
+      responses:
+        "200":
+          description: Restore points, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/RestorePoint" }
+    post:
+      operationId: createRestorePoint
+      tags: [restore]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RestorePointInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RestorePoint" }
+  /restore-points/{id}:
+    get:
+      operationId: getRestorePoint
+      tags: [restore]
+      summary: Restore point with a diff preview against the current state
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: Detail
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RestorePointDetail" }
+    delete:
+      operationId: deleteRestorePoint
+      tags: [restore]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "204": { description: Deleted }
+  /restore-points/{id}/restore:
+    post:
+      operationId: restoreFromPoint
+      tags: [restore]
+      summary: Replace the current configuration with the snapshot (a safety restore point is taken first)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: Restored
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RestoreResult" }
+
+  # ---------------------------------------------------------------- import / export
+  /import/preview:
+    post:
+      operationId: previewImport
+      tags: [transfer]
+      summary: Parse a Speed Dial 2 (or Cove) JSON export and summarise what would be imported
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ImportInput" }
+      responses:
+        "200":
+          description: Preview
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImportPreview" }
+        "400":
+          description: Unrecognised file
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+  /import:
+    post:
+      operationId: runImport
+      tags: [transfer]
+      summary: Import; then checks links, generates tags/pills/categories and thumbnails in the background
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ImportInput" }
+      responses:
+        "202":
+          description: Import started
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImportResult" }
+  /export:
+    get:
+      operationId: exportLibrary
+      tags: [transfer]
+      summary: Full Cove JSON export of groups, dials, collections and settings
+      responses:
+        "200":
+          description: Export bundle
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ExportBundle" }
+
+  # ---------------------------------------------------------------- settings
+  /settings:
+    get:
+      operationId: getSettings
+      tags: [settings]
+      responses:
+        "200":
+          description: Settings
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Settings" }
+    patch:
+      operationId: updateSettings
+      tags: [settings]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SettingsUpdate" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Settings" }
+  /settings/ai-key:
+    put:
+      operationId: setAiKey
+      tags: [settings]
+      summary: Store the user's own Claude (Anthropic) or Requesty key for AI chat (encrypted at rest)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AiKeyInput" }
+      responses:
+        "200":
+          description: Stored
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiStatus" }
+    delete:
+      operationId: deleteAiKey
+      tags: [settings]
+      responses:
+        "200":
+          description: Removed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiStatus" }
+  /settings/ai-key/test:
+    post:
+      operationId: testAiKey
+      tags: [settings]
+      responses:
+        "200":
+          description: Test result
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AiKeyTestResult" }
+
+  # ---------------------------------------------------------------- focus
+  /focus/categories:
+    get:
+      operationId: listFocusCategories
+      tags: [focus]
+      responses:
+        "200":
+          description: Built-in distraction categories
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/FocusCategory" }
+  /focus/blocklist:
+    get:
+      operationId: getFocusBlocklist
+      tags: [focus]
+      summary: Resolved list of blocked domains right now (used by the browser extension)
+      responses:
+        "200":
+          description: Blocklist
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FocusBlocklist" }
+
+  # ---------------------------------------------------------------- tokens
+  /tokens:
+    get:
+      operationId: listApiTokens
+      tags: [tokens]
+      summary: Personal access tokens used by the browser extension and desktop app
+      responses:
+        "200":
+          description: Tokens
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ApiToken" }
+    post:
+      operationId: createApiToken
+      tags: [tokens]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ApiTokenInput" }
+      responses:
+        "201":
+          description: Created (secret shown once)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiTokenCreated" }
+  /tokens/{id}:
+    delete:
+      operationId: revokeApiToken
+      tags: [tokens]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "204": { description: Revoked }
+
+  # ---------------------------------------------------------------- ai
+  /ai/conversations:
+    get:
+      operationId: listConversations
+      tags: [ai]
+      responses:
+        "200":
+          description: Conversations
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Conversation" }
+    post:
+      operationId: createConversation
+      tags: [ai]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConversationInput" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Conversation" }
+  /ai/conversations/{id}:
+    get:
+      operationId: getConversation
+      tags: [ai]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: Conversation with messages
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConversationDetail" }
+    delete:
+      operationId: deleteConversation
+      tags: [ai]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "204": { description: Deleted }
+  /ai/conversations/{id}/messages:
+    post:
+      operationId: sendChatMessage
+      tags: [ai]
+      summary: Ask the assistant; it answers using the user's library as context
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChatMessageInput" }
+      responses:
+        "200":
+          description: Reply
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ChatReply" }
+        "409":
+          description: No AI key configured
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  # ---------------------------------------------------------------- public share
+  /share/{slug}:
+    get:
+      operationId: getSharedGroup
+      tags: [share]
+      summary: Public read-only view of a shared group (no sign-in)
+      parameters:
+        - { name: slug, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Shared group
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SharedGroup" }
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ErrorResponse" }
+
+  # ---------------------------------------------------------------- vault (superadmin; 404 for everyone else)
+  /vault/overview:
+    get:
+      operationId: getVaultOverview
+      tags: [vault]
+      responses:
+        "200":
+          description: Platform overview
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VaultOverview" }
+  /vault/users:
+    get:
+      operationId: listVaultUsers
+      tags: [vault]
+      responses:
+        "200":
+          description: All users
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/VaultUser" }
+  /vault/users/{id}:
+    get:
+      operationId: getVaultUserLibrary
+      tags: [vault]
+      summary: View-only library of any user (every call is audit-logged)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: User library
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VaultUserLibrary" }
+  /vault/audit:
+    get:
+      operationId: listVaultAudit
+      tags: [vault]
+      responses:
+        "200":
+          description: Audit log
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AuditEntry" }
+
+components:
+  schemas:
+    HealthStatus:
+      type: object
+      properties:
+        status:
+          type: string
+      required:
+        - status
+    ErrorResponse:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+    OkResponse:
+      type: object
+      required: [ok]
+      properties:
+        ok: { type: boolean }
+
+    # ---------- me / invites
+    Me:
+      type: object
+      required: [id, email, name, imageUrl, activated, isSuperadmin, createdAt]
+      properties:
+        id: { type: string }
+        email: { type: string }
+        name: { type: ["string", "null"] }
+        imageUrl: { type: ["string", "null"] }
+        activated:
+          type: boolean
+          description: False until an invite code is redeemed (invite-only)
+        isSuperadmin:
+          type: boolean
+          description: Only true for the hidden platform superadmin. Never show any hint of this to other users.
+        createdAt: { type: string, format: date-time }
+    InviteRedeemInput:
+      type: object
+      required: [code]
+      properties:
+        code: { type: string, minLength: 4 }
+    Invite:
+      type: object
+      required: [id, code, email, note, createdAt, expiresAt, usedAt, usedByEmail, status]
+      properties:
+        id: { type: integer }
+        code: { type: string }
+        email: { type: ["string", "null"] }
+        note: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+        expiresAt: { type: ["string", "null"], format: date-time }
+        usedAt: { type: ["string", "null"], format: date-time }
+        usedByEmail: { type: ["string", "null"] }
+        status:
+          type: string
+          enum: [pending, used, expired, revoked]
+    InviteInput:
+      type: object
+      properties:
+        email: { type: string }
+        note: { type: string }
+        expiresInDays: { type: integer, minimum: 1, maximum: 365 }
+    InviteCheck:
+      type: object
+      required: [valid, reason, inviterName]
+      properties:
+        valid: { type: boolean }
+        reason: { type: ["string", "null"] }
+        inviterName: { type: ["string", "null"] }
+
+    # ---------- groups
+    Group:
+      type: object
+      required: [id, name, color, icon, position, dialCount, isLocked, shareEnabled, shareSlug, createdAt]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        color: { type: ["string", "null"] }
+        icon:
+          type: ["string", "null"]
+          description: Iconify icon name, e.g. "lucide:briefcase"
+        position: { type: integer }
+        dialCount: { type: integer }
+        isLocked:
+          type: boolean
+          description: Group is password protected; its dials are hidden until unlocked
+        shareEnabled: { type: boolean }
+        shareSlug: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+    GroupInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        color: { type: string }
+        icon: { type: string }
+    GroupUpdate:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        color: { type: ["string", "null"] }
+        icon: { type: ["string", "null"] }
+    ReorderInput:
+      type: object
+      required: [ids]
+      properties:
+        ids:
+          type: array
+          items: { type: integer }
+    GroupPasswordInput:
+      type: object
+      required: [password]
+      properties:
+        password:
+          type: ["string", "null"]
+          description: New password, or null to remove protection
+        currentPassword: { type: string }
+    GroupUnlockInput:
+      type: object
+      required: [password]
+      properties:
+        password: { type: string }
+    GroupUnlockResult:
+      type: object
+      required: [token, expiresAt]
+      properties:
+        token: { type: string }
+        expiresAt: { type: string, format: date-time }
+    GroupShareInput:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }
+
+    # ---------- dials
+    HealthStatusValue:
+      type: string
+      enum: [unchecked, ok, redirected, broken, blocked, unreadable, timeout]
+    DialSort:
+      type: string
+      enum: [manual, recent, oldest, title, most_visited, last_visited, least_recent_visit]
+    Dial:
+      type: object
+      required:
+        - id
+        - groupId
+        - groupName
+        - url
+        - title
+        - description
+        - domain
+        - faviconUrl
+        - thumbnailUrl
+        - thumbnailSource
+        - category
+        - contentType
+        - tags
+        - pinned
+        - position
+        - visitCount
+        - lastVisitedAt
+        - createdAt
+        - updatedAt
+        - healthStatus
+        - httpStatus
+        - finalUrl
+        - healthCheckedAt
+        - healthNote
+        - enrichmentStatus
+        - collectionIds
+      properties:
+        id: { type: integer }
+        groupId: { type: ["integer", "null"] }
+        groupName: { type: ["string", "null"] }
+        url: { type: string }
+        title: { type: string }
+        description: { type: ["string", "null"] }
+        domain: { type: string }
+        faviconUrl: { type: ["string", "null"] }
+        thumbnailUrl:
+          type: ["string", "null"]
+          description: Web page picture (site preview image or real screenshot)
+        thumbnailSource:
+          type: string
+          enum: [og, screenshot, favicon, none]
+        category:
+          type: ["string", "null"]
+          description: Auto-generated broad category, e.g. "Development", "News"
+        contentType:
+          type: ["string", "null"]
+          description: Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"
+        tags:
+          type: array
+          items: { type: string }
+        pinned: { type: boolean }
+        position: { type: integer }
+        visitCount: { type: integer }
+        lastVisitedAt: { type: ["string", "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        healthStatus: { $ref: "#/components/schemas/HealthStatusValue" }
+        httpStatus: { type: ["integer", "null"] }
+        finalUrl: { type: ["string", "null"] }
+        healthCheckedAt: { type: ["string", "null"], format: date-time }
+        healthNote:
+          type: ["string", "null"]
+          description: Plain-language explanation of the health status
+        enrichmentStatus:
+          type: string
+          enum: [pending, processing, done, failed]
+        collectionIds:
+          type: array
+          items: { type: integer }
+    DialPage:
+      type: object
+      required: [items, total]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Dial" }
+        total: { type: integer }
+    DialInput:
+      type: object
+      required: [url]
+      properties:
+        url: { type: string, minLength: 1 }
+        title: { type: string }
+        groupId: { type: integer }
+    DialUpdate:
+      type: object
+      properties:
+        url: { type: string, minLength: 1 }
+        title: { type: string, minLength: 1 }
+        description: { type: ["string", "null"] }
+        groupId: { type: ["integer", "null"] }
+        tags:
+          type: array
+          items: { type: string }
+        category: { type: ["string", "null"] }
+        contentType: { type: ["string", "null"] }
+        pinned: { type: boolean }
+    UrlPreviewInput:
+      type: object
+      required: [url]
+      properties:
+        url: { type: string, minLength: 1 }
+    UrlPreview:
+      type: object
+      required: [url, finalUrl, domain, title, description, imageUrl, faviconUrl, siteName, duplicateOf, reachable]
+      properties:
+        url: { type: string }
+        finalUrl: { type: string }
+        domain: { type: string }
+        title: { type: ["string", "null"] }
+        description: { type: ["string", "null"] }
+        imageUrl: { type: ["string", "null"] }
+        faviconUrl: { type: ["string", "null"] }
+        siteName: { type: ["string", "null"] }
+        duplicateOf:
+          type: ["integer", "null"]
+          description: Id of an existing dial with the same URL
+        reachable: { type: boolean }
+    DialBulkInput:
+      type: object
+      required: [urls]
+      properties:
+        urls:
+          type: array
+          items: { type: string }
+          maxItems: 500
+        groupId: { type: integer }
+    BulkCreateResult:
+      type: object
+      required: [created, skipped]
+      properties:
+        created:
+          type: array
+          items: { $ref: "#/components/schemas/Dial" }
+        skipped:
+          type: array
+          items: { $ref: "#/components/schemas/SkippedUrl" }
+    SkippedUrl:
+      type: object
+      required: [url, reason]
+      properties:
+        url: { type: string }
+        reason: { type: string }
+    DialBulkActionInput:
+      type: object
+      required: [ids, action]
+      properties:
+        ids:
+          type: array
+          items: { type: integer }
+          minItems: 1
+        action:
+          type: string
+          enum: [move, delete, refresh_thumbnail, recheck_health, re_enrich, add_to_collection, remove_from_collection, add_tags, remove_tags, pin, unpin]
+        groupId: { type: ["integer", "null"] }
+        collectionId: { type: integer }
+        tags:
+          type: array
+          items: { type: string }
+    BulkActionResult:
+      type: object
+      required: [affected, jobId]
+      properties:
+        affected: { type: integer }
+        jobId: { type: ["integer", "null"] }
+    DialReorderInput:
+      type: object
+      required: [ids]
+      properties:
+        groupId: { type: ["integer", "null"] }
+        ids:
+          type: array
+          items: { type: integer }
+
+    # ---------- search
+    SearchFilter:
+      type: object
+      required: [key, value, label]
+      properties:
+        key: { type: string }
+        value: { type: string }
+        label: { type: string }
+    SearchResult:
+      type: object
+      required: [dial, score, matchedOn]
+      properties:
+        dial: { $ref: "#/components/schemas/Dial" }
+        score: { type: number }
+        matchedOn:
+          type: array
+          items: { type: string }
+    SearchResponse:
+      type: object
+      required: [query, text, filters, results]
+      properties:
+        query: { type: string }
+        text:
+          type: string
+          description: Free-text part after natural-language filters were extracted
+        filters:
+          type: array
+          items: { $ref: "#/components/schemas/SearchFilter" }
+        results:
+          type: array
+          items: { $ref: "#/components/schemas/SearchResult" }
+
+    # ---------- library
+    FacetCount:
+      type: object
+      required: [value, count]
+      properties:
+        value: { type: string }
+        label: { type: string }
+        count: { type: integer }
+    LibraryFacets:
+      type: object
+      required: [tags, categories, contentTypes, domains, health, groups, collections]
+      properties:
+        tags:
+          type: array
+          items: { $ref: "#/components/schemas/FacetCount" }
+        categories:
+          type: array
+          items: { $ref: "#/components/schemas/FacetCount" }
+        contentTypes:
+          type: array
+          items: { $ref: "#/components/schemas/FacetCount" }
+        domains:
+          type: array
+          items: { $ref: "#/components/schemas/FacetCount" }
+        health:
+          type: array
+          items: { $ref: "#/components/schemas/FacetCount" }
+        groups:
+          type: array
+          items: { $ref: "#/components/schemas/FacetCount" }
+        collections:
+          type: array
+          items: { $ref: "#/components/schemas/FacetCount" }
+    LibrarySummary:
+      type: object
+      required: [totalDials, totalGroups, totalCollections, totalTags, addedThisWeek, visitsThisWeek, healthIssues, pendingEnrichment, topDomains, topTags, recentlyAdded, mostVisited]
+      properties:
+        totalDials: { type: integer }
+        totalGroups: { type: integer }
+        totalCollections: { type: integer }
+        totalTags: { type: integer }
+        addedThisWeek: { type: integer }
+        visitsThisWeek: { type: integer }
+        healthIssues: { type: integer }
+        pendingEnrichment: { type: integer }
+        topDomains:
+          type: array
+          items: { $ref: "#/components/schemas/FacetCount" }
+        topTags:
+          type: array
+          items: { $ref: "#/components/schemas/FacetCount" }
+        recentlyAdded:
+          type: array
+          items: { $ref: "#/components/schemas/Dial" }
+        mostVisited:
+          type: array
+          items: { $ref: "#/components/schemas/Dial" }
+    ActivityItem:
+      type: object
+      required: [id, kind, message, dialId, createdAt]
+      properties:
+        id: { type: integer }
+        kind:
+          type: string
+          enum: [added, visited, updated, deleted, imported, restored, health, collection, enriched]
+        message: { type: string }
+        dialId: { type: ["integer", "null"] }
+        createdAt: { type: string, format: date-time }
+    TagRenameInput:
+      type: object
+      required: [from, to]
+      properties:
+        from: { type: string, minLength: 1 }
+        to: { type: string, minLength: 1 }
+
+    # ---------- collections
+    Collection:
+      type: object
+      required: [id, name, description, color, icon, dialCount, coverThumbnails, createdAt, updatedAt]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        description: { type: ["string", "null"] }
+        color: { type: ["string", "null"] }
+        icon: { type: ["string", "null"] }
+        dialCount: { type: integer }
+        coverThumbnails:
+          type: array
+          items: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    CollectionInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        description: { type: string }
+        color: { type: string }
+        icon: { type: string }
+        dialIds:
+          type: array
+          items: { type: integer }
+    CollectionUpdate:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        description: { type: ["string", "null"] }
+        color: { type: ["string", "null"] }
+        icon: { type: ["string", "null"] }
+    CollectionDetail:
+      type: object
+      required: [collection, dials]
+      properties:
+        collection: { $ref: "#/components/schemas/Collection" }
+        dials:
+          type: array
+          items: { $ref: "#/components/schemas/Dial" }
+    CollectionItemsInput:
+      type: object
+      required: [dialIds]
+      properties:
+        dialIds:
+          type: array
+          items: { type: integer }
+    CollectionSuggestion:
+      type: object
+      required: [key, name, reason, basis, dialIds, sampleThumbnails]
+      properties:
+        key: { type: string }
+        name: { type: string }
+        reason: { type: string }
+        basis:
+          type: string
+          enum: [tag, category, domain, content_type]
+        dialIds:
+          type: array
+          items: { type: integer }
+        sampleThumbnails:
+          type: array
+          items: { type: string }
+
+    # ---------- rediscover
+    Topic:
+      type: object
+      required: [tag, count, recentCount, trend, firstSavedAt, lastSavedAt, dials]
+      properties:
+        tag: { type: string }
+        count: { type: integer }
+        recentCount:
+          type: integer
+          description: Saves with this tag in the last 90 days
+        trend:
+          type: string
+          enum: [rising, steady, returning, fading]
+        firstSavedAt: { type: string, format: date-time }
+        lastSavedAt: { type: string, format: date-time }
+        dials:
+          type: array
+          items: { $ref: "#/components/schemas/Dial" }
+    RediscoverResponse:
+      type: object
+      required: [forgotten, neverOpened, onThisDay, topics]
+      properties:
+        forgotten:
+          type: array
+          description: Saved a while ago, not opened in 60+ days
+          items: { $ref: "#/components/schemas/Dial" }
+        neverOpened:
+          type: array
+          items: { $ref: "#/components/schemas/Dial" }
+        onThisDay:
+          type: array
+          items: { $ref: "#/components/schemas/Dial" }
+        topics:
+          type: array
+          items: { $ref: "#/components/schemas/Topic" }
+
+    # ---------- link health / jobs
+    HealthCounts:
+      type: object
+      required: [ok, redirected, broken, blocked, unreadable, timeout, unchecked]
+      properties:
+        ok: { type: integer }
+        redirected: { type: integer }
+        broken: { type: integer }
+        blocked: { type: integer }
+        unreadable: { type: integer }
+        timeout: { type: integer }
+        unchecked: { type: integer }
+    HealthReport:
+      type: object
+      required: [total, checked, score, counts, lastRunAt, activeJob, issues]
+      properties:
+        total: { type: integer }
+        checked: { type: integer }
+        score:
+          type: integer
+          description: 0-100 share of checked links that are healthy
+        counts: { $ref: "#/components/schemas/HealthCounts" }
+        lastRunAt: { type: ["string", "null"], format: date-time }
+        activeJob:
+          oneOf:
+            - $ref: "#/components/schemas/Job"
+            - type: "null"
+        issues:
+          type: array
+          items: { $ref: "#/components/schemas/Dial" }
+    HealthCheckInput:
+      type: object
+      properties:
+        dialIds:
+          type: array
+          items: { type: integer }
+    Job:
+      type: object
+      required: [id, kind, status, total, processed, failed, message, createdAt, finishedAt]
+      properties:
+        id: { type: integer }
+        kind:
+          type: string
+          enum: [import, health, enrich, thumbnails]
+        status:
+          type: string
+          enum: [queued, running, done, failed]
+        total: { type: integer }
+        processed: { type: integer }
+        failed: { type: integer }
+        message: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+        finishedAt: { type: ["string", "null"], format: date-time }
+
+    # ---------- restore points
+    SnapshotCounts:
+      type: object
+      required: [groups, dials, collections, tags]
+      properties:
+        groups: { type: integer }
+        dials: { type: integer }
+        collections: { type: integer }
+        tags: { type: integer }
+    RestorePoint:
+      type: object
+      required: [id, name, note, kind, counts, sizeBytes, createdAt]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        note: { type: ["string", "null"] }
+        kind:
+          type: string
+          enum: [manual, auto, pre_import, pre_restore]
+        counts: { $ref: "#/components/schemas/SnapshotCounts" }
+        sizeBytes: { type: integer }
+        createdAt: { type: string, format: date-time }
+    RestorePointInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        note: { type: string }
+    RestorePointDetail:
+      type: object
+      required: [restorePoint, current, groupNames, dialsOnlyInSnapshot, dialsOnlyInCurrent]
+      properties:
+        restorePoint: { $ref: "#/components/schemas/RestorePoint" }
+        current: { $ref: "#/components/schemas/SnapshotCounts" }
+        groupNames:
+          type: array
+          items: { type: string }
+        dialsOnlyInSnapshot:
+          type: integer
+          description: Dials that would come back on restore
+        dialsOnlyInCurrent:
+          type: integer
+          description: Dials that would be removed on restore
+    RestoreResult:
+      type: object
+      required: [restored, safetyPointId, counts]
+      properties:
+        restored: { type: boolean }
+        safetyPointId: { type: integer }
+        counts: { $ref: "#/components/schemas/SnapshotCounts" }
+
+    # ---------- import / export
+    ImportInput:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          additionalProperties: true
+          description: Parsed contents of a Speed Dial 2 .json export (or a Cove export)
+        checkLinks:
+          type: boolean
+          description: Check each link after import (default true)
+        skipDuplicates:
+          type: boolean
+          description: Skip URLs already in the library (default true)
+    ImportGroupPreview:
+      type: object
+      required: [name, count]
+      properties:
+        name: { type: string }
+        count: { type: integer }
+    ImportSample:
+      type: object
+      required: [url, title, group]
+      properties:
+        url: { type: string }
+        title: { type: string }
+        group: { type: ["string", "null"] }
+    ImportPreview:
+      type: object
+      required: [format, groups, totalDials, duplicates, invalidUrls, sample]
+      properties:
+        format:
+          type: string
+          description: Detected format, e.g. "Speed Dial 2" or "Cove"
+        groups:
+          type: array
+          items: { $ref: "#/components/schemas/ImportGroupPreview" }
+        totalDials: { type: integer }
+        duplicates: { type: integer }
+        invalidUrls: { type: integer }
+        sample:
+          type: array
+          items: { $ref: "#/components/schemas/ImportSample" }
+    ImportResult:
+      type: object
+      required: [job, groupsCreated, dialsCreated, duplicatesSkipped, restorePointId]
+      properties:
+        job: { $ref: "#/components/schemas/Job" }
+        groupsCreated: { type: integer }
+        dialsCreated: { type: integer }
+        duplicatesSkipped: { type: integer }
+        restorePointId:
+          type: integer
+          description: Safety restore point taken before importing
+    ExportBundle:
+      type: object
+      additionalProperties: true
+
+    # ---------- settings / focus
+    FocusSchedule:
+      type: object
+      required: [enabled, days, start, end]
+      properties:
+        enabled: { type: boolean }
+        days:
+          type: array
+          description: 0=Sunday..6=Saturday
+          items: { type: integer, minimum: 0, maximum: 6 }
+        start: { type: string, description: "HH:MM 24h" }
+        end: { type: string, description: "HH:MM 24h" }
+    FocusSettings:
+      type: object
+      required: [enabled, categories, customSites, schedule]
+      properties:
+        enabled: { type: boolean }
+        categories:
+          type: array
+          items: { type: string }
+        customSites:
+          type: array
+          items: { type: string }
+        schedule: { $ref: "#/components/schemas/FocusSchedule" }
+    AiStatus:
+      type: object
+      required: [chatProvider, chatModel, hasChatKey, keyHint, taggingAvailable]
+      properties:
+        chatProvider:
+          type: ["string", "null"]
+          enum: [anthropic, requesty, null]
+        chatModel: { type: ["string", "null"] }
+        hasChatKey: { type: boolean }
+        keyHint:
+          type: ["string", "null"]
+          description: Last 4 characters of the stored key
+        taggingAvailable:
+          type: boolean
+          description: True when the platform AI tagging key is configured (otherwise rule-based tagging is used)
+    Settings:
+      type: object
+      required: [themeMode, accent, backgroundLight, backgroundDark, backgroundOpacity, fontFamily, columns, tileSize, compactLayout, sortMode, showTitles, openInNewTab, spotlightShortcut, timezone, focus, ai]
+      properties:
+        timezone:
+          type: string
+          description: IANA timezone used for Focus Mode schedules, e.g. "Asia/Kolkata"
+        themeMode:
+          type: string
+          enum: [light, dark, auto]
+        accent: { type: string }
+        backgroundLight:
+          type: ["string", "null"]
+          description: Theme id or image URL used in light mode
+        backgroundDark:
+          type: ["string", "null"]
+          description: Theme id or image URL used in dark mode
+        backgroundOpacity: { type: number, minimum: 0, maximum: 1 }
+        fontFamily: { type: string }
+        columns: { type: integer, minimum: 2, maximum: 12 }
+        tileSize:
+          type: string
+          enum: [sm, md, lg]
+        compactLayout: { type: boolean }
+        sortMode:
+          type: string
+          enum: [manual, alpha, most_visited]
+        showTitles: { type: boolean }
+        openInNewTab: { type: boolean }
+        spotlightShortcut:
+          type: string
+          description: Desktop global shortcut, e.g. "CommandOrControl+Space"
+        focus: { $ref: "#/components/schemas/FocusSettings" }
+        ai: { $ref: "#/components/schemas/AiStatus" }
+    SettingsUpdate:
+      type: object
+      properties:
+        timezone: { type: string }
+        themeMode:
+          type: string
+          enum: [light, dark, auto]
+        accent: { type: string }
+        backgroundLight: { type: ["string", "null"] }
+        backgroundDark: { type: ["string", "null"] }
+        backgroundOpacity: { type: number, minimum: 0, maximum: 1 }
+        fontFamily: { type: string }
+        columns: { type: integer, minimum: 2, maximum: 12 }
+        tileSize:
+          type: string
+          enum: [sm, md, lg]
+        compactLayout: { type: boolean }
+        sortMode:
+          type: string
+          enum: [manual, alpha, most_visited]
+        showTitles: { type: boolean }
+        openInNewTab: { type: boolean }
+        spotlightShortcut: { type: string }
+        focus: { $ref: "#/components/schemas/FocusSettings" }
+    AiKeyInput:
+      type: object
+      required: [provider, apiKey]
+      properties:
+        provider:
+          type: string
+          enum: [anthropic, requesty]
+        apiKey: { type: string, minLength: 8 }
+        model: { type: string }
+    AiKeyTestResult:
+      type: object
+      required: [ok, message]
+      properties:
+        ok: { type: boolean }
+        message: { type: string }
+    FocusCategory:
+      type: object
+      required: [id, label, sites]
+      properties:
+        id: { type: string }
+        label: { type: string }
+        sites:
+          type: array
+          items: { type: string }
+    FocusBlocklist:
+      type: object
+      required: [active, domains, reason]
+      properties:
+        active: { type: boolean }
+        domains:
+          type: array
+          items: { type: string }
+        reason: { type: string }
+
+    # ---------- tokens
+    ApiToken:
+      type: object
+      required: [id, name, prefix, lastUsedAt, createdAt]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        prefix: { type: string }
+        lastUsedAt: { type: ["string", "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
+    ApiTokenInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60 }
+    ApiTokenCreated:
+      type: object
+      required: [token, secret]
+      properties:
+        token: { $ref: "#/components/schemas/ApiToken" }
+        secret:
+          type: string
+          description: Full token, shown only once
+
+    # ---------- ai
+    Conversation:
+      type: object
+      required: [id, title, messageCount, createdAt, updatedAt]
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        messageCount: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    ConversationInput:
+      type: object
+      properties:
+        title: { type: string }
+    ChatMessage:
+      type: object
+      required: [id, role, content, createdAt, citedDials]
+      properties:
+        id: { type: integer }
+        role:
+          type: string
+          enum: [user, assistant]
+        content:
+          type: string
+          description: Markdown
+        createdAt: { type: string, format: date-time }
+        citedDials:
+          type: array
+          items: { $ref: "#/components/schemas/Dial" }
+    ConversationDetail:
+      type: object
+      required: [conversation, messages]
+      properties:
+        conversation: { $ref: "#/components/schemas/Conversation" }
+        messages:
+          type: array
+          items: { $ref: "#/components/schemas/ChatMessage" }
+    ChatMessageInput:
+      type: object
+      required: [content]
+      properties:
+        content: { type: string, minLength: 1, maxLength: 8000 }
+    ChatReply:
+      type: object
+      required: [userMessage, assistantMessage]
+      properties:
+        userMessage: { $ref: "#/components/schemas/ChatMessage" }
+        assistantMessage: { $ref: "#/components/schemas/ChatMessage" }
+
+    # ---------- share
+    SharedDial:
+      type: object
+      required: [title, url, domain, thumbnailUrl, faviconUrl]
+      properties:
+        title: { type: string }
+        url: { type: string }
+        domain: { type: string }
+        thumbnailUrl: { type: ["string", "null"] }
+        faviconUrl: { type: ["string", "null"] }
+    SharedGroup:
+      type: object
+      required: [name, ownerName, icon, dials]
+      properties:
+        name: { type: string }
+        ownerName: { type: ["string", "null"] }
+        icon: { type: ["string", "null"] }
+        dials:
+          type: array
+          items: { $ref: "#/components/schemas/SharedDial" }
+
+    # ---------- vault
+    VaultUser:
+      type: object
+      required: [id, email, name, activated, dialCount, groupCount, collectionCount, createdAt, lastSeenAt]
+      properties:
+        id: { type: string }
+        email: { type: string }
+        name: { type: ["string", "null"] }
+        activated: { type: boolean }
+        dialCount: { type: integer }
+        groupCount: { type: integer }
+        collectionCount: { type: integer }
+        createdAt: { type: string, format: date-time }
+        lastSeenAt: { type: ["string", "null"], format: date-time }
+    VaultOverview:
+      type: object
+      required: [totalUsers, activeUsers, totalDials, totalGroups, pendingInvites, recentUsers]
+      properties:
+        totalUsers: { type: integer }
+        activeUsers:
+          type: integer
+          description: Seen in the last 7 days
+        totalDials: { type: integer }
+        totalGroups: { type: integer }
+        pendingInvites: { type: integer }
+        recentUsers:
+          type: array
+          items: { $ref: "#/components/schemas/VaultUser" }
+    VaultUserLibrary:
+      type: object
+      required: [user, groups, dials, collections]
+      properties:
+        user: { $ref: "#/components/schemas/VaultUser" }
+        groups:
+          type: array
+          items: { $ref: "#/components/schemas/Group" }
+        dials:
+          type: array
+          items: { $ref: "#/components/schemas/Dial" }
+        collections:
+          type: array
+          items: { $ref: "#/components/schemas/Collection" }
+    AuditEntry:
+      type: object
+      required: [id, actorEmail, action, targetEmail, detail, createdAt]
+      properties:
+        id: { type: integer }
+        actorEmail: { type: string }
+        action: { type: string }
+        targetEmail: { type: ["string", "null"] }
+        detail: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }

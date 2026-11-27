@@ -1,0 +1,118 @@
+# Builds the Cove desktop installers (Windows + macOS) and the browser extension.
+#
+# Run it from the Actions tab ("Run workflow"), or push a tag like `desktop-v1.0.0`
+# to also create a draft GitHub Release with every installer attached.
+#
+# Repository variable (Settings → Secrets and variables → Actions → Variables):
+#   COVE_APP_URL  The address of your hosted Cove, e.g. https://cove.example.com
+#                 It is baked into the app so it opens straight to your Cove.
+#                 Leave it unset and the app asks for the address on first launch.
+name: Desktop & extension
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "desktop-v*"
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  desktop:
+    name: Desktop (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS
+            os: macos-latest
+            rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
+            build-args: --target universal-apple-darwin
+            bundle-dir: desktop/src-tauri/target/universal-apple-darwin/release/bundle
+            files: |
+              desktop/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          - name: Windows
+            os: windows-latest
+            rust-targets: ""
+            build-args: ""
+            bundle-dir: desktop/src-tauri/target/release/bundle
+            files: |
+              desktop/src-tauri/target/release/bundle/msi/*.msi
+              desktop/src-tauri/target/release/bundle/nsis/*.exe
+    runs-on: ${{ matrix.os }}
+    env:
+      COVE_APP_URL: ${{ vars.COVE_APP_URL }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust-targets }}
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: ./desktop/src-tauri -> target
+
+      - name: Install the Tauri CLI
+        working-directory: desktop
+        run: npm install --no-audit --no-fund
+
+      - name: Build installers
+        working-directory: desktop
+        run: npm run tauri -- build ${{ matrix.build-args }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cove-desktop-${{ matrix.name }}
+          path: ${{ matrix.files }}
+          if-no-files-found: error
+
+  extension:
+    name: Browser extension
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Zip the extension
+        run: |
+          version=$(node -p "require('./extension/manifest.json').version")
+          cd extension
+          zip -r "../cove-extension-${version}.zip" . -x ".*" "README.md"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cove-extension
+          path: cove-extension-*.zip
+          if-no-files-found: error
+
+  release:
+    name: Draft release
+    if: startsWith(github.ref, 'refs/tags/desktop-v')
+    needs: [desktop, extension]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          name: Cove ${{ github.ref_name }}
+          files: out/*
+          body: |
+            Windows: download the `.exe` (recommended) or `.msi` installer.
+            macOS: download the `.dmg` (works on Apple Silicon and Intel).
+            Browser extension: unzip `cove-extension-*.zip`, open chrome://extensions, turn on Developer mode and choose Load unpacked.
+
+            These builds are not code-signed yet. On Windows choose "More info → Run anyway";
+            on macOS right-click Cove in Applications and choose Open the first time.

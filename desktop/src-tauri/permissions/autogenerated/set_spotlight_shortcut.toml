@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-set-spotlight-shortcut"
+description = "Enables the set_spotlight_shortcut command without any pre-configured scope."
+commands.allow = ["set_spotlight_shortcut"]
+
+[[permission]]
+identifier = "deny-set-spotlight-shortcut"
+description = "Denies the set_spotlight_shortcut command without any pre-configured scope."
+commands.deny = ["set_spotlight_shortcut"]

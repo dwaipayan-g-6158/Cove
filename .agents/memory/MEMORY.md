@@ -1,0 +1,2 @@
+- [Object storage project id](object-storage-project-id.md) — GCS client needs a non-empty dummy projectId on Replit, or every object call fails.
+- [Desktop & extension testing](desktop-and-extension-testing.md) — tauri CLI needs liblzma path; load the MV3 extension headless via --load-extension, never attach to its service worker.
