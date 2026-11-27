@@ -58,7 +58,7 @@ function norm(s: string): string {
   return s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
 }
 
-/** Plain-text match over title, domain, tags and URL. Used only when the server can't answer. */
+/** Plain-text match over title, domain, tags, notes and URL. Used only when the server can't answer. */
 export function searchLocal(items: Dial[], query: string, limit = 12): Dial[] {
   const words = norm(query).split(/\s+/).filter(Boolean);
   if (!words.length) return items.slice(0, limit);
@@ -66,7 +66,7 @@ export function searchLocal(items: Dial[], query: string, limit = 12): Dial[] {
   for (const d of items) {
     const title = norm(d.title);
     const domain = norm(d.domain);
-    const rest = norm(`${d.tags.join(" ")} ${d.category ?? ""} ${d.groupName ?? ""} ${d.url}`);
+    const rest = norm(`${d.tags.join(" ")} ${d.category ?? ""} ${d.groupName ?? ""} ${d.notes ?? ""} ${d.url}`);
     let score = 0;
     let all = true;
     for (const w of words) {

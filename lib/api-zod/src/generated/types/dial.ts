@@ -19,6 +19,13 @@ export interface Dial {
   title: string;
   /** @nullable */
   description: string | null;
+  /**
+     * The user's own note about the link
+     * @nullable
+     */
+  notes: string | null;
+  /** Saved for later; not on any speed dial group yet */
+  inbox: boolean;
   domain: string;
   /** @nullable */
   faviconUrl: string | null;

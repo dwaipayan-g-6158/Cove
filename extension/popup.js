@@ -15,17 +15,17 @@ async function init() {
   $("form").hidden = false;
   (isSavable(tab?.url) ? $("title") : $("url")).focus();
 
+  // Links go to the Inbox by default so the speed dial stays tidy; pick a group to file it now.
   const { lastGroupId } = await chrome.storage.local.get("lastGroupId");
+  const select = $("group");
+  select.append(new Option("Inbox (sort later)", "inbox", false, !lastGroupId));
   request(cfg, "/groups")
     .then((groups) => {
-      const select = $("group");
       for (const g of groups.filter((x) => !x.isLocked)) {
         select.append(new Option(g.name, String(g.id), false, g.id === lastGroupId));
       }
     })
-    .catch(() => {
-      $("group").append(new Option("Default group", ""));
-    });
+    .catch(() => {});
 
   $("form").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -35,19 +35,23 @@ async function init() {
       $("error").textContent = "Add a URL to save.";
       return;
     }
-    const groupId = $("group").value ? Number($("group").value) : undefined;
+    const toInbox = $("group").value === "inbox";
+    const groupId = !toInbox && $("group").value ? Number($("group").value) : undefined;
     const body = { url };
     if ($("title").value.trim()) body.title = $("title").value.trim();
+    if ($("note").value.trim()) body.notes = $("note").value.trim();
+    if (toInbox) body.inbox = true;
     if (groupId) body.groupId = groupId;
     $("save").disabled = true;
     $("save").textContent = "Saving…";
     try {
       const dial = await request(cfg, "/dials", { method: "POST", body: JSON.stringify(body) });
-      if (groupId) chrome.storage.local.set({ lastGroupId: groupId });
+      chrome.storage.local.set({ lastGroupId: groupId ?? null });
       $("form").hidden = true;
       $("done").hidden = false;
-      $("done-text").textContent = dial.groupName ? `${dial.title} is in ${dial.groupName}.` : dial.title;
-      $("open-library").href = `${cfg.server}/library`;
+      $("done-text").textContent = dial.inbox ? `${dial.title} is in your Inbox.` : dial.groupName ? `${dial.title} is in ${dial.groupName}.` : dial.title;
+      $("open-library").textContent = dial.inbox ? "Open Inbox" : "Open library";
+      $("open-library").href = `${cfg.server}/${dial.inbox ? "inbox" : "library"}`;
       setTimeout(() => window.close(), 2200);
     } catch (err) {
       $("error").textContent = err.message || "Couldn't save that.";

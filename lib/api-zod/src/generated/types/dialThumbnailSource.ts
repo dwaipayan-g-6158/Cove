@@ -13,5 +13,7 @@ export const DialThumbnailSource = {
   og: 'og',
   screenshot: 'screenshot',
   favicon: 'favicon',
+  custom: 'custom',
+  upload: 'upload',
   none: 'none',
 } as const;

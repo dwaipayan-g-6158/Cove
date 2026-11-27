@@ -106,7 +106,7 @@ export async function readImage(key: string): Promise<{ buf: Buffer; contentType
 }
 
 /** Download a remote preview image (og:image). Returns null when it isn't a usable image. */
-export async function downloadImage(url: string): Promise<{ buf: Buffer; contentType: string } | null> {
+export async function downloadImage(url: string, opts: { minBytes?: number } = {}): Promise<{ buf: Buffer; contentType: string } | null> {
   if (!isPublicHttpUrl(url)) return null;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 10000);
@@ -125,7 +125,7 @@ export async function downloadImage(url: string): Promise<{ buf: Buffer; content
     const len = Number(res.headers.get("content-length") ?? 0);
     if (len > MAX_IMAGE_BYTES) return null;
     const buf = Buffer.from(await res.arrayBuffer());
-    if (buf.length < 2000 || buf.length > MAX_IMAGE_BYTES) return null; // tiny images are usually tracking pixels / logos
+    if (buf.length < (opts.minBytes ?? 2000) || buf.length > MAX_IMAGE_BYTES) return null; // tiny images are usually tracking pixels / logos
     return { buf, contentType: ct.split(";")[0]! };
   } catch {
     return null;

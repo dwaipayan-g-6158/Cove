@@ -8,6 +8,8 @@
 
 export interface Group {
   id: number;
+  /** @nullable */
+  workspaceId: number | null;
   name: string;
   /** @nullable */
   color: string | null;

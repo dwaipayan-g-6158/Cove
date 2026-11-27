@@ -17,6 +17,8 @@ export interface Prefs {
   fontFamily: string;
   columns: number;
   tileSize: "sm" | "md" | "lg";
+  density: "comfortable" | "compact" | "list";
+  onboarded: boolean;
   compactLayout: boolean;
   sortMode: "manual" | "alpha" | "most_visited";
   showTitles: boolean;
@@ -35,6 +37,8 @@ export const DEFAULT_PREFS: Prefs = {
   fontFamily: "Geist",
   columns: 6,
   tileSize: "md",
+  density: "comfortable",
+  onboarded: false,
   compactLayout: false,
   sortMode: "manual",
   showTitles: true,
@@ -114,7 +118,8 @@ export function aiStatus(row: UserSettings) {
 }
 
 export function serializeSettings(row: UserSettings) {
-  return { ...mergePrefs(row.prefs), ai: aiStatus(row) };
+  const { activeWorkspaceId: _ws, ...prefs } = mergePrefs(row.prefs) as Prefs & { activeWorkspaceId?: unknown };
+  return { ...prefs, ai: aiStatus(row) };
 }
 
 function minutesOf(hhmm: string): number {

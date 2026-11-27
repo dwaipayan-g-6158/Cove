@@ -27,6 +27,7 @@ tags:
   - name: ai
   - name: share
   - name: vault
+  - name: workspaces
 paths:
   /healthz:
     get:
@@ -129,6 +130,9 @@ paths:
     get:
       operationId: listGroups
       tags: [groups]
+      summary: Groups of the active workspace (or of every workspace with all=true)
+      parameters:
+        - { name: all, in: query, required: false, schema: { type: boolean } }
       responses:
         "200":
           description: Groups in display order
@@ -281,6 +285,11 @@ paths:
           required: false
           schema: { $ref: "#/components/schemas/HealthStatusValue" }
         - { name: pinned, in: query, required: false, schema: { type: boolean } }
+        - name: inbox
+          in: query
+          required: false
+          description: true = only Inbox links, false = exclude them
+          schema: { type: boolean }
         - name: sort
           in: query
           required: false
@@ -424,6 +433,51 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Dial" }
+  /dials/duplicates:
+    get:
+      operationId: listDuplicates
+      tags: [dials]
+      summary: Sets of links that point at the same page (http/https, www, tracking params, trailing slash)
+      responses:
+        "200":
+          description: Duplicate sets
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DuplicateReport" }
+  /dials/merge:
+    post:
+      operationId: mergeDials
+      tags: [dials]
+      summary: Merge duplicates into one link (tags, notes, visits and collections are combined)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MergeDialsInput" }
+      responses:
+        "200":
+          description: The kept dial
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Dial" }
+  /dials/{id}/thumbnail:
+    post:
+      operationId: setDialThumbnail
+      tags: [dials]
+      summary: Replace the tile picture (site favicon, fresh page capture, image URL or uploaded image)
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ThumbnailInput" }
+      responses:
+        "200":
+          description: Updated dial
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Dial" }
   /dials/{id}/refresh:
     post:
       operationId: refreshDial
@@ -437,6 +491,73 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Dial" }
+
+  # ---------------------------------------------------------------- workspaces
+  /workspaces:
+    get:
+      operationId: listWorkspaces
+      tags: [workspaces]
+      responses:
+        "200":
+          description: Workspaces and the active one
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkspaceList" }
+    post:
+      operationId: createWorkspace
+      tags: [workspaces]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WorkspaceInput" }
+      responses:
+        "201":
+          description: Created (and made active)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkspaceList" }
+  /workspaces/{id}:
+    patch:
+      operationId: updateWorkspace
+      tags: [workspaces]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WorkspaceUpdate" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkspaceList" }
+    delete:
+      operationId: deleteWorkspace
+      tags: [workspaces]
+      summary: Delete a workspace; its groups move to another workspace
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: Remaining workspaces
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkspaceList" }
+  /workspaces/{id}/activate:
+    post:
+      operationId: activateWorkspace
+      tags: [workspaces]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: Workspaces with the new active one
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WorkspaceList" }
 
   # ---------------------------------------------------------------- search
   /search:
@@ -1143,9 +1264,10 @@ components:
     # ---------- groups
     Group:
       type: object
-      required: [id, name, color, icon, position, dialCount, isLocked, shareEnabled, shareSlug, createdAt]
+      required: [id, workspaceId, name, color, icon, position, dialCount, isLocked, shareEnabled, shareSlug, createdAt]
       properties:
         id: { type: integer }
+        workspaceId: { type: ["integer", "null"] }
         name: { type: string }
         color: { type: ["string", "null"] }
         icon:
@@ -1169,6 +1291,9 @@ components:
     GroupUpdate:
       type: object
       properties:
+        workspaceId:
+          type: integer
+          description: Move the group to another workspace
         name: { type: string, minLength: 1, maxLength: 80 }
         color: { type: ["string", "null"] }
         icon: { type: ["string", "null"] }
@@ -1220,6 +1345,8 @@ components:
         - url
         - title
         - description
+        - notes
+        - inbox
         - domain
         - faviconUrl
         - thumbnailUrl
@@ -1247,6 +1374,12 @@ components:
         url: { type: string }
         title: { type: string }
         description: { type: ["string", "null"] }
+        notes:
+          type: ["string", "null"]
+          description: The user's own note about the link
+        inbox:
+          type: boolean
+          description: Saved for later; not on any speed dial group yet
         domain: { type: string }
         faviconUrl: { type: ["string", "null"] }
         thumbnailUrl:
@@ -1254,7 +1387,7 @@ components:
           description: Web page picture (site preview image or real screenshot)
         thumbnailSource:
           type: string
-          enum: [og, screenshot, favicon, none]
+          enum: [og, screenshot, favicon, custom, upload, none]
         category:
           type: ["string", "null"]
           description: Auto-generated broad category, e.g. "Development", "News"
@@ -1298,12 +1431,20 @@ components:
         url: { type: string, minLength: 1 }
         title: { type: string }
         groupId: { type: integer }
+        notes: { type: string, maxLength: 4000 }
+        inbox:
+          type: boolean
+          description: Save to the Inbox instead of a group
     DialUpdate:
       type: object
       properties:
         url: { type: string, minLength: 1 }
         title: { type: string, minLength: 1 }
         description: { type: ["string", "null"] }
+        notes: { type: ["string", "null"], maxLength: 4000 }
+        inbox:
+          type: boolean
+          description: false takes the link out of the Inbox
         groupId: { type: ["integer", "null"] }
         tags:
           type: array
@@ -1311,6 +1452,97 @@ components:
         category: { type: ["string", "null"] }
         contentType: { type: ["string", "null"] }
         pinned: { type: boolean }
+    ThumbnailInput:
+      type: object
+      required: [source]
+      properties:
+        source:
+          type: string
+          enum: [favicon, capture, url, upload]
+        imageUrl:
+          type: string
+          description: Image address (source "url")
+        data:
+          type: string
+          description: data:image/...;base64 URI, up to 5 MB (source "upload")
+    DuplicateSet:
+      type: object
+      required: [key, dials]
+      properties:
+        key: { type: string }
+        dials:
+          type: array
+          items: { $ref: "#/components/schemas/Dial" }
+    DuplicateReport:
+      type: object
+      required: [sets, extraCount]
+      properties:
+        sets:
+          type: array
+          items: { $ref: "#/components/schemas/DuplicateSet" }
+        extraCount:
+          type: integer
+          description: Links that would be removed by merging every set
+    MergeDialsInput:
+      type: object
+      required: [keepId, mergeIds]
+      properties:
+        keepId: { type: integer }
+        mergeIds:
+          type: array
+          items: { type: integer }
+          minItems: 1
+    Workspace:
+      type: object
+      required: [id, name, icon, color, position, backgroundLight, backgroundDark, autoStart, autoEnd, autoDays, groupCount, createdAt]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        icon: { type: ["string", "null"] }
+        color: { type: ["string", "null"] }
+        position: { type: integer }
+        backgroundLight:
+          type: ["string", "null"]
+          description: Wallpaper for light mode (overrides the global one)
+        backgroundDark: { type: ["string", "null"] }
+        autoStart:
+          type: ["string", "null"]
+          description: HH:MM; switch to this workspace automatically from this time
+        autoEnd: { type: ["string", "null"] }
+        autoDays:
+          type: array
+          items: { type: integer }
+          description: Weekdays (0 = Sunday) for the automatic switch
+        groupCount: { type: integer }
+        createdAt: { type: string, format: date-time }
+    WorkspaceList:
+      type: object
+      required: [items, activeId]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Workspace" }
+        activeId: { type: integer }
+    WorkspaceInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60 }
+        icon: { type: string }
+        color: { type: string }
+    WorkspaceUpdate:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60 }
+        icon: { type: ["string", "null"] }
+        color: { type: ["string", "null"] }
+        backgroundLight: { type: ["string", "null"] }
+        backgroundDark: { type: ["string", "null"] }
+        autoStart: { type: ["string", "null"], pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$" }
+        autoEnd: { type: ["string", "null"], pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$" }
+        autoDays:
+          type: array
+          items: { type: integer, minimum: 0, maximum: 6 }
     UrlPreviewInput:
       type: object
       required: [url]
@@ -1705,12 +1937,14 @@ components:
     # ---------- import / export
     ImportInput:
       type: object
-      required: [data]
       properties:
         data:
           type: object
           additionalProperties: true
           description: Parsed contents of a Speed Dial 2 .json export (or a Cove export)
+        html:
+          type: string
+          description: Contents of a browser bookmarks export (bookmarks.html from Chrome, Edge, Firefox, Safari or Brave)
         checkLinks:
           type: boolean
           description: Check each link after import (default true)
@@ -1799,7 +2033,7 @@ components:
           description: Last 4 characters of the stored key
     Settings:
       type: object
-      required: [themeMode, accent, backgroundLight, backgroundDark, backgroundOpacity, fontFamily, columns, tileSize, compactLayout, sortMode, showTitles, openInNewTab, spotlightShortcut, timezone, focus, ai]
+      required: [themeMode, accent, backgroundLight, backgroundDark, backgroundOpacity, fontFamily, columns, tileSize, density, compactLayout, sortMode, showTitles, openInNewTab, spotlightShortcut, timezone, onboarded, focus, ai]
       properties:
         timezone:
           type: string
@@ -1820,6 +2054,9 @@ components:
         tileSize:
           type: string
           enum: [sm, md, lg]
+        density:
+          type: string
+          enum: [comfortable, compact, list]
         compactLayout: { type: boolean }
         sortMode:
           type: string
@@ -1829,6 +2066,9 @@ components:
         spotlightShortcut:
           type: string
           description: Desktop global shortcut, e.g. "CommandOrControl+Space"
+        onboarded:
+          type: boolean
+          description: The first-run welcome has been completed or skipped
         focus: { $ref: "#/components/schemas/FocusSettings" }
         ai: { $ref: "#/components/schemas/AiStatus" }
     SettingsUpdate:
@@ -1847,6 +2087,9 @@ components:
         tileSize:
           type: string
           enum: [sm, md, lg]
+        density:
+          type: string
+          enum: [comfortable, compact, list]
         compactLayout: { type: boolean }
         sortMode:
           type: string
@@ -1854,6 +2097,7 @@ components:
         showTitles: { type: boolean }
         openInNewTab: { type: boolean }
         spotlightShortcut: { type: string }
+        onboarded: { type: boolean }
         focus: { $ref: "#/components/schemas/FocusSettings" }
     AiKeyInput:
       type: object

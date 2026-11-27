@@ -83,6 +83,8 @@ export interface InviteCheck {
 
 export interface Group {
   id: number;
+  /** @nullable */
+  workspaceId: number | null;
   name: string;
   /** @nullable */
   color: string | null;
@@ -112,6 +114,8 @@ export interface GroupInput {
 }
 
 export interface GroupUpdate {
+  /** Move the group to another workspace */
+  workspaceId?: number;
   /**
      * @minLength 1
      * @maxLength 80
@@ -182,6 +186,8 @@ export const DialThumbnailSource = {
   og: 'og',
   screenshot: 'screenshot',
   favicon: 'favicon',
+  custom: 'custom',
+  upload: 'upload',
   none: 'none',
 } as const;
 
@@ -205,6 +211,13 @@ export interface Dial {
   title: string;
   /** @nullable */
   description: string | null;
+  /**
+     * The user's own note about the link
+     * @nullable
+     */
+  notes: string | null;
+  /** Saved for later; not on any speed dial group yet */
+  inbox: boolean;
   domain: string;
   /** @nullable */
   faviconUrl: string | null;
@@ -258,6 +271,10 @@ export interface DialInput {
   url: string;
   title?: string;
   groupId?: number;
+  /** @maxLength 4000 */
+  notes?: string;
+  /** Save to the Inbox instead of a group */
+  inbox?: boolean;
 }
 
 export interface DialUpdate {
@@ -267,6 +284,13 @@ export interface DialUpdate {
   title?: string;
   /** @nullable */
   description?: string | null;
+  /**
+     * @maxLength 4000
+     * @nullable
+     */
+  notes?: string | null;
+  /** false takes the link out of the Inbox */
+  inbox?: boolean;
   /** @nullable */
   groupId?: number | null;
   tags?: string[];
@@ -275,6 +299,115 @@ export interface DialUpdate {
   /** @nullable */
   contentType?: string | null;
   pinned?: boolean;
+}
+
+export type ThumbnailInputSource = typeof ThumbnailInputSource[keyof typeof ThumbnailInputSource];
+
+
+export const ThumbnailInputSource = {
+  favicon: 'favicon',
+  capture: 'capture',
+  url: 'url',
+  upload: 'upload',
+} as const;
+
+export interface ThumbnailInput {
+  source: ThumbnailInputSource;
+  /** Image address (source "url") */
+  imageUrl?: string;
+  /** data:image/...;base64 URI, up to 5 MB (source "upload") */
+  data?: string;
+}
+
+export interface DuplicateSet {
+  key: string;
+  dials: Dial[];
+}
+
+export interface DuplicateReport {
+  sets: DuplicateSet[];
+  /** Links that would be removed by merging every set */
+  extraCount: number;
+}
+
+export interface MergeDialsInput {
+  keepId: number;
+  /** @minItems 1 */
+  mergeIds: number[];
+}
+
+export interface Workspace {
+  id: number;
+  name: string;
+  /** @nullable */
+  icon: string | null;
+  /** @nullable */
+  color: string | null;
+  position: number;
+  /**
+     * Wallpaper for light mode (overrides the global one)
+     * @nullable
+     */
+  backgroundLight: string | null;
+  /** @nullable */
+  backgroundDark: string | null;
+  /**
+     * HH:MM; switch to this workspace automatically from this time
+     * @nullable
+     */
+  autoStart: string | null;
+  /** @nullable */
+  autoEnd: string | null;
+  /** Weekdays (0 = Sunday) for the automatic switch */
+  autoDays: number[];
+  groupCount: number;
+  createdAt: string;
+}
+
+export interface WorkspaceList {
+  items: Workspace[];
+  activeId: number;
+}
+
+export interface WorkspaceInput {
+  /**
+     * @minLength 1
+     * @maxLength 60
+     */
+  name: string;
+  icon?: string;
+  color?: string;
+}
+
+export interface WorkspaceUpdate {
+  /**
+     * @minLength 1
+     * @maxLength 60
+     */
+  name?: string;
+  /** @nullable */
+  icon?: string | null;
+  /** @nullable */
+  color?: string | null;
+  /** @nullable */
+  backgroundLight?: string | null;
+  /** @nullable */
+  backgroundDark?: string | null;
+  /**
+     * @nullable
+     * @pattern ^([01][0-9]|2[0-3]):[0-5][0-9]$
+     */
+  autoStart?: string | null;
+  /**
+     * @nullable
+     * @pattern ^([01][0-9]|2[0-3]):[0-5][0-9]$
+     */
+  autoEnd?: string | null;
+  /**
+     * @items.minimum 0
+     * @items.maximum 6
+     */
+  autoDays?: number[];
 }
 
 export interface UrlPreviewInput {
@@ -659,7 +792,9 @@ export type ImportInputData = { [key: string]: unknown };
 
 export interface ImportInput {
   /** Parsed contents of a Speed Dial 2 .json export (or a Cove export) */
-  data: ImportInputData;
+  data?: ImportInputData;
+  /** Contents of a browser bookmarks export (bookmarks.html from Chrome, Edge, Firefox, Safari or Brave) */
+  html?: string;
   /** Check each link after import (default true) */
   checkLinks?: boolean;
   /** Skip URLs already in the library (default true) */
@@ -761,6 +896,15 @@ export const SettingsTileSize = {
   lg: 'lg',
 } as const;
 
+export type SettingsDensity = typeof SettingsDensity[keyof typeof SettingsDensity];
+
+
+export const SettingsDensity = {
+  comfortable: 'comfortable',
+  compact: 'compact',
+  list: 'list',
+} as const;
+
 export type SettingsSortMode = typeof SettingsSortMode[keyof typeof SettingsSortMode];
 
 
@@ -797,12 +941,15 @@ export interface Settings {
      */
   columns: number;
   tileSize: SettingsTileSize;
+  density: SettingsDensity;
   compactLayout: boolean;
   sortMode: SettingsSortMode;
   showTitles: boolean;
   openInNewTab: boolean;
   /** Desktop global shortcut, e.g. "CommandOrControl+Space" */
   spotlightShortcut: string;
+  /** The first-run welcome has been completed or skipped */
+  onboarded: boolean;
   focus: FocusSettings;
   ai: AiStatus;
 }
@@ -823,6 +970,15 @@ export const SettingsUpdateTileSize = {
   sm: 'sm',
   md: 'md',
   lg: 'lg',
+} as const;
+
+export type SettingsUpdateDensity = typeof SettingsUpdateDensity[keyof typeof SettingsUpdateDensity];
+
+
+export const SettingsUpdateDensity = {
+  comfortable: 'comfortable',
+  compact: 'compact',
+  list: 'list',
 } as const;
 
 export type SettingsUpdateSortMode = typeof SettingsUpdateSortMode[keyof typeof SettingsUpdateSortMode];
@@ -854,11 +1010,13 @@ export interface SettingsUpdate {
      */
   columns?: number;
   tileSize?: SettingsUpdateTileSize;
+  density?: SettingsUpdateDensity;
   compactLayout?: boolean;
   sortMode?: SettingsUpdateSortMode;
   showTitles?: boolean;
   openInNewTab?: boolean;
   spotlightShortcut?: string;
+  onboarded?: boolean;
   focus?: FocusSettings;
 }
 
@@ -1024,6 +1182,10 @@ export interface AuditEntry {
   createdAt: string;
 }
 
+export type ListGroupsParams = {
+all?: boolean;
+};
+
 export type ListDialsParams = {
 groupId?: number;
 q?: string;
@@ -1037,6 +1199,10 @@ domain?: string;
 collectionId?: number;
 health?: HealthStatusValue;
 pinned?: boolean;
+/**
+ * true = only Inbox links, false = exclude them
+ */
+inbox?: boolean;
 sort?: DialSort;
 /**
  * @minimum 1

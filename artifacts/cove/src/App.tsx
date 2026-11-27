@@ -15,6 +15,7 @@ import { clearSpotlightIndex } from "@/lib/spotlight-cache";
 import NotFound from "@/pages/not-found";
 import HomePage from "@/pages/home";
 import LibraryPage from "@/pages/library";
+import InboxPage from "@/pages/inbox";
 import { CollectionsPage, CollectionDetailPage } from "@/pages/collections";
 import RediscoverPage from "@/pages/rediscover";
 import HealthPage from "@/pages/health";
@@ -147,6 +148,7 @@ function ProtectedApp() {
                 <RoutedErrorBoundary>
                   <Switch>
                     <Route path="/home" component={HomePage} />
+                    <Route path="/inbox" component={InboxPage} />
                     <Route path="/library" component={LibraryPage} />
                     <Route path="/collections" component={CollectionsPage} />
                     <Route path="/collections/:id" component={CollectionDetailPage} />

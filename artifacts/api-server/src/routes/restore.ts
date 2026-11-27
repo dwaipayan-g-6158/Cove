@@ -19,6 +19,7 @@ import { faviconFallback, queueEnrichment } from "../lib/enrich";
 import { logActivity } from "../lib/library";
 import { canonicalUrl, domainOf, titleFromUrl } from "../lib/urls";
 import { logger } from "../lib/logger";
+import { activeWorkspaceId } from "../lib/workspaces";
 import { uid } from "../middlewares/auth";
 
 const router: IRouter = Router();
@@ -100,7 +101,9 @@ router.post("/restore-points/:id/restore", async (req, res) => {
 // ---------------------------------------------------------------- import
 
 function importData(body: unknown): unknown {
-  const data = (body as { data?: unknown } | null)?.data;
+  const b = body as { data?: unknown; html?: unknown } | null;
+  if (typeof b?.html === "string" && b.html.trim()) return b.html;
+  const data = b?.data;
   return data && typeof data === "object" ? data : null;
 }
 
@@ -120,7 +123,7 @@ function tryParse(data: unknown): { parsed: ParsedImport } | { error: string } {
 router.post("/import/preview", async (req, res) => {
   const data = importData(req.body);
   if (!data) {
-    res.status(400).json({ error: "Upload the contents of a .json export." });
+    res.status(400).json({ error: "Upload a .json export or a browser bookmarks .html file." });
     return;
   }
   const r = tryParse(data);
@@ -152,7 +155,7 @@ router.post("/import/preview", async (req, res) => {
 router.post("/import", async (req, res) => {
   const data = importData(req.body);
   if (!data) {
-    res.status(400).json({ error: "Upload the contents of a .json export." });
+    res.status(400).json({ error: "Upload a .json export or a browser bookmarks .html file." });
     return;
   }
   const checkLinks = (req.body as { checkLinks?: boolean }).checkLinks !== false;
@@ -167,7 +170,11 @@ router.post("/import", async (req, res) => {
   const safety = await createRestorePoint(userId, `Before importing from ${parsed.format}`, "pre_import");
 
   const existing = await existingUrls(userId);
-  const groups = await db.select().from(groupsTable).where(eq(groupsTable.userId, userId));
+  const ws = await activeWorkspaceId(userId);
+  const groups = await db
+    .select()
+    .from(groupsTable)
+    .where(and(eq(groupsTable.userId, userId), eq(groupsTable.workspaceId, ws)));
   const byName = new Map(groups.map((g) => [g.name.toLowerCase(), g]));
   let nextGroupPos = groups.reduce((m, g) => Math.max(m, g.position), -1) + 1;
   let groupsCreated = 0;
@@ -181,7 +188,7 @@ router.post("/import", async (req, res) => {
     if (!target) {
       [target] = await db
         .insert(groupsTable)
-        .values({ userId, name: g.name, color: g.color, position: nextGroupPos++ })
+        .values({ userId, workspaceId: ws, name: g.name, color: g.color, position: nextGroupPos++ })
         .returning();
       byName.set(g.name.toLowerCase(), target!);
       groupsCreated++;

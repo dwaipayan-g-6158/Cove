@@ -110,8 +110,16 @@ export const CheckInviteResponse = zod.object({
 })
 
 
+/**
+ * @summary Groups of the active workspace (or of every workspace with all=true)
+ */
+export const ListGroupsQueryParams = zod.object({
+  "all": zod.coerce.boolean().optional()
+})
+
 export const ListGroupsResponseItem = zod.object({
   "id": zod.int(),
+  "workspaceId": zod.int().nullable(),
   "name": zod.string(),
   "color": zod.string().nullable(),
   "icon": zod.string().nullable().describe('Iconify icon name, e.g. "lucide:briefcase"'),
@@ -137,6 +145,7 @@ export const CreateGroupBody = zod.object({
 
 export const CreateGroupResponse = zod.object({
   "id": zod.int(),
+  "workspaceId": zod.int().nullable(),
   "name": zod.string(),
   "color": zod.string().nullable(),
   "icon": zod.string().nullable().describe('Iconify icon name, e.g. "lucide:briefcase"'),
@@ -155,6 +164,7 @@ export const ReorderGroupsBody = zod.object({
 
 export const ReorderGroupsResponseItem = zod.object({
   "id": zod.int(),
+  "workspaceId": zod.int().nullable(),
   "name": zod.string(),
   "color": zod.string().nullable(),
   "icon": zod.string().nullable().describe('Iconify icon name, e.g. "lucide:briefcase"'),
@@ -177,6 +187,7 @@ export const updateGroupBodyNameMax = 80;
 
 
 export const UpdateGroupBody = zod.object({
+  "workspaceId": zod.int().optional().describe('Move the group to another workspace'),
   "name": zod.string().min(1).max(updateGroupBodyNameMax).optional(),
   "color": zod.string().nullish(),
   "icon": zod.string().nullish()
@@ -184,6 +195,7 @@ export const UpdateGroupBody = zod.object({
 
 export const UpdateGroupResponse = zod.object({
   "id": zod.int(),
+  "workspaceId": zod.int().nullable(),
   "name": zod.string(),
   "color": zod.string().nullable(),
   "icon": zod.string().nullable().describe('Iconify icon name, e.g. "lucide:briefcase"'),
@@ -220,6 +232,7 @@ export const SetGroupPasswordBody = zod.object({
 
 export const SetGroupPasswordResponse = zod.object({
   "id": zod.int(),
+  "workspaceId": zod.int().nullable(),
   "name": zod.string(),
   "color": zod.string().nullable(),
   "icon": zod.string().nullable().describe('Iconify icon name, e.g. "lucide:briefcase"'),
@@ -262,6 +275,7 @@ export const SetGroupSharingBody = zod.object({
 
 export const SetGroupSharingResponse = zod.object({
   "id": zod.int(),
+  "workspaceId": zod.int().nullable(),
   "name": zod.string(),
   "color": zod.string().nullable(),
   "icon": zod.string().nullable().describe('Iconify icon name, e.g. "lucide:briefcase"'),
@@ -293,6 +307,7 @@ export const ListDialsQueryParams = zod.object({
   "collectionId": zod.coerce.number().int().optional(),
   "health": zod.enum(['unchecked', 'ok', 'redirected', 'broken', 'blocked', 'unreadable', 'timeout']).optional(),
   "pinned": zod.coerce.boolean().optional(),
+  "inbox": zod.coerce.boolean().optional().describe('true = only Inbox links, false = exclude them'),
   "sort": zod.enum(['manual', 'recent', 'oldest', 'title', 'most_visited', 'last_visited', 'least_recent_visit']).optional(),
   "limit": zod.coerce.number().int().min(1).max(listDialsQueryLimitMax).optional(),
   "offset": zod.coerce.number().int().min(listDialsQueryOffsetMin).optional(),
@@ -307,10 +322,12 @@ export const ListDialsResponse = zod.object({
   "url": zod.string(),
   "title": zod.string(),
   "description": zod.string().nullable(),
+  "notes": zod.string().nullable().describe('The user\'s own note about the link'),
+  "inbox": zod.boolean().describe('Saved for later; not on any speed dial group yet'),
   "domain": zod.string(),
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
-  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'none']),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
   "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
   "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
   "tags": zod.array(zod.string()),
@@ -336,12 +353,16 @@ export const ListDialsResponse = zod.object({
  * @summary Save a URL. Only url (and optionally title) needed; everything else is auto-generated
  */
 
+export const createDialBodyNotesMax = 4000;
+
 
 
 export const CreateDialBody = zod.object({
   "url": zod.string().min(1),
   "title": zod.string().optional(),
-  "groupId": zod.int().optional()
+  "groupId": zod.int().optional(),
+  "notes": zod.string().max(createDialBodyNotesMax).optional(),
+  "inbox": zod.boolean().optional().describe('Save to the Inbox instead of a group')
 })
 
 export const CreateDialResponse = zod.object({
@@ -351,10 +372,12 @@ export const CreateDialResponse = zod.object({
   "url": zod.string(),
   "title": zod.string(),
   "description": zod.string().nullable(),
+  "notes": zod.string().nullable().describe('The user\'s own note about the link'),
+  "inbox": zod.boolean().describe('Saved for later; not on any speed dial group yet'),
   "domain": zod.string(),
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
-  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'none']),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
   "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
   "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
   "tags": zod.array(zod.string()),
@@ -418,10 +441,12 @@ export const CreateDialsBulkResponse = zod.object({
   "url": zod.string(),
   "title": zod.string(),
   "description": zod.string().nullable(),
+  "notes": zod.string().nullable().describe('The user\'s own note about the link'),
+  "inbox": zod.boolean().describe('Saved for later; not on any speed dial group yet'),
   "domain": zod.string(),
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
-  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'none']),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
   "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
   "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
   "tags": zod.array(zod.string()),
@@ -487,10 +512,12 @@ export const GetDialResponse = zod.object({
   "url": zod.string(),
   "title": zod.string(),
   "description": zod.string().nullable(),
+  "notes": zod.string().nullable().describe('The user\'s own note about the link'),
+  "inbox": zod.boolean().describe('Saved for later; not on any speed dial group yet'),
   "domain": zod.string(),
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
-  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'none']),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
   "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
   "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
   "tags": zod.array(zod.string()),
@@ -516,12 +543,16 @@ export const UpdateDialParams = zod.object({
 
 
 
+export const updateDialBodyNotesMax = 4000;
+
 
 
 export const UpdateDialBody = zod.object({
   "url": zod.string().min(1).optional(),
   "title": zod.string().min(1).optional(),
   "description": zod.string().nullish(),
+  "notes": zod.string().max(updateDialBodyNotesMax).nullish(),
+  "inbox": zod.boolean().optional().describe('false takes the link out of the Inbox'),
   "groupId": zod.int().nullish(),
   "tags": zod.array(zod.string()).optional(),
   "category": zod.string().nullish(),
@@ -536,10 +567,12 @@ export const UpdateDialResponse = zod.object({
   "url": zod.string(),
   "title": zod.string(),
   "description": zod.string().nullable(),
+  "notes": zod.string().nullable().describe('The user\'s own note about the link'),
+  "inbox": zod.boolean().describe('Saved for later; not on any speed dial group yet'),
   "domain": zod.string(),
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
-  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'none']),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
   "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
   "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
   "tags": zod.array(zod.string()),
@@ -580,10 +613,141 @@ export const RecordDialVisitResponse = zod.object({
   "url": zod.string(),
   "title": zod.string(),
   "description": zod.string().nullable(),
+  "notes": zod.string().nullable().describe('The user\'s own note about the link'),
+  "inbox": zod.boolean().describe('Saved for later; not on any speed dial group yet'),
   "domain": zod.string(),
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
-  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'none']),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
+  "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
+  "tags": zod.array(zod.string()),
+  "pinned": zod.boolean(),
+  "position": zod.int(),
+  "visitCount": zod.int(),
+  "lastVisitedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "healthStatus": zod.enum(['unchecked', 'ok', 'redirected', 'broken', 'blocked', 'unreadable', 'timeout']),
+  "httpStatus": zod.int().nullable(),
+  "finalUrl": zod.string().nullable(),
+  "healthCheckedAt": zod.coerce.date().nullable(),
+  "healthNote": zod.string().nullable().describe('Plain-language explanation of the health status'),
+  "enrichmentStatus": zod.enum(['pending', 'processing', 'done', 'failed']),
+  "collectionIds": zod.array(zod.int())
+})
+
+
+/**
+ * @summary Sets of links that point at the same page (http/https, www, tracking params, trailing slash)
+ */
+export const ListDuplicatesResponse = zod.object({
+  "sets": zod.array(zod.object({
+  "key": zod.string(),
+  "dials": zod.array(zod.object({
+  "id": zod.int(),
+  "groupId": zod.int().nullable(),
+  "groupName": zod.string().nullable(),
+  "url": zod.string(),
+  "title": zod.string(),
+  "description": zod.string().nullable(),
+  "notes": zod.string().nullable().describe('The user\'s own note about the link'),
+  "inbox": zod.boolean().describe('Saved for later; not on any speed dial group yet'),
+  "domain": zod.string(),
+  "faviconUrl": zod.string().nullable(),
+  "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
+  "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
+  "tags": zod.array(zod.string()),
+  "pinned": zod.boolean(),
+  "position": zod.int(),
+  "visitCount": zod.int(),
+  "lastVisitedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "healthStatus": zod.enum(['unchecked', 'ok', 'redirected', 'broken', 'blocked', 'unreadable', 'timeout']),
+  "httpStatus": zod.int().nullable(),
+  "finalUrl": zod.string().nullable(),
+  "healthCheckedAt": zod.coerce.date().nullable(),
+  "healthNote": zod.string().nullable().describe('Plain-language explanation of the health status'),
+  "enrichmentStatus": zod.enum(['pending', 'processing', 'done', 'failed']),
+  "collectionIds": zod.array(zod.int())
+}))
+})),
+  "extraCount": zod.int().describe('Links that would be removed by merging every set')
+})
+
+
+/**
+ * @summary Merge duplicates into one link (tags, notes, visits and collections are combined)
+ */
+
+
+
+export const MergeDialsBody = zod.object({
+  "keepId": zod.int(),
+  "mergeIds": zod.array(zod.int()).min(1)
+})
+
+export const MergeDialsResponse = zod.object({
+  "id": zod.int(),
+  "groupId": zod.int().nullable(),
+  "groupName": zod.string().nullable(),
+  "url": zod.string(),
+  "title": zod.string(),
+  "description": zod.string().nullable(),
+  "notes": zod.string().nullable().describe('The user\'s own note about the link'),
+  "inbox": zod.boolean().describe('Saved for later; not on any speed dial group yet'),
+  "domain": zod.string(),
+  "faviconUrl": zod.string().nullable(),
+  "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
+  "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
+  "tags": zod.array(zod.string()),
+  "pinned": zod.boolean(),
+  "position": zod.int(),
+  "visitCount": zod.int(),
+  "lastVisitedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "healthStatus": zod.enum(['unchecked', 'ok', 'redirected', 'broken', 'blocked', 'unreadable', 'timeout']),
+  "httpStatus": zod.int().nullable(),
+  "finalUrl": zod.string().nullable(),
+  "healthCheckedAt": zod.coerce.date().nullable(),
+  "healthNote": zod.string().nullable().describe('Plain-language explanation of the health status'),
+  "enrichmentStatus": zod.enum(['pending', 'processing', 'done', 'failed']),
+  "collectionIds": zod.array(zod.int())
+})
+
+
+/**
+ * @summary Replace the tile picture (site favicon, fresh page capture, image URL or uploaded image)
+ */
+export const SetDialThumbnailParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const SetDialThumbnailBody = zod.object({
+  "source": zod.enum(['favicon', 'capture', 'url', 'upload']),
+  "imageUrl": zod.string().optional().describe('Image address (source "url")'),
+  "data": zod.string().optional().describe('data:image/...;base64 URI, up to 5 MB (source "upload")')
+})
+
+export const SetDialThumbnailResponse = zod.object({
+  "id": zod.int(),
+  "groupId": zod.int().nullable(),
+  "groupName": zod.string().nullable(),
+  "url": zod.string(),
+  "title": zod.string(),
+  "description": zod.string().nullable(),
+  "notes": zod.string().nullable().describe('The user\'s own note about the link'),
+  "inbox": zod.boolean().describe('Saved for later; not on any speed dial group yet'),
+  "domain": zod.string(),
+  "faviconUrl": zod.string().nullable(),
+  "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
   "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
   "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
   "tags": zod.array(zod.string()),
@@ -617,10 +781,12 @@ export const RefreshDialResponse = zod.object({
   "url": zod.string(),
   "title": zod.string(),
   "description": zod.string().nullable(),
+  "notes": zod.string().nullable().describe('The user\'s own note about the link'),
+  "inbox": zod.boolean().describe('Saved for later; not on any speed dial group yet'),
   "domain": zod.string(),
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
-  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'none']),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
   "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
   "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
   "tags": zod.array(zod.string()),
@@ -637,6 +803,146 @@ export const RefreshDialResponse = zod.object({
   "healthNote": zod.string().nullable().describe('Plain-language explanation of the health status'),
   "enrichmentStatus": zod.enum(['pending', 'processing', 'done', 'failed']),
   "collectionIds": zod.array(zod.int())
+})
+
+
+export const ListWorkspacesResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "icon": zod.string().nullable(),
+  "color": zod.string().nullable(),
+  "position": zod.int(),
+  "backgroundLight": zod.string().nullable().describe('Wallpaper for light mode (overrides the global one)'),
+  "backgroundDark": zod.string().nullable(),
+  "autoStart": zod.string().nullable().describe('HH:MM; switch to this workspace automatically from this time'),
+  "autoEnd": zod.string().nullable(),
+  "autoDays": zod.array(zod.int()).describe('Weekdays (0 = Sunday) for the automatic switch'),
+  "groupCount": zod.int(),
+  "createdAt": zod.coerce.date()
+})),
+  "activeId": zod.int()
+})
+
+
+export const createWorkspaceBodyNameMax = 60;
+
+
+
+export const CreateWorkspaceBody = zod.object({
+  "name": zod.string().min(1).max(createWorkspaceBodyNameMax),
+  "icon": zod.string().optional(),
+  "color": zod.string().optional()
+})
+
+export const CreateWorkspaceResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "icon": zod.string().nullable(),
+  "color": zod.string().nullable(),
+  "position": zod.int(),
+  "backgroundLight": zod.string().nullable().describe('Wallpaper for light mode (overrides the global one)'),
+  "backgroundDark": zod.string().nullable(),
+  "autoStart": zod.string().nullable().describe('HH:MM; switch to this workspace automatically from this time'),
+  "autoEnd": zod.string().nullable(),
+  "autoDays": zod.array(zod.int()).describe('Weekdays (0 = Sunday) for the automatic switch'),
+  "groupCount": zod.int(),
+  "createdAt": zod.coerce.date()
+})),
+  "activeId": zod.int()
+})
+
+
+export const UpdateWorkspaceParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const updateWorkspaceBodyNameMax = 60;
+
+export const updateWorkspaceBodyAutoStartRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const updateWorkspaceBodyAutoEndRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const updateWorkspaceBodyAutoDaysItemMin = 0;
+export const updateWorkspaceBodyAutoDaysItemMax = 6;
+
+
+
+export const UpdateWorkspaceBody = zod.object({
+  "name": zod.string().min(1).max(updateWorkspaceBodyNameMax).optional(),
+  "icon": zod.string().nullish(),
+  "color": zod.string().nullish(),
+  "backgroundLight": zod.string().nullish(),
+  "backgroundDark": zod.string().nullish(),
+  "autoStart": zod.string().regex(updateWorkspaceBodyAutoStartRegExp).nullish(),
+  "autoEnd": zod.string().regex(updateWorkspaceBodyAutoEndRegExp).nullish(),
+  "autoDays": zod.array(zod.int().min(updateWorkspaceBodyAutoDaysItemMin).max(updateWorkspaceBodyAutoDaysItemMax)).optional()
+})
+
+export const UpdateWorkspaceResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "icon": zod.string().nullable(),
+  "color": zod.string().nullable(),
+  "position": zod.int(),
+  "backgroundLight": zod.string().nullable().describe('Wallpaper for light mode (overrides the global one)'),
+  "backgroundDark": zod.string().nullable(),
+  "autoStart": zod.string().nullable().describe('HH:MM; switch to this workspace automatically from this time'),
+  "autoEnd": zod.string().nullable(),
+  "autoDays": zod.array(zod.int()).describe('Weekdays (0 = Sunday) for the automatic switch'),
+  "groupCount": zod.int(),
+  "createdAt": zod.coerce.date()
+})),
+  "activeId": zod.int()
+})
+
+
+/**
+ * @summary Delete a workspace; its groups move to another workspace
+ */
+export const DeleteWorkspaceParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const DeleteWorkspaceResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "icon": zod.string().nullable(),
+  "color": zod.string().nullable(),
+  "position": zod.int(),
+  "backgroundLight": zod.string().nullable().describe('Wallpaper for light mode (overrides the global one)'),
+  "backgroundDark": zod.string().nullable(),
+  "autoStart": zod.string().nullable().describe('HH:MM; switch to this workspace automatically from this time'),
+  "autoEnd": zod.string().nullable(),
+  "autoDays": zod.array(zod.int()).describe('Weekdays (0 = Sunday) for the automatic switch'),
+  "groupCount": zod.int(),
+  "createdAt": zod.coerce.date()
+})),
+  "activeId": zod.int()
+})
+
+
+export const ActivateWorkspaceParams = zod.object({
+  "id": zod.coerce.number().int()
+})
+
+export const ActivateWorkspaceResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "icon": zod.string().nullable(),
+  "color": zod.string().nullable(),
+  "position": zod.int(),
+  "backgroundLight": zod.string().nullable().describe('Wallpaper for light mode (overrides the global one)'),
+  "backgroundDark": zod.string().nullable(),
+  "autoStart": zod.string().nullable().describe('HH:MM; switch to this workspace automatically from this time'),
+  "autoEnd": zod.string().nullable(),
+  "autoDays": zod.array(zod.int()).describe('Weekdays (0 = Sunday) for the automatic switch'),
+  "groupCount": zod.int(),
+  "createdAt": zod.coerce.date()
+})),
+  "activeId": zod.int()
 })
 
 
@@ -668,10 +974,12 @@ export const SearchDialsResponse = zod.object({
   "url": zod.string(),
   "title": zod.string(),
   "description": zod.string().nullable(),
+  "notes": zod.string().nullable().describe('The user\'s own note about the link'),
+  "inbox": zod.boolean().describe('Saved for later; not on any speed dial group yet'),
   "domain": zod.string(),
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
-  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'none']),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
   "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
   "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
   "tags": zod.array(zod.string()),
@@ -763,10 +1071,12 @@ export const GetLibrarySummaryResponse = zod.object({
   "url": zod.string(),
   "title": zod.string(),
   "description": zod.string().nullable(),
+  "notes": zod.string().nullable().describe('The user\'s own note about the link'),
+  "inbox": zod.boolean().describe('Saved for later; not on any speed dial group yet'),
   "domain": zod.string(),
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
-  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'none']),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
   "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
   "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
   "tags": zod.array(zod.string()),
@@ -791,10 +1101,12 @@ export const GetLibrarySummaryResponse = zod.object({
   "url": zod.string(),
   "title": zod.string(),
   "description": zod.string().nullable(),
+  "notes": zod.string().nullable().describe('The user\'s own note about the link'),
+  "inbox": zod.boolean().describe('Saved for later; not on any speed dial group yet'),
   "domain": zod.string(),
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
-  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'none']),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
   "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
   "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
   "tags": zod.array(zod.string()),
@@ -935,10 +1247,12 @@ export const GetCollectionResponse = zod.object({
   "url": zod.string(),
   "title": zod.string(),
   "description": zod.string().nullable(),
+  "notes": zod.string().nullable().describe('The user\'s own note about the link'),
+  "inbox": zod.boolean().describe('Saved for later; not on any speed dial group yet'),
   "domain": zod.string(),
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
-  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'none']),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
   "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
   "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
   "tags": zod.array(zod.string()),
@@ -1047,10 +1361,12 @@ export const GetRediscoverResponse = zod.object({
   "url": zod.string(),
   "title": zod.string(),
   "description": zod.string().nullable(),
+  "notes": zod.string().nullable().describe('The user\'s own note about the link'),
+  "inbox": zod.boolean().describe('Saved for later; not on any speed dial group yet'),
   "domain": zod.string(),
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
-  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'none']),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
   "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
   "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
   "tags": zod.array(zod.string()),
@@ -1075,10 +1391,12 @@ export const GetRediscoverResponse = zod.object({
   "url": zod.string(),
   "title": zod.string(),
   "description": zod.string().nullable(),
+  "notes": zod.string().nullable().describe('The user\'s own note about the link'),
+  "inbox": zod.boolean().describe('Saved for later; not on any speed dial group yet'),
   "domain": zod.string(),
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
-  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'none']),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
   "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
   "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
   "tags": zod.array(zod.string()),
@@ -1103,10 +1421,12 @@ export const GetRediscoverResponse = zod.object({
   "url": zod.string(),
   "title": zod.string(),
   "description": zod.string().nullable(),
+  "notes": zod.string().nullable().describe('The user\'s own note about the link'),
+  "inbox": zod.boolean().describe('Saved for later; not on any speed dial group yet'),
   "domain": zod.string(),
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
-  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'none']),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
   "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
   "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
   "tags": zod.array(zod.string()),
@@ -1138,10 +1458,12 @@ export const GetRediscoverResponse = zod.object({
   "url": zod.string(),
   "title": zod.string(),
   "description": zod.string().nullable(),
+  "notes": zod.string().nullable().describe('The user\'s own note about the link'),
+  "inbox": zod.boolean().describe('Saved for later; not on any speed dial group yet'),
   "domain": zod.string(),
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
-  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'none']),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
   "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
   "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
   "tags": zod.array(zod.string()),
@@ -1195,10 +1517,12 @@ export const GetHealthReportResponse = zod.object({
   "url": zod.string(),
   "title": zod.string(),
   "description": zod.string().nullable(),
+  "notes": zod.string().nullable().describe('The user\'s own note about the link'),
+  "inbox": zod.boolean().describe('Saved for later; not on any speed dial group yet'),
   "domain": zod.string(),
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
-  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'none']),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
   "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
   "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
   "tags": zod.array(zod.string()),
@@ -1379,7 +1703,8 @@ export const RestoreFromPointResponse = zod.object({
  * @summary Parse a Speed Dial 2 (or Cove) JSON export and summarise what would be imported
  */
 export const PreviewImportBody = zod.object({
-  "data": zod.record(zod.string(), zod.unknown()).describe('Parsed contents of a Speed Dial 2 .json export (or a Cove export)'),
+  "data": zod.record(zod.string(), zod.unknown()).optional().describe('Parsed contents of a Speed Dial 2 .json export (or a Cove export)'),
+  "html": zod.string().optional().describe('Contents of a browser bookmarks export (bookmarks.html from Chrome, Edge, Firefox, Safari or Brave)'),
   "checkLinks": zod.boolean().optional().describe('Check each link after import (default true)'),
   "skipDuplicates": zod.boolean().optional().describe('Skip URLs already in the library (default true)')
 })
@@ -1405,7 +1730,8 @@ export const PreviewImportResponse = zod.object({
  * @summary Import; then checks links, generates tags/pills/categories and thumbnails in the background
  */
 export const RunImportBody = zod.object({
-  "data": zod.record(zod.string(), zod.unknown()).describe('Parsed contents of a Speed Dial 2 .json export (or a Cove export)'),
+  "data": zod.record(zod.string(), zod.unknown()).optional().describe('Parsed contents of a Speed Dial 2 .json export (or a Cove export)'),
+  "html": zod.string().optional().describe('Contents of a browser bookmarks export (bookmarks.html from Chrome, Edge, Firefox, Safari or Brave)'),
   "checkLinks": zod.boolean().optional().describe('Check each link after import (default true)'),
   "skipDuplicates": zod.boolean().optional().describe('Skip URLs already in the library (default true)')
 })
@@ -1456,11 +1782,13 @@ export const GetSettingsResponse = zod.object({
   "fontFamily": zod.string(),
   "columns": zod.int().min(getSettingsResponseColumnsMin).max(getSettingsResponseColumnsMax),
   "tileSize": zod.enum(['sm', 'md', 'lg']),
+  "density": zod.enum(['comfortable', 'compact', 'list']),
   "compactLayout": zod.boolean(),
   "sortMode": zod.enum(['manual', 'alpha', 'most_visited']),
   "showTitles": zod.boolean(),
   "openInNewTab": zod.boolean(),
   "spotlightShortcut": zod.string().describe('Desktop global shortcut, e.g. "CommandOrControl+Space"'),
+  "onboarded": zod.boolean().describe('The first-run welcome has been completed or skipped'),
   "focus": zod.object({
   "enabled": zod.boolean(),
   "categories": zod.array(zod.string()),
@@ -1502,11 +1830,13 @@ export const UpdateSettingsBody = zod.object({
   "fontFamily": zod.string().optional(),
   "columns": zod.int().min(updateSettingsBodyColumnsMin).max(updateSettingsBodyColumnsMax).optional(),
   "tileSize": zod.enum(['sm', 'md', 'lg']).optional(),
+  "density": zod.enum(['comfortable', 'compact', 'list']).optional(),
   "compactLayout": zod.boolean().optional(),
   "sortMode": zod.enum(['manual', 'alpha', 'most_visited']).optional(),
   "showTitles": zod.boolean().optional(),
   "openInNewTab": zod.boolean().optional(),
   "spotlightShortcut": zod.string().optional(),
+  "onboarded": zod.boolean().optional(),
   "focus": zod.object({
   "enabled": zod.boolean(),
   "categories": zod.array(zod.string()),
@@ -1541,11 +1871,13 @@ export const UpdateSettingsResponse = zod.object({
   "fontFamily": zod.string(),
   "columns": zod.int().min(updateSettingsResponseColumnsMin).max(updateSettingsResponseColumnsMax),
   "tileSize": zod.enum(['sm', 'md', 'lg']),
+  "density": zod.enum(['comfortable', 'compact', 'list']),
   "compactLayout": zod.boolean(),
   "sortMode": zod.enum(['manual', 'alpha', 'most_visited']),
   "showTitles": zod.boolean(),
   "openInNewTab": zod.boolean(),
   "spotlightShortcut": zod.string().describe('Desktop global shortcut, e.g. "CommandOrControl+Space"'),
+  "onboarded": zod.boolean().describe('The first-run welcome has been completed or skipped'),
   "focus": zod.object({
   "enabled": zod.boolean(),
   "categories": zod.array(zod.string()),
@@ -1706,10 +2038,12 @@ export const GetConversationResponse = zod.object({
   "url": zod.string(),
   "title": zod.string(),
   "description": zod.string().nullable(),
+  "notes": zod.string().nullable().describe('The user\'s own note about the link'),
+  "inbox": zod.boolean().describe('Saved for later; not on any speed dial group yet'),
   "domain": zod.string(),
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
-  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'none']),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
   "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
   "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
   "tags": zod.array(zod.string()),
@@ -1766,10 +2100,12 @@ export const SendChatMessageResponse = zod.object({
   "url": zod.string(),
   "title": zod.string(),
   "description": zod.string().nullable(),
+  "notes": zod.string().nullable().describe('The user\'s own note about the link'),
+  "inbox": zod.boolean().describe('Saved for later; not on any speed dial group yet'),
   "domain": zod.string(),
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
-  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'none']),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
   "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
   "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
   "tags": zod.array(zod.string()),
@@ -1800,10 +2136,12 @@ export const SendChatMessageResponse = zod.object({
   "url": zod.string(),
   "title": zod.string(),
   "description": zod.string().nullable(),
+  "notes": zod.string().nullable().describe('The user\'s own note about the link'),
+  "inbox": zod.boolean().describe('Saved for later; not on any speed dial group yet'),
   "domain": zod.string(),
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
-  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'none']),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
   "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
   "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
   "tags": zod.array(zod.string()),
@@ -1901,6 +2239,7 @@ export const GetVaultUserLibraryResponse = zod.object({
 }),
   "groups": zod.array(zod.object({
   "id": zod.int(),
+  "workspaceId": zod.int().nullable(),
   "name": zod.string(),
   "color": zod.string().nullable(),
   "icon": zod.string().nullable().describe('Iconify icon name, e.g. "lucide:briefcase"'),
@@ -1918,10 +2257,12 @@ export const GetVaultUserLibraryResponse = zod.object({
   "url": zod.string(),
   "title": zod.string(),
   "description": zod.string().nullable(),
+  "notes": zod.string().nullable().describe('The user\'s own note about the link'),
+  "inbox": zod.boolean().describe('Saved for later; not on any speed dial group yet'),
   "domain": zod.string(),
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
-  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'none']),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
   "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
   "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
   "tags": zod.array(zod.string()),

@@ -11,6 +11,31 @@ import {
 } from "drizzle-orm/pg-core";
 import { usersTable } from "./users";
 
+// Workspaces ("Work", "Personal") each hold their own groups and wallpaper.
+export const workspacesTable = pgTable(
+  "workspaces",
+  {
+    id: serial("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => usersTable.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    icon: text("icon"),
+    color: text("color"),
+    position: integer("position").notNull().default(0),
+    backgroundLight: text("background_light"),
+    backgroundDark: text("background_dark"),
+    // Optional daily window ("HH:MM") in which the app switches to this workspace on its own.
+    autoStart: text("auto_start"),
+    autoEnd: text("auto_end"),
+    autoDays: integer("auto_days").array().notNull().default([1, 2, 3, 4, 5]),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("workspaces_user_idx").on(t.userId)],
+);
+
+export type Workspace = typeof workspacesTable.$inferSelect;
+
 export const groupsTable = pgTable(
   "groups",
   {
@@ -18,6 +43,7 @@ export const groupsTable = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => usersTable.id, { onDelete: "cascade" }),
+    workspaceId: integer("workspace_id").references(() => workspacesTable.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     color: text("color"),
     icon: text("icon"),
@@ -46,6 +72,9 @@ export const dialsTable = pgTable(
     // True when the user typed the title; enrichment must not overwrite it.
     titleLocked: boolean("title_locked").notNull().default(false),
     description: text("description"),
+    notes: text("notes"),
+    // Saved for later triage; inbox links have no group until they are sorted.
+    inbox: boolean("inbox").notNull().default(false),
     domain: text("domain").notNull(),
     faviconUrl: text("favicon_url"),
     thumbnailUrl: text("thumbnail_url"),
@@ -75,6 +104,7 @@ export const dialsTable = pgTable(
     index("dials_group_idx").on(t.groupId),
     index("dials_user_norm_idx").on(t.userId, t.normalizedUrl),
     index("dials_enrichment_idx").on(t.enrichmentStatus),
+    index("dials_user_inbox_idx").on(t.userId, t.inbox),
   ],
 );
 

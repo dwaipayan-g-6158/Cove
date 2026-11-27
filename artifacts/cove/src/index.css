@@ -351,3 +351,8 @@
   .border.hover-elevate-2:not(.no-hover-interaction-elevate)::after,
   .border.active-elevate-2:not(.no-active-interaction-elevate)::after { inset: -1px; }
 }
+
+@layer components {
+  .dial-grid.is-compact { gap: 0.65rem; }
+  .dial-list { display: flex; flex-direction: column; gap: 0.35rem; }
+}

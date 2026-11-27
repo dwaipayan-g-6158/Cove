@@ -11,4 +11,8 @@ export interface DialInput {
   url: string;
   title?: string;
   groupId?: number;
+  /** @maxLength 4000 */
+  notes?: string;
+  /** Save to the Inbox instead of a group */
+  inbox?: boolean;
 }

@@ -13,6 +13,13 @@ export interface DialUpdate {
   title?: string;
   /** @nullable */
   description?: string | null;
+  /**
+     * @maxLength 4000
+     * @nullable
+     */
+  notes?: string | null;
+  /** false takes the link out of the Inbox */
+  inbox?: boolean;
   /** @nullable */
   groupId?: number | null;
   tags?: string[];
