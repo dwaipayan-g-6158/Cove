@@ -1,4 +1,4 @@
-import { REQUESTY_BASE_URL } from "./tagging";
+import { requestyBaseUrl } from "./tagging";
 
 // Chat providers for the "Ask your library" assistant. Users bring their own key.
 
@@ -75,7 +75,7 @@ export async function chatComplete(opts: {
         .join("")
         .trim();
     }
-    const res = await fetch(`${REQUESTY_BASE_URL}/chat/completions`, {
+    const res = await fetch(`${requestyBaseUrl()}/chat/completions`, {
       method: "POST",
       signal,
       headers: { "content-type": "application/json", authorization: `Bearer ${opts.apiKey}` },
