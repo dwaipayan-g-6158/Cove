@@ -23,7 +23,7 @@ function SetupState() {
     <EmptyState
       icon="lucide:key-round"
       title="Bring your own key"
-      body="The assistant reads your library with your own Claude or Requesty key. Add one in Settings and it's ready. Your key is stored encrypted and only used for your questions."
+      body="The assistant reads your library with your own Claude key. Add one in Settings and it's ready. Your key is stored encrypted and only used for your questions."
       action={<Link href="/settings#ai" className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground" data-testid="link-setup-ai"><Icon icon="lucide:settings-2" className="h-4 w-4" />Set up AI</Link>}
     />
   );

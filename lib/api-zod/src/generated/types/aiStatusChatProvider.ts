@@ -14,5 +14,4 @@ export type AiStatusChatProvider = typeof AiStatusChatProvider[keyof typeof AiSt
 
 export const AiStatusChatProvider = {
   anthropic: 'anthropic',
-  requesty: 'requesty',
 } as const;

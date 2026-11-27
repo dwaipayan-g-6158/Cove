@@ -11,5 +11,4 @@ export type AiKeyInputProvider = typeof AiKeyInputProvider[keyof typeof AiKeyInp
 
 export const AiKeyInputProvider = {
   anthropic: 'anthropic',
-  requesty: 'requesty',
 } as const;

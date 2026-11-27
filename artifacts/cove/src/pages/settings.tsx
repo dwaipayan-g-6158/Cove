@@ -6,7 +6,7 @@ import { useClerk, useUser } from "@clerk/react";
 import {
   useUpdateSettings, getGetSettingsQueryKey, useSetAiKey, useDeleteAiKey, useTestAiKey, useListFocusCategories, useGetFocusBlocklist,
   getGetFocusBlocklistQueryKey, useListApiTokens, getListApiTokensQueryKey, useCreateApiToken, useRevokeApiToken, useListInvites,
-  getListInvitesQueryKey, useCreateInvite, useRevokeInvite, useListGroups, type Settings, type SettingsUpdate, type AiKeyInputProvider,
+  getListInvitesQueryKey, useCreateInvite, useRevokeInvite, useListGroups, type Settings, type SettingsUpdate,
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -77,7 +77,6 @@ function BgPicker({ value, onChange, dark }: { value: string | null; onChange: (
 
 function AiSection({ s }: { s: Settings }) {
   const qc = useQueryClient();
-  const [provider, setProvider] = useState<AiKeyInputProvider>(s.ai.chatProvider ?? "anthropic");
   const [key, setKey] = useState("");
   const [model, setModel] = useState(s.ai.chatModel ?? "");
   const setK = useSetAiKey();
@@ -88,23 +87,22 @@ function AiSection({ s }: { s: Settings }) {
     <Section id="ai" title="AI" sub="The assistant uses your own key. Cove never shares your library with anyone else.">
       <div className="rounded-2xl bg-muted/50 p-4 text-sm">
         <div className="flex items-center gap-2 font-medium"><Icon icon="lucide:tags" className="h-4 w-4 text-primary" />Auto-tagging</div>
-        <p className="mt-1 text-muted-foreground">{s.ai.taggingAvailable ? "Provided by Cove. New links get tags, categories and a kind pill automatically." : "Running on smart rules (sites, paths and page metadata). It works offline and costs nothing."}</p>
+        <p className="mt-1 text-muted-foreground">New links get tags, a category and a kind pill from smart rules (sites, paths and page metadata). It works offline and costs nothing.</p>
       </div>
       {s.ai.hasChatKey ? (
         <div className="flex flex-wrap items-center gap-3 rounded-2xl border p-4">
           <Icon icon="lucide:key-round" className="h-5 w-5 text-kelp" />
-          <div className="flex-1 text-sm"><div className="font-medium capitalize">{s.ai.chatProvider} key connected</div><div className="font-mono text-xs text-muted-foreground">•••• {s.ai.keyHint}{s.ai.chatModel ? ` · ${s.ai.chatModel}` : ""}</div></div>
+          <div className="flex-1 text-sm"><div className="font-medium">Claude key connected</div><div className="font-mono text-xs text-muted-foreground">•••• {s.ai.keyHint}{s.ai.chatModel ? ` · ${s.ai.chatModel}` : ""}</div></div>
           <Button variant="outline" size="sm" onClick={() => test.mutate(undefined, { onSuccess: (r) => (r.ok ? toast.success(r.message) : toast.error(r.message)), onError: (e) => toast.error(errMessage(e)) })} disabled={test.isPending} data-testid="button-test-ai"><Icon icon={test.isPending ? "lucide:loader-circle" : "lucide:plug-zap"} className={test.isPending ? "animate-spin" : ""} />Test</Button>
           <Button variant="ghost" size="sm" className="text-destructive" onClick={() => delK.mutate(undefined, { onSuccess: (ai) => { patchAi(ai); toast.success("Key removed"); } })} data-testid="button-remove-ai">Remove</Button>
         </div>
       ) : null}
       <div className="space-y-3">
-        <Seg value={provider} options={[["anthropic", "Claude (Anthropic)"], ["requesty", "Requesty"]]} onChange={(v) => setProvider(v as AiKeyInputProvider)} testid="seg-provider" />
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1"><Label>API key</Label><Input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder={provider === "anthropic" ? "sk-ant-…" : "Requesty key"} data-testid="input-ai-key" /></div>
+          <div className="space-y-1"><Label>Claude API key</Label><Input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="sk-ant-…" data-testid="input-ai-key" /></div>
           <div className="space-y-1"><Label>Model <span className="text-muted-foreground">(optional)</span></Label><Input value={model} onChange={(e) => setModel(e.target.value)} placeholder="Default" data-testid="input-ai-model" /></div>
         </div>
-        <Button onClick={() => setK.mutate({ data: { provider, apiKey: key.trim(), model: model.trim() || undefined } }, { onSuccess: (ai) => { patchAi(ai); setKey(""); toast.success("Key saved. The assistant is ready."); }, onError: (e) => toast.error(errMessage(e)) })} disabled={key.trim().length < 8 || setK.isPending} data-testid="button-save-ai">{s.ai.hasChatKey ? "Replace key" : "Save key"}</Button>
+        <Button onClick={() => setK.mutate({ data: { provider: "anthropic", apiKey: key.trim(), model: model.trim() || undefined } }, { onSuccess: (ai) => { patchAi(ai); setKey(""); toast.success("Key saved. The assistant is ready."); }, onError: (e) => toast.error(errMessage(e)) })} disabled={key.trim().length < 8 || setK.isPending} data-testid="button-save-ai">{s.ai.hasChatKey ? "Replace key" : "Save key"}</Button>
       </div>
     </Section>
   );

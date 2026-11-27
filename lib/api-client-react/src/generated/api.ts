@@ -5025,7 +5025,7 @@ export const getSetAiKeyUrl = () => {
 }
 
 /**
- * @summary Store the user's own Claude (Anthropic) or Requesty key for AI chat (encrypted at rest)
+ * @summary Store the user's own Claude (Anthropic) key for AI chat (encrypted at rest)
  */
 export const setAiKey = async (aiKeyInput: AiKeyInput, options?: Parameters<typeof customFetch>[1]): Promise<AiStatus> => {
 
@@ -5091,7 +5091,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SetAiKeyMutationVariables = {data: BodyType<AiKeyInput>}
 
     /**
- * @summary Store the user's own Claude (Anthropic) or Requesty key for AI chat (encrypted at rest)
+ * @summary Store the user's own Claude (Anthropic) key for AI chat (encrypted at rest)
  */
 export const useSetAiKey = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setAiKey>>, TError,SetAiKeyMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
