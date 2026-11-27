@@ -1473,11 +1473,10 @@ export const GetSettingsResponse = zod.object({
 })
 }),
   "ai": zod.object({
-  "chatProvider": zod.union([zod.literal('anthropic'),zod.literal('requesty'),zod.literal(null)]).nullable(),
+  "chatProvider": zod.union([zod.literal('anthropic'),zod.literal(null)]).nullable(),
   "chatModel": zod.string().nullable(),
   "hasChatKey": zod.boolean(),
-  "keyHint": zod.string().nullable().describe('Last 4 characters of the stored key'),
-  "taggingAvailable": zod.boolean().describe('True when the platform AI tagging key is configured (otherwise rule-based tagging is used)')
+  "keyHint": zod.string().nullable().describe('Last 4 characters of the stored key')
 })
 })
 
@@ -1559,43 +1558,40 @@ export const UpdateSettingsResponse = zod.object({
 })
 }),
   "ai": zod.object({
-  "chatProvider": zod.union([zod.literal('anthropic'),zod.literal('requesty'),zod.literal(null)]).nullable(),
+  "chatProvider": zod.union([zod.literal('anthropic'),zod.literal(null)]).nullable(),
   "chatModel": zod.string().nullable(),
   "hasChatKey": zod.boolean(),
-  "keyHint": zod.string().nullable().describe('Last 4 characters of the stored key'),
-  "taggingAvailable": zod.boolean().describe('True when the platform AI tagging key is configured (otherwise rule-based tagging is used)')
+  "keyHint": zod.string().nullable().describe('Last 4 characters of the stored key')
 })
 })
 
 
 /**
- * @summary Store the user's own Claude (Anthropic) or Requesty key for AI chat (encrypted at rest)
+ * @summary Store the user's own Claude (Anthropic) key for AI chat (encrypted at rest)
  */
 export const setAiKeyBodyApiKeyMin = 8;
 
 
 
 export const SetAiKeyBody = zod.object({
-  "provider": zod.enum(['anthropic', 'requesty']),
+  "provider": zod.enum(['anthropic']),
   "apiKey": zod.string().min(setAiKeyBodyApiKeyMin),
   "model": zod.string().optional()
 })
 
 export const SetAiKeyResponse = zod.object({
-  "chatProvider": zod.union([zod.literal('anthropic'),zod.literal('requesty'),zod.literal(null)]).nullable(),
+  "chatProvider": zod.union([zod.literal('anthropic'),zod.literal(null)]).nullable(),
   "chatModel": zod.string().nullable(),
   "hasChatKey": zod.boolean(),
-  "keyHint": zod.string().nullable().describe('Last 4 characters of the stored key'),
-  "taggingAvailable": zod.boolean().describe('True when the platform AI tagging key is configured (otherwise rule-based tagging is used)')
+  "keyHint": zod.string().nullable().describe('Last 4 characters of the stored key')
 })
 
 
 export const DeleteAiKeyResponse = zod.object({
-  "chatProvider": zod.union([zod.literal('anthropic'),zod.literal('requesty'),zod.literal(null)]).nullable(),
+  "chatProvider": zod.union([zod.literal('anthropic'),zod.literal(null)]).nullable(),
   "chatModel": zod.string().nullable(),
   "hasChatKey": zod.boolean(),
-  "keyHint": zod.string().nullable().describe('Last 4 characters of the stored key'),
-  "taggingAvailable": zod.boolean().describe('True when the platform AI tagging key is configured (otherwise rule-based tagging is used)')
+  "keyHint": zod.string().nullable().describe('Last 4 characters of the stored key')
 })
 
 

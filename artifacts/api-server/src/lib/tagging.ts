@@ -1,9 +1,8 @@
-import { logger } from "./logger";
 import { domainOf } from "./urls";
 
 // Auto-generates tags, a category and a content-type pill for each saved link.
-// Uses the platform Requesty key when configured; otherwise (or on any AI
-// failure) falls back to deterministic rules so saving never depends on AI.
+// Deterministic rules (known sites, URL paths and page metadata): no external
+// AI service is involved, so saving and importing never depend on one.
 
 export const CATEGORIES = [
   "Development",
@@ -61,24 +60,6 @@ export interface TagOutput {
   contentType: string;
 }
 
-const DEFAULT_REQUESTY_BASE_URL = "https://router.requesty.ai/v1";
-
-/**
- * Requesty endpoint, overridable with REQUESTY_BASE_URL (e.g. a regional router).
- * Accepts "https://router.requesty.ai", ".../v1" or ".../v1/"; a bare host gets "/v1".
- */
-export function requestyBaseUrl(): string {
-  const raw = (process.env.REQUESTY_BASE_URL ?? "").trim();
-  if (!raw) return DEFAULT_REQUESTY_BASE_URL;
-  try {
-    const u = new URL(raw);
-    const path = u.pathname.replace(/\/+$/, "").replace(/\/chat\/completions$/, "");
-    return `${u.origin}${path || "/v1"}`;
-  } catch {
-    return DEFAULT_REQUESTY_BASE_URL;
-  }
-}
-export const taggingAvailable = (): boolean => Boolean(process.env.REQUESTY_API_KEY);
 
 // ---------------------------------------------------------------- rules
 
@@ -251,96 +232,7 @@ export function ruleTags(input: TagInput): TagOutput {
   return { tags: [...tags].slice(0, 6), category, contentType };
 }
 
-// ---------------------------------------------------------------- AI (Requesty)
-
-function extractJson(text: string): unknown {
-  const start = text.indexOf("{");
-  const end = text.lastIndexOf("}");
-  if (start < 0 || end <= start) throw new Error("No JSON in AI response");
-  return JSON.parse(text.slice(start, end + 1));
-}
-
-function cleanTag(t: unknown): string | null {
-  if (typeof t !== "string") return null;
-  const s = t
-    .toLowerCase()
-    .trim()
-    .replace(/^#/, "")
-    .replace(/[^a-z0-9 +#.&-]/g, "")
-    .replace(/\s+/g, "-");
-  return s.length >= 2 && s.length <= 28 ? s : null;
-}
-
-async function aiTagBatch(items: TagInput[], knownTags: string[]): Promise<TagOutput[]> {
-  const key = process.env.REQUESTY_API_KEY!;
-  const model = process.env.COVE_TAGGING_MODEL || "openai/gpt-4o-mini";
-  const payload = items.map((it, i) => ({
-    i,
-    url: it.url,
-    title: it.title,
-    description: it.description?.slice(0, 300) ?? "",
-    site: it.siteName ?? "",
-    excerpt: (it.text ?? "").slice(0, 400),
-  }));
-  const system = [
-    "You organise a person's saved web links. For each link return 2-5 short lowercase topic tags (single words or hyphenated, e.g. 'react', 'design-systems', 'personal-finance'),",
-    `one category from: ${CATEGORIES.join(", ")};`,
-    `and one contentType from: ${CONTENT_TYPES.join(", ")}.`,
-    "Prefer reusing these existing tags when they fit:",
-    knownTags.slice(0, 80).join(", ") || "(none yet)",
-    'Reply with JSON only: {"items":[{"i":0,"tags":["..."],"category":"...","contentType":"..."}]}',
-  ].join(" ");
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 45000);
-  try {
-    const res = await fetch(`${requestyBaseUrl()}/chat/completions`, {
-      method: "POST",
-      signal: controller.signal,
-      headers: { "content-type": "application/json", authorization: `Bearer ${key}` },
-      body: JSON.stringify({
-        model,
-        temperature: 0.2,
-        max_tokens: 2000,
-        messages: [
-          { role: "system", content: system },
-          { role: "user", content: JSON.stringify(payload) },
-        ],
-      }),
-    });
-    if (!res.ok) throw new Error(`Requesty ${res.status}: ${(await res.text()).slice(0, 200)}`);
-    const data = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
-    const content = data.choices?.[0]?.message?.content ?? "";
-    const parsed = extractJson(content) as { items?: Array<{ i: number; tags?: unknown[]; category?: string; contentType?: string }> };
-    const byIndex = new Map((parsed.items ?? []).map((x) => [x.i, x]));
-    return items.map((it, i) => {
-      const fallback = ruleTags(it);
-      const got = byIndex.get(i);
-      if (!got) return fallback;
-      const tags = (got.tags ?? []).map(cleanTag).filter((t): t is string => !!t);
-      return {
-        tags: tags.length ? [...new Set(tags)].slice(0, 6) : fallback.tags,
-        category: (CATEGORIES as readonly string[]).includes(got.category ?? "") ? got.category! : fallback.category,
-        contentType: (CONTENT_TYPES as readonly string[]).includes(got.contentType ?? "") ? got.contentType! : fallback.contentType,
-      };
-    });
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-/** Tag many links; AI in batches of 15 when available, rules otherwise. Never throws. */
-export async function tagLinks(items: TagInput[], knownTags: string[]): Promise<TagOutput[]> {
-  if (!items.length) return [];
-  if (!taggingAvailable()) return items.map(ruleTags);
-  const out: TagOutput[] = [];
-  for (let i = 0; i < items.length; i += 15) {
-    const batch = items.slice(i, i + 15);
-    try {
-      out.push(...(await aiTagBatch(batch, knownTags)));
-    } catch (err) {
-      logger.warn({ err: (err as Error).message }, "AI tagging failed; using rule-based tags");
-      out.push(...batch.map(ruleTags));
-    }
-  }
-  return out;
+/** Tag many links with the rule-based tagger. Never throws. */
+export function tagLinks(items: TagInput[]): TagOutput[] {
+  return items.map(ruleTags);
 }

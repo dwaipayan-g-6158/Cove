@@ -837,7 +837,7 @@ paths:
     put:
       operationId: setAiKey
       tags: [settings]
-      summary: Store the user's own Claude (Anthropic) or Requesty key for AI chat (encrypted at rest)
+      summary: Store the user's own Claude (Anthropic) key for AI chat (encrypted at rest)
       requestBody:
         required: true
         content:
@@ -1787,19 +1787,16 @@ components:
         schedule: { $ref: "#/components/schemas/FocusSchedule" }
     AiStatus:
       type: object
-      required: [chatProvider, chatModel, hasChatKey, keyHint, taggingAvailable]
+      required: [chatProvider, chatModel, hasChatKey, keyHint]
       properties:
         chatProvider:
           type: ["string", "null"]
-          enum: [anthropic, requesty, null]
+          enum: [anthropic, null]
         chatModel: { type: ["string", "null"] }
         hasChatKey: { type: boolean }
         keyHint:
           type: ["string", "null"]
           description: Last 4 characters of the stored key
-        taggingAvailable:
-          type: boolean
-          description: True when the platform AI tagging key is configured (otherwise rule-based tagging is used)
     Settings:
       type: object
       required: [themeMode, accent, backgroundLight, backgroundDark, backgroundOpacity, fontFamily, columns, tileSize, compactLayout, sortMode, showTitles, openInNewTab, spotlightShortcut, timezone, focus, ai]
@@ -1864,7 +1861,7 @@ components:
       properties:
         provider:
           type: string
-          enum: [anthropic, requesty]
+          enum: [anthropic]
         apiKey: { type: string, minLength: 8 }
         model: { type: string }
     AiKeyTestResult:

@@ -18,6 +18,4 @@ export interface AiStatus {
      * @nullable
      */
   keyHint: string | null;
-  /** True when the platform AI tagging key is configured (otherwise rule-based tagging is used) */
-  taggingAvailable: boolean;
 }

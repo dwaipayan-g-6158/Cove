@@ -1,6 +1,5 @@
 import { eq } from "drizzle-orm";
 import { db, userSettingsTable, type UserSettings } from "@workspace/db";
-import { taggingAvailable } from "./tagging";
 
 export interface FocusPrefs {
   enabled: boolean;
@@ -107,11 +106,10 @@ export function mergePrefs(stored: Record<string, unknown> | null | undefined): 
 
 export function aiStatus(row: UserSettings) {
   return {
-    chatProvider: (row.aiProvider as "anthropic" | "requesty" | null) ?? null,
+    chatProvider: (row.aiProvider === "anthropic" ? "anthropic" : null) ?? null,
     chatModel: row.aiModel ?? null,
     hasChatKey: !!row.aiKeyEncrypted,
     keyHint: row.aiKeyHint ?? null,
-    taggingAvailable: taggingAvailable(),
   };
 }
 

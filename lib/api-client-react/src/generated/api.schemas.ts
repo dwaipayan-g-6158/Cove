@@ -728,7 +728,6 @@ export type AiStatusChatProvider = typeof AiStatusChatProvider[keyof typeof AiSt
 
 export const AiStatusChatProvider = {
   anthropic: 'anthropic',
-  requesty: 'requesty',
 } as const;
 
 export interface AiStatus {
@@ -742,8 +741,6 @@ export interface AiStatus {
      * @nullable
      */
   keyHint: string | null;
-  /** True when the platform AI tagging key is configured (otherwise rule-based tagging is used) */
-  taggingAvailable: boolean;
 }
 
 export type SettingsThemeMode = typeof SettingsThemeMode[keyof typeof SettingsThemeMode];
@@ -870,7 +867,6 @@ export type AiKeyInputProvider = typeof AiKeyInputProvider[keyof typeof AiKeyInp
 
 export const AiKeyInputProvider = {
   anthropic: 'anthropic',
-  requesty: 'requesty',
 } as const;
 
 export interface AiKeyInput {

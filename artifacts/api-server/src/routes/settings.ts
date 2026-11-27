@@ -66,7 +66,7 @@ router.delete("/settings/ai-key", async (req, res) => {
 
 router.post("/settings/ai-key/test", async (req, res) => {
   const row = await getSettingsRow(uid(req));
-  if (!row.aiKeyEncrypted || !row.aiProvider) {
+  if (!row.aiKeyEncrypted || row.aiProvider !== "anthropic") {
     res.json({ ok: false, message: "No key saved yet." });
     return;
   }

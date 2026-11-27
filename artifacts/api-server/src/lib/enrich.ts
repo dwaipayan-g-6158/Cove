@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db, dialsTable, type Dial } from "@workspace/db";
 import { classify, fetchPage, parseMeta, type PageMeta } from "./fetchPage";
 import { downloadImage, screenshot, storeImage, thumbnailPublicUrl } from "./thumbnails";
@@ -25,47 +25,8 @@ export function faviconFallback(domain: string): string {
   return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`;
 }
 
-// ---------------------------------------------------------------- tag micro-batcher
-// Collects tagging requests for ~1.5s (or 15 items) so imports use one AI call per batch.
-
-type TagRequest = { userId: string; input: TagInput; resolve: (t: TagOutput) => void };
-let tagBuffer: TagRequest[] = [];
-let tagTimer: NodeJS.Timeout | null = null;
-
-async function knownTagsFor(userId: string): Promise<string[]> {
-  const rows = await db.execute<{ tag: string }>(sql`
-    SELECT t AS tag FROM dials, unnest(tags) AS t WHERE user_id = ${userId}
-    GROUP BY t ORDER BY count(*) DESC LIMIT 80
-  `);
-  return rows.rows.map((r) => r.tag);
-}
-
-async function flushTags(): Promise<void> {
-  tagTimer = null;
-  const batch = tagBuffer;
-  tagBuffer = [];
-  const byUser = new Map<string, TagRequest[]>();
-  for (const r of batch) byUser.set(r.userId, [...(byUser.get(r.userId) ?? []), r]);
-  for (const [userId, reqs] of byUser) {
-    const known = await knownTagsFor(userId).catch(() => []);
-    const out = await tagLinks(
-      reqs.map((r) => r.input),
-      known,
-    );
-    reqs.forEach((r, i) => r.resolve(out[i]!));
-  }
-}
-
-function requestTags(userId: string, input: TagInput): Promise<TagOutput> {
-  return new Promise((resolve) => {
-    tagBuffer.push({ userId, input, resolve });
-    if (tagBuffer.length >= 15) {
-      if (tagTimer) clearTimeout(tagTimer);
-      void flushTags();
-    } else if (!tagTimer) {
-      tagTimer = setTimeout(() => void flushTags(), 1500);
-    }
-  });
+function requestTags(_userId: string, input: TagInput): TagOutput {
+  return tagLinks([input])[0]!;
 }
 
 // ---------------------------------------------------------------- core
@@ -142,7 +103,7 @@ export async function enrichDial(dialId: number, opts: EnrichOptions = FULL): Pr
     }
 
     if (opts.tags) {
-      const tagged = await requestTags(dial.userId, {
+      const tagged = requestTags(dial.userId, {
         url: dial.url,
         title: (patch.title as string | undefined) ?? dial.title,
         description: (patch.description as string | undefined) ?? dial.description,

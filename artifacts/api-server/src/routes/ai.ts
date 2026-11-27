@@ -168,8 +168,8 @@ router.post("/ai/conversations/:id/messages", async (req, res) => {
   const conv = await ownedConversation(userId, id);
   if (!conv) return notFound(res, "Conversation not found");
   const settings = await getSettingsRow(userId);
-  if (!settings.aiKeyEncrypted || !settings.aiProvider) {
-    res.status(409).json({ error: "Add your Claude or Requesty key in Settings → AI to use the assistant." });
+  if (!settings.aiKeyEncrypted || settings.aiProvider !== "anthropic") {
+    res.status(409).json({ error: "Add your Claude key in Settings → AI to use the assistant." });
     return;
   }
 
