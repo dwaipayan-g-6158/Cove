@@ -27,7 +27,7 @@ jobs:
       matrix:
         include:
           - name: macOS
-            os: macos-14
+            os: macos-13
             rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
             build-args: --target universal-apple-darwin
             bundle-dir: desktop/src-tauri/target/universal-apple-darwin/release/bundle
@@ -93,7 +93,8 @@ jobs:
 
   release:
     name: Draft release
-    if: startsWith(github.ref, 'refs/tags/desktop-v')
+    # Draft even if one platform fails, so the other installers are still downloadable.
+    if: always() && startsWith(github.ref, 'refs/tags/desktop-v') && needs.extension.result == 'success'
     needs: [desktop, extension]
     runs-on: ubuntu-latest
     permissions:
