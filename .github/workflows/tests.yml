@@ -65,6 +65,11 @@ jobs:
           done
           cat dev.log; exit 1
       - run: pnpm exec playwright test e2e/layout.spec.ts
+      # Browser extension (new tab, popup, options) loaded unpacked, against the API on :8080.
+      - run: pnpm exec playwright test e2e/extension.spec.ts --project=chromium
+        if: success() || failure()
+        env:
+          COVE_API: http://localhost:8080
       - if: failure()
         uses: actions/upload-artifact@v4
         with:

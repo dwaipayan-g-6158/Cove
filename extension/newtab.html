@@ -4,41 +4,139 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>New Tab</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@500;600&display=swap" />
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="newtab.css" />
 </head>
 <body>
-  <header class="top">
-    <a class="brand" id="open-cove" href="#" title="Open Cove">
+  <div class="bg" id="bg" aria-hidden="true"></div>
+
+  <header class="top" id="top">
+    <a class="brand" id="brand" href="#" title="Open Cove">
       <img class="mark" src="icons/48.png" alt="" />
       <span>cove</span>
     </a>
-    <label class="search glass" for="q">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-      <input id="q" type="search" placeholder="Search your Cove… try “saved this week” or site:github.com" autocomplete="off" spellcheck="false" />
-      <kbd>/</kbd>
-    </label>
-    <button class="icon-btn" id="options" title="Extension settings" aria-label="Extension settings">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/></svg>
-    </button>
+    <div class="top-actions">
+      <div class="menu-wrap">
+        <button class="pill-btn" id="apps-btn" aria-haspopup="true" aria-expanded="false" aria-controls="apps-menu">
+          <span data-icon="apps"></span><span>Open Cove</span>
+        </button>
+        <div class="menu glass" id="apps-menu" role="menu" hidden></div>
+      </div>
+      <a class="icon-btn" id="inbox-btn" href="#" title="Inbox" aria-label="Inbox">
+        <span data-icon="inbox"></span><span class="badge" id="inbox-badge" hidden></span>
+      </a>
+      <button class="icon-btn" id="customize-btn" title="Customize (,)" aria-label="Customize this page" aria-controls="drawer" aria-expanded="false">
+        <span data-icon="sliders"></span>
+      </button>
+    </div>
   </header>
 
   <main class="wrap">
-    <nav class="tabs" id="tabs" role="tablist" aria-label="Groups"></nav>
-    <div class="status" id="status" role="status" aria-live="polite"></div>
-    <section class="grid" id="grid" aria-label="Speed dial"></section>
-    <section class="results glass" id="results" hidden aria-label="Search results"></section>
+    <section class="hero" id="hero">
+      <div class="clock" id="clock" aria-live="off"></div>
+      <div class="greeting" id="greeting"></div>
+      <label class="search glass" for="q" id="search">
+        <span data-icon="search"></span>
+        <input id="q" type="search" placeholder="Search your Cove…" autocomplete="off" spellcheck="false" aria-controls="results" />
+        <kbd class="kbd">/</kbd>
+      </label>
+      <a class="nudge" id="nudge" href="#" hidden>
+        <span class="dot"></span><span id="nudge-text"></span><span class="nudge-cta">Sort now</span>
+      </a>
+    </section>
 
-    <section class="empty glass" id="connect" hidden>
+    <nav class="tabs" id="tabs" role="tablist" aria-label="Groups"></nav>
+    <section class="grid" id="grid" aria-label="Speed dial"></section>
+    <section class="results glass" id="results" hidden aria-label="Search results" role="listbox"></section>
+
+    <section class="widgets" id="widgets" aria-label="Widgets"></section>
+
+    <section class="connect glass" id="connect" hidden>
       <img class="mark big" src="icons/128.png" alt="" />
       <h1>Bring your Cove to every new tab</h1>
-      <p class="hint">Connect this browser with your Cove address and a personal token from Cove → Settings → Extension &amp; tokens.</p>
+      <p class="hint">Your speed dial, search and saved links, one keystroke away.</p>
+      <ol class="steps">
+        <li><span>1</span>Open Cove → Settings → Extension &amp; tokens</li>
+        <li><span>2</span>Copy your Cove address and create a token</li>
+        <li><span>3</span>Paste both in the extension settings</li>
+      </ol>
       <button class="btn primary" id="connect-btn">Connect Cove</button>
     </section>
   </main>
+
+  <footer class="quick" id="quick">
+    <nav class="quick-links" id="quick-links" aria-label="Cove pages"></nav>
+    <div class="keys" aria-hidden="true">
+      <span><kbd class="kbd">/</kbd> search</span>
+      <span><kbd class="kbd">1</kbd>–<kbd class="kbd">9</kbd> groups</span>
+      <span><kbd class="kbd">Z</kbd> zen</span>
+      <span><kbd class="kbd">,</kbd> customize</span>
+    </div>
+  </footer>
+
+  <div class="scrim" id="scrim" hidden></div>
+  <aside class="drawer glass" id="drawer" aria-label="Customize" aria-hidden="true" inert>
+    <header class="drawer-head">
+      <h2>Customize</h2>
+      <button class="icon-btn" id="drawer-close" aria-label="Close"><span data-icon="x"></span></button>
+    </header>
+    <div class="drawer-body">
+      <section>
+        <h3 class="eyebrow">Header</h3>
+        <label class="setting"><span class="s-text"><span class="s-title">Clock</span></span><span class="switch"><input type="checkbox" data-pref="showClock" /><span></span></span></label>
+        <div class="setting sub" data-show-if="showClock">
+          <span class="s-text"><span class="s-title">Format</span></span>
+          <span class="seg" id="clock-fmt"><button data-v="24">24h</button><button data-v="12">12h</button></span>
+        </div>
+        <label class="setting sub" data-show-if="showClock"><span class="s-text"><span class="s-title">Seconds</span></span><span class="switch"><input type="checkbox" data-pref="showSeconds" /><span></span></span></label>
+        <label class="setting"><span class="s-text"><span class="s-title">Greeting &amp; date</span></span><span class="switch"><input type="checkbox" data-pref="showGreeting" /><span></span></span></label>
+        <label class="setting"><span class="s-text"><span class="s-title">Inbox reminder</span><span class="s-hint">When links are waiting to be sorted</span></span><span class="switch"><input type="checkbox" data-pref="showInboxNudge" /><span></span></span></label>
+        <label class="setting"><span class="s-text"><span class="s-title">Quick links footer</span></span><span class="switch"><input type="checkbox" data-pref="showQuickLinks" /><span></span></span></label>
+      </section>
+
+      <section>
+        <h3 class="eyebrow">Widgets</h3>
+        <label class="setting"><span class="s-text"><span class="s-title">Jump back in</span><span class="s-hint">Recently added and most visited</span></span><span class="switch"><input type="checkbox" data-pref="widgets.recent" /><span></span></span></label>
+        <label class="setting"><span class="s-text"><span class="s-title">Rediscover</span><span class="s-hint">A forgotten link, picked daily</span></span><span class="switch"><input type="checkbox" data-pref="widgets.rediscover" /><span></span></span></label>
+        <label class="setting"><span class="s-text"><span class="s-title">This week</span><span class="s-hint">Saves, visits, inbox, broken links</span></span><span class="switch"><input type="checkbox" data-pref="widgets.week" /><span></span></span></label>
+        <label class="setting"><span class="s-text"><span class="s-title">Weather</span><span class="s-hint">From Open-Meteo for a city you choose</span></span><span class="switch"><input type="checkbox" data-pref="widgets.weather" /><span></span></span></label>
+        <label class="setting"><span class="s-text"><span class="s-title">Scratchpad</span><span class="s-hint">A quick note, kept on this device</span></span><span class="switch"><input type="checkbox" data-pref="widgets.scratch" /><span></span></span></label>
+      </section>
+
+      <section>
+        <h3 class="eyebrow">Background</h3>
+        <div class="setting">
+          <span class="s-text"><span class="s-title">Style</span></span>
+          <span class="seg" id="bg-kind"><button data-v="cove">Cove</button><button data-v="solid">Color</button><button data-v="image">Picture</button></span>
+        </div>
+        <label class="setting sub" data-show-if-bg="solid"><span class="s-text"><span class="s-title">Color</span></span><input type="color" id="bg-color" class="color-input" /></label>
+        <div class="setting sub" data-show-if-bg="image">
+          <span class="s-text"><span class="s-title">Picture</span><span class="s-hint" id="bg-image-hint">Stays on this device</span></span>
+          <button class="btn sm" id="bg-pick"><span data-icon="image"></span>Choose…</button>
+          <input type="file" id="bg-file" accept="image/*" hidden />
+        </div>
+        <label class="setting sub" data-show-if-bg="solid image"><span class="s-text"><span class="s-title">Dim</span></span><input type="range" id="bg-dim" min="0" max="0.8" step="0.05" /></label>
+        <label class="setting sub" data-show-if-bg="image"><span class="s-text"><span class="s-title">Blur</span></span><input type="range" id="bg-blur" min="0" max="24" step="1" /></label>
+      </section>
+
+      <section>
+        <h3 class="eyebrow">Tiles <span class="synced">synced with Cove</span></h3>
+        <label class="setting"><span class="s-text"><span class="s-title">Columns</span></span><span class="range-val"><input type="range" id="cols" min="2" max="10" step="1" /><output id="cols-out"></output></span></label>
+        <label class="setting"><span class="s-text"><span class="s-title">Show titles</span></span><span class="switch"><input type="checkbox" id="titles" /><span></span></span></label>
+        <label class="setting"><span class="s-text"><span class="s-title">Switch to open tabs</span><span class="s-hint">Jump to a tab that already has the link</span></span><span class="switch"><input type="checkbox" id="switch-open" /><span></span></span></label>
+      </section>
+
+      <section>
+        <h3 class="eyebrow">Mode</h3>
+        <label class="setting"><span class="s-text"><span class="s-title">Zen mode</span><span class="s-hint">Only the clock and search. Press Z.</span></span><span class="switch"><input type="checkbox" data-pref="zen" /><span></span></span></label>
+      </section>
+    </div>
+    <footer class="drawer-foot">
+      <button class="link-btn" id="more-settings">More extension settings →</button>
+    </footer>
+  </aside>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script type="module" src="newtab.js"></script>
 </body>
