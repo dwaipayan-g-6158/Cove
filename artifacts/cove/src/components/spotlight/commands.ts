@@ -86,7 +86,7 @@ export function buildCommands(ctx: CommandContext, limit = 6): Command[] {
     const goRest = rest(goWord);
     for (const p of ctx.pages) {
       const name = p.label.toLowerCase();
-      if (all || (goWord ? !goRest || name.startsWith(goRest) : ql.length >= 4 && name.startsWith(ql))) {
+      if (all || (goWord ? !goRest || name.startsWith(goRest) : ql.length >= 2 && name.startsWith(ql))) {
         out.push({ id: `go-${p.href}`, label: `Go to ${p.label}`, hint: "Page", icon: PAGE_ICONS[p.href] ?? "lucide:arrow-right", run: () => run.navigate!(p.href) });
       }
     }
@@ -133,7 +133,8 @@ export function buildCommands(ctx: CommandContext, limit = 6): Command[] {
       const url = normalizeUrl(text);
       list.push({ id: "save-url", label: `Save ${text} to your Inbox`, hint: "New link", icon: "lucide:bookmark-plus", fallback: true, keepOpen: true, run: () => run.saveUrl(url) });
     }
-    if (ctx.noResults && ql.length >= 2) {
+    // Never leave a search with nothing to click: even one letter can go to the web.
+    if (ctx.noResults && ql.length >= 1) {
       list.push({ id: "web", label: `Search the web for “${text}”`, hint: "Web", icon: "lucide:globe", fallback: true, run: () => run.webSearch(text) });
     }
   }

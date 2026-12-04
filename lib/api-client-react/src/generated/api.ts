@@ -60,6 +60,7 @@ import type {
   FacetCount,
   FocusBlocklist,
   FocusCategory,
+  GetSearchIndexParams,
   Group,
   GroupInput,
   GroupPasswordInput,
@@ -97,8 +98,10 @@ import type {
   SearchDialsParams,
   SearchHistoryInput,
   SearchHistoryItem,
+  SearchIndex,
   SearchPinInput,
   SearchResponse,
+  SearchSelectionInput,
   SearchStatus,
   Settings,
   SettingsUpdate,
@@ -4059,6 +4062,202 @@ export function useGetSearchStatus<TData = Awaited<ReturnType<typeof getSearchSt
 
 
 
+
+export const getGetSearchIndexUrl = (params?: GetSearchIndexParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/search/index?${stringifiedParams}` : `/api/search/index`
+}
+
+/**
+ * @summary A slim copy of the library for instant, on-device Spotlight search. Honours locked groups and hidden sites. Sent with an ETag, so unchanged libraries cost nothing.
+ */
+export const getSearchIndex = async (params?: GetSearchIndexParams, options?: Parameters<typeof customFetch>[1]): Promise<SearchIndex> => {
+
+  return customFetch<SearchIndex>(getGetSearchIndexUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSearchIndexQueryKey = (params?: GetSearchIndexParams,) => {
+    return [
+    `/api/search/index`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetSearchIndexQueryOptions = <TData = Awaited<ReturnType<typeof getSearchIndex>>, TError = ErrorType<unknown>>(params?: GetSearchIndexParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSearchIndex>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSearchIndexQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSearchIndex>>> = ({ signal }) => getSearchIndex(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSearchIndex>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSearchIndexQueryResult = NonNullable<Awaited<ReturnType<typeof getSearchIndex>>>
+export type GetSearchIndexQueryError = ErrorType<unknown>
+
+
+export function useGetSearchIndex<TData = Awaited<ReturnType<typeof getSearchIndex>>, TError = ErrorType<unknown>>(
+ params: undefined |  GetSearchIndexParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSearchIndex>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSearchIndex>>,
+          TError,
+          Awaited<ReturnType<typeof getSearchIndex>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSearchIndex<TData = Awaited<ReturnType<typeof getSearchIndex>>, TError = ErrorType<unknown>>(
+ params?: GetSearchIndexParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSearchIndex>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSearchIndex>>,
+          TError,
+          Awaited<ReturnType<typeof getSearchIndex>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSearchIndex<TData = Awaited<ReturnType<typeof getSearchIndex>>, TError = ErrorType<unknown>>(
+ params?: GetSearchIndexParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSearchIndex>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary A slim copy of the library for instant, on-device Spotlight search. Honours locked groups and hidden sites. Sent with an ETag, so unchanged libraries cost nothing.
+ */
+
+export function useGetSearchIndex<TData = Awaited<ReturnType<typeof getSearchIndex>>, TError = ErrorType<unknown>>(
+ params?: GetSearchIndexParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSearchIndex>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetSearchIndexQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getRecordSearchSelectionUrl = () => {
+
+
+
+
+  return `/api/search/selections`
+}
+
+/**
+ * @summary Remember that this link was opened from Spotlight for this query, so it ranks higher next time
+ */
+export const recordSearchSelection = async (searchSelectionInput: SearchSelectionInput, options?: Parameters<typeof customFetch>[1]): Promise<OkResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<OkResponse>(getRecordSearchSelectionUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(searchSelectionInput)
+  }
+);}
+
+
+
+
+
+export const getRecordSearchSelectionMutationKey = () => ['recordSearchSelection'] as const;
+
+export const getRecordSearchSelectionMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordSearchSelection>>, TError,RecordSearchSelectionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof recordSearchSelection>>, TError,RecordSearchSelectionMutationVariables, TContext> => {
+
+const mutationKey = getRecordSearchSelectionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof recordSearchSelection>>, RecordSearchSelectionMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  recordSearchSelection(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RecordSearchSelectionMutationResult = NonNullable<Awaited<ReturnType<typeof recordSearchSelection>>>
+    export type RecordSearchSelectionMutationBody = BodyType<SearchSelectionInput>
+    export type RecordSearchSelectionMutationError = ErrorType<unknown>
+    export type RecordSearchSelectionMutationVariables = {data: BodyType<SearchSelectionInput>}
+
+    /**
+ * @summary Remember that this link was opened from Spotlight for this query, so it ranks higher next time
+ */
+export const useRecordSearchSelection = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordSearchSelection>>, TError,RecordSearchSelectionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof recordSearchSelection>>,
+        TError,
+        RecordSearchSelectionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRecordSearchSelectionMutationOptions(options), queryClient);
+    }
 
 export const getGetLibraryFacetsUrl = () => {
 
