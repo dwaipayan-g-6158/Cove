@@ -81,6 +81,7 @@
     }
     .hint { margin-top: 18px; font-size: 12px; }
     kbd { font: 11px ui-monospace, Menlo, Consolas, monospace; border: 1px solid var(--line); border-radius: 6px; padding: 1px 5px; }
+    .hint a { color: var(--primary); }
     [hidden] { display: none !important; }
     @keyframes spin { to { transform: rotate(360deg); } }
     @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
@@ -88,15 +89,16 @@
 </head>
 <body>
   <main class="card" aria-live="polite">
-    <svg class="mark" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+    <svg class="mark" viewBox="0 0 100 100" aria-hidden="true">
       <defs>
-        <linearGradient id="g" x1="8" y1="6" x2="56" y2="58" gradientUnits="userSpaceOnUse"><stop stop-color="#2E8F96"/><stop offset="1" stop-color="#1B5F70"/></linearGradient>
-        <linearGradient id="s" x1="20" y1="18" x2="44" y2="30" gradientUnits="userSpaceOnUse"><stop stop-color="#F7B58C"/><stop offset="1" stop-color="#EE8A62"/></linearGradient>
+        <linearGradient id="g" x1="15" y1="0" x2="85" y2="100" gradientUnits="userSpaceOnUse"><stop stop-color="#1E8F93"/><stop offset="1" stop-color="#0B4A5A"/></linearGradient>
+        <clipPath id="c"><path d="M50 0C9.8 0 0 9.8 0 50s9.8 50 50 50 50-9.8 50-50S90.2 0 50 0Z"/></clipPath>
       </defs>
-      <rect x="2" y="2" width="60" height="60" rx="18" fill="url(#g)"/>
-      <circle cx="32" cy="27" r="9" fill="url(#s)"/>
-      <path d="M10 38c6-4 10-4 15 0s10 4 15 0 10-4 14 0v12a10 10 0 0 1-10 10H20a10 10 0 0 1-10-10V38Z" fill="#E9F5F3" fill-opacity=".92"/>
-      <path d="M14 46c5-3 8-3 12 0s8 3 12 0 8-3 12 0" stroke="#2E8F96" stroke-opacity=".45" stroke-width="2" stroke-linecap="round"/>
+      <g clip-path="url(#c)"><rect width="100" height="100" fill="url(#g)"/></g>
+      <svg x="19" y="19" width="62" height="62" viewBox="0 0 100 100">
+        <path d="M71.2 31.4A28 28 0 1 0 71.2 68.6" fill="none" stroke="#FFFFFF" stroke-width="14.5" stroke-linecap="round"/>
+        <circle cx="55" cy="50" r="9.5" fill="#FFB088"/>
+      </svg>
     </svg>
 
     <section id="connecting">
@@ -117,12 +119,14 @@
           <button type="submit" class="primary" id="connect">Connect</button>
         </div>
       </form>
-      <p class="hint">Spotlight shortcut: <kbd id="shortcut">…</kbd>. Cove stays in the tray when you close this window.</p>
+      <p class="hint">Search and Jump: <kbd id="shortcut">…</kbd> <a href="#" id="change-shortcut">Change</a>. Cove lives in the tray; closing this window keeps it running.</p>
     </section>
   </main>
 
   <script>
-    const ipc = window.__TAURI_INTERNALS__;
+    // Not named `ipc`: Tauri's injected scripts already define a global `ipc`, and a
+    // duplicate top-level const is a SyntaxError that stops this whole script.
+    const bridge = window.__TAURI_INTERNALS__;
     const $ = (id) => document.getElementById(id);
     const show = (id) => { $("connecting").hidden = id !== "connecting"; $("setup").hidden = id !== "setup"; };
 
@@ -160,7 +164,7 @@
       $("error").textContent = "";
       $("connect").disabled = true;
       try {
-        const origin = await ipc.invoke("set_server_url", { url: $("server").value });
+        const origin = await bridge.invoke("set_server_url", { url: $("server").value });
         await open(origin);
       } catch (err) {
         $("error").textContent = typeof err === "string" ? err : "That address didn't work.";
@@ -170,9 +174,15 @@
     });
 
     (async () => {
-      if (!ipc) { show("setup"); return; }
-      const cfg = await ipc.invoke("get_config");
-      $("shortcut").textContent = cfg.shortcut.replace("Alt", navigator.platform.includes("Mac") ? "Option" : "Alt");
+      if (!bridge) { show("setup"); return; }
+      const cfg = await bridge.invoke("get_config");
+      $("shortcut").textContent = cfg.shortcutLabel;
+      $("change-shortcut").addEventListener("click", (e) => { e.preventDefault(); bridge.invoke("open_shortcut_window"); });
+      // Pick up a shortcut changed from the tray while this page is open.
+      window.addEventListener("focus", async () => {
+        const next = await bridge.invoke("get_config").catch(() => null);
+        if (next) $("shortcut").textContent = next.shortcutLabel;
+      });
       if (cfg.serverUrl) await open(cfg.serverUrl);
       else { show("setup"); $("server").focus(); }
     })();

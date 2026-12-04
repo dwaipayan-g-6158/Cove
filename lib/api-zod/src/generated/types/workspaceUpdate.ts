@@ -16,6 +16,11 @@ export interface WorkspaceUpdate {
   icon?: string | null;
   /** @nullable */
   color?: string | null;
+  /**
+     * @nullable
+     * @pattern ^(lagoon|paper|graphite|bloom|aurora|sakura|grove|contrast|custom)$
+     */
+  themeId?: string | null;
   /** @nullable */
   backgroundLight?: string | null;
   /** @nullable */

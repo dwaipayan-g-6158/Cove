@@ -1,5 +1,8 @@
 import { parse } from "node-html-parser";
 import { isPublicHttpUrl, domainOf } from "./urls";
+import { fetchPublic, NotPublicError } from "./safeFetch";
+import { isChallengePage } from "./pageCheck";
+import type { ThemeColorEntry } from "./color";
 
 const BROWSER_UA =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36";
@@ -16,6 +19,10 @@ export interface PageMeta {
   keywords: string[];
   ogType: string | null;
   text: string;
+  /** <meta name="theme-color"> values as written by the site (untrusted; parse before use). */
+  themeColors: ThemeColorEntry[];
+  /** <meta name="color-scheme"> as written by the site. */
+  colorScheme: string | null;
 }
 
 export interface FetchResult {
@@ -42,8 +49,8 @@ export async function fetchPage(url: string, timeoutMs = 12000): Promise<FetchRe
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(url, {
-      redirect: "follow",
+    // Every redirect hop is checked, so a public link can't bounce Cove onto a private address.
+    const { res, url: finalUrl } = await fetchPublic(url, {
       signal: controller.signal,
       headers: {
         "user-agent": BROWSER_UA,
@@ -76,8 +83,9 @@ export async function fetchPage(url: string, timeoutMs = 12000): Promise<FetchRe
         /* ignore */
       }
     }
-    return { ...base, finalUrl: res.url || url, httpStatus: res.status, contentType, html };
+    return { ...base, finalUrl, httpStatus: res.status, contentType, html };
   } catch (err) {
+    if (err instanceof NotPublicError) return { ...base, error: "Address is not on the public internet" };
     const e = err as { name?: string; message?: string; cause?: { code?: string; message?: string } };
     if (e.name === "AbortError") return { ...base, timedOut: true, error: "timeout" };
     const code = e.cause?.code ?? "";
@@ -149,21 +157,14 @@ export function parseMeta(html: string, pageUrl: string): PageMeta {
   const ogType = meta(['meta[property="og:type"]']);
   const body = root.querySelector("main") ?? root.querySelector("article") ?? root.querySelector("body");
   const text = (body?.text ?? "").replace(/\s+/g, " ").trim().slice(0, 4000);
-  return { title, description, imageUrl, faviconUrl, siteName, keywords, ogType, text };
+  const themeColors = root
+    .querySelectorAll('meta[name="theme-color"]')
+    .slice(0, 8)
+    .map((el) => ({ content: (el.getAttribute("content") ?? "").slice(0, 64), media: el.getAttribute("media")?.slice(0, 120) ?? null }))
+    .filter((e) => e.content.trim());
+  const colorScheme = meta(['meta[name="color-scheme"]'])?.slice(0, 40) ?? null;
+  return { title, description, imageUrl, faviconUrl, siteName, keywords, ogType, text, themeColors, colorScheme };
 }
-
-const CHALLENGE_MARKERS = [
-  "just a moment...",
-  "attention required! | cloudflare",
-  "cf-browser-verification",
-  "challenge-platform",
-  "verify you are human",
-  "are you a robot",
-  "captcha",
-  "access denied",
-  "request blocked",
-  "pardon our interruption",
-];
 
 const WALL_MARKERS = ["subscribe to continue", "sign in to continue", "log in to continue", "create an account to read", "paywall"];
 
@@ -206,7 +207,7 @@ export function classify(result: FetchResult, meta: PageMeta | null): HealthVerd
   if (code === 404 || code === 410)
     return { status: "broken", note: code === 410 ? "The page was permanently removed (410)." : "The page no longer exists (404 Not Found)." };
   if (code === 401) return { status: "blocked", note: "The page needs you to sign in (401). It may still open fine in your own browser." };
-  if (code === 403 || code === 429 || (code >= 200 && code < 300 && CHALLENGE_MARKERS.some((m) => html.includes(m)) && (meta?.text.length ?? 0) < 800)) {
+  if (code === 403 || code === 429 || (code >= 200 && code < 300 && isChallengePage(html, meta?.text.length ?? 0))) {
     return {
       status: "blocked",
       note:

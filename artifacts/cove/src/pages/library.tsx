@@ -317,7 +317,7 @@ function LibraryView({ view, dials, sel, onToggle, onOpen, onDetail }: { view: V
         {dials.map((d, i) => (
           <motion.div key={d.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0, transition: { delay: Math.min(i * 0.015, 0.3) } }} className="glass group flex items-center gap-4 rounded-2xl p-3 transition hover:shadow-md" data-testid={`row-dial-${d.id}`}>
             {check(d)}
-            <button onClick={() => onOpen(d)} className="shrink-0"><Thumb thumbnailUrl={d.thumbnailUrl} faviconUrl={d.faviconUrl} title={d.title} domain={d.domain} className="h-14 w-24 rounded-xl" /></button>
+            <button onClick={() => onOpen(d)} className="shrink-0"><Thumb thumbnailUrl={d.thumbnailUrl} faviconUrl={d.faviconUrl} title={d.title} domain={d.domain} contentType={d.contentType} source={d.thumbnailSource} siteColor={d.siteColor} siteDark={d.siteDark} url={d.url} siteLayout={d.siteLayout} className="h-14 w-24 rounded-xl" /></button>
             <button onClick={() => onDetail(d.id)} className="min-w-0 flex-1 text-left">
               <div className="truncate font-medium">{d.title}</div>
               <div className="truncate text-xs text-muted-foreground">{d.description ?? d.domain}</div>
@@ -336,7 +336,7 @@ function LibraryView({ view, dials, sel, onToggle, onOpen, onDetail }: { view: V
         <motion.div key={d.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0, transition: { delay: Math.min(i * 0.02, 0.4) } }} className={cn("group relative", gallery && "mb-5 break-inside-avoid")}>
           <div className="absolute left-2 top-2 z-10 opacity-0 transition-opacity group-hover:opacity-100 data-[on=true]:opacity-100" data-on={sel.has(d.id)}>{check(d)}</div>
           <button onClick={() => onOpen(d)} className="block w-full overflow-hidden rounded-2xl bg-card text-left shadow-sm ring-1 ring-border/60 transition duration-300 hover:-translate-y-1 hover:shadow-lg" data-testid={`card-dial-${d.id}`}>
-            <Thumb thumbnailUrl={d.thumbnailUrl} faviconUrl={d.faviconUrl} title={d.title} domain={d.domain} pending={d.enrichmentStatus === "pending"} className={gallery ? "aspect-[4/3] w-full" : "aspect-[16/10] w-full"} />
+            <Thumb thumbnailUrl={d.thumbnailUrl} faviconUrl={d.faviconUrl} title={d.title} domain={d.domain} contentType={d.contentType} source={d.thumbnailSource} siteColor={d.siteColor} siteDark={d.siteDark} url={d.url} siteLayout={d.siteLayout} pending={d.enrichmentStatus === "pending"} className={gallery ? "aspect-[4/3] w-full" : "aspect-[16/10] w-full"} />
             {gallery && (
               <div className="p-4">
                 <div className="font-display font-semibold leading-snug">{d.title}</div>

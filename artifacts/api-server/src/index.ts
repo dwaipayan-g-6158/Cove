@@ -2,8 +2,9 @@ import app from "./app";
 import { logger } from "./lib/logger";
 import { closeInterruptedJobs } from "./lib/jobs";
 import { resumePendingEnrichment } from "./lib/enrich";
+import { backfillSearchIndex } from "./lib/searchIndex";
 
-const rawPort = process.env["PORT"];
+const rawPort = process.env["API_PORT"] ?? process.env["PORT"];
 
 if (!rawPort) {
   throw new Error(
@@ -28,6 +29,7 @@ app.listen(port, (err) => {
     try {
       await closeInterruptedJobs();
       await resumePendingEnrichment();
+      await backfillSearchIndex();
     } catch (err) {
       logger.error({ err }, "Startup recovery failed");
     }

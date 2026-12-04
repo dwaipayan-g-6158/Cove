@@ -3,11 +3,11 @@ import { Link, useLocation, useParams } from "wouter";
 import { Icon } from "@iconify/react";
 import { motion } from "framer-motion";
 import { useQueryClient } from "@tanstack/react-query";
-import { useClerk } from "@clerk/react";
+import { useSignOut } from "@/lib/auth";
 import { useActivateMe, useCheckInvite, getCheckInviteQueryKey, useGetSharedGroup, getGetSharedGroupQueryKey, getGetMeQueryKey } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { CoveMark, Favicon, Thumb } from "@/components/common";
+import { CoveMark, CoveWordmark, Favicon, Thumb } from "@/components/common";
 import { BASE, errMessage } from "@/lib/cove";
 
 export const INVITE_KEY = "cove.inviteCode";
@@ -30,7 +30,7 @@ export function LandingPage() {
       </div>
       <header className="relative z-10 mx-auto flex max-w-6xl items-center gap-3 px-6 py-6">
         <CoveMark size={32} />
-        <span className="font-display text-xl font-semibold">Cove</span>
+        <CoveWordmark className="text-[22px]" />
         <div className="ml-auto flex gap-2">
           <Link href="/sign-in" className="glass rounded-full px-4 py-2 text-sm font-medium" data-testid="link-signin-header">Sign in</Link>
         </div>
@@ -95,7 +95,7 @@ export { AuthFrame };
 export function WelcomePage({ signedIn }: { signedIn: boolean }) {
   const qc = useQueryClient();
   const [, setLoc] = useLocation();
-  const { signOut } = useClerk();
+  const signOut = useSignOut();
   const [code, setCode] = useState(() => localStorage.getItem(INVITE_KEY) ?? "");
   const [err, setErr] = useState<string | null>(null);
   const activate = useActivateMe();

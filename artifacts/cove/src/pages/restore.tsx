@@ -84,7 +84,7 @@ export default function RestorePage() {
   });
 
   return (
-    <div className="mx-auto max-w-4xl">
+    <div className="max-w-4xl">
       <PageHeader eyebrow="Time and tide" title={<>Restore <span className="font-serif-i font-normal text-primary">points</span></>} sub="Snapshots of your whole cove. Cove also takes one automatically before imports and restores." actions={<Button onClick={() => setNewOpen(true)} data-testid="button-new-restore-point"><Icon icon="lucide:plus" />Save a point</Button>} />
       {list.isError ? <ErrorState onRetry={() => list.refetch()} /> : list.isLoading ? <RowSkeletons /> : list.data?.length === 0 ? (
         <EmptyState icon="lucide:life-buoy" title="No restore points yet" body="Save one before a big tidy-up. It takes a second." action={<Button onClick={() => setNewOpen(true)}>Save a point</Button>} />

@@ -1,0 +1,74 @@
+# Type checks and unit tests, including the search relevance gate (NDCG@10 / MRR baselines).
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run typecheck
+      - run: pnpm test
+
+  # Layout checks (title alignment, no sideways scroll, no blank pages) on desktop and PWA/mobile sizes.
+  e2e-layout:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: cove
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/cove
+      API_PORT: 8080
+      WEB_PORT: 5173
+      BASE_PATH: /
+      SESSION_SECRET: ci-only-not-a-secret-0123456789abcdef
+      AUTH_MODE: dev
+      VITE_AUTH_MODE: dev
+      DEV_USER_EMAIL: dev@localhost
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm run db:push
+      - name: Start dev server
+        run: |
+          nohup pnpm dev > dev.log 2>&1 &
+          for i in $(seq 1 90); do
+            curl -sf http://localhost:5173 > /dev/null && curl -s http://localhost:8080 > /dev/null && exit 0
+            sleep 2
+          done
+          cat dev.log; exit 1
+      - run: pnpm exec playwright test e2e/layout.spec.ts
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-layout
+          path: |
+            test-results/
+            dev.log

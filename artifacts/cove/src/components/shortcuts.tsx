@@ -21,8 +21,23 @@ const SECTIONS: { title: string; rows: [string[], string][] }[] = [
     rows: [
       [[MOD, "K"], "Spotlight: search links, run commands, switch workspace"],
       [["/"], "Filter the current page"],
+      [["T"], "Switch theme, light or dark"],
       [["?"], "Show this list"],
       [["Esc"], "Close a dialog or clear the filter"],
+    ],
+  },
+  {
+    title: "In Spotlight",
+    rows: [
+      [["↑", "↓"], "Move through results (PgUp / PgDn jump 5)"],
+      [["↵"], "Open the selected link"],
+      [[MOD, "↵"], "Copy the link"],
+      [[MOD, "."], "More actions: copy as Markdown, edit, pin, hide site"],
+      [["Alt", "1", "–", "9"], "Open result 1 to 9 (Ctrl in the desktop app)"],
+      [["Tab"], "Complete a filter like site:, tag:, group:"],
+      [[">"], "Commands only: pages, themes, workspaces"],
+      [["#", "@"], "Filter by tag (#) or group (@)"],
+      [["Esc"], "Clear the search, then close"],
     ],
   },
   {

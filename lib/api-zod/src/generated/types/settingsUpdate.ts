@@ -7,13 +7,31 @@
  */
 import type { FocusSettings } from './focusSettings';
 import type { SettingsUpdateDensity } from './settingsUpdateDensity';
+import type { SettingsUpdateDialStyle } from './settingsUpdateDialStyle';
 import type { SettingsUpdateSortMode } from './settingsUpdateSortMode';
 import type { SettingsUpdateThemeMode } from './settingsUpdateThemeMode';
+import type { SettingsUpdateThumbStyle } from './settingsUpdateThumbStyle';
 import type { SettingsUpdateTileSize } from './settingsUpdateTileSize';
+import type { ThemeId } from './themeId';
 
 export interface SettingsUpdate {
   timezone?: string;
   themeMode?: SettingsUpdateThemeMode;
+  themeId?: ThemeId;
+  /**
+     * @minimum 0
+     * @maximum 359
+     */
+  themeSeed?: number;
+  themeSchedule?: boolean;
+  /** @pattern ^([01][0-9]|2[0-3]):[0-5][0-9]$ */
+  darkStart?: string;
+  /** @pattern ^([01][0-9]|2[0-3]):[0-5][0-9]$ */
+  darkEnd?: string;
+  autoContrast?: boolean;
+  matchIcon?: boolean;
+  thumbStyle?: SettingsUpdateThumbStyle;
+  dialStyle?: SettingsUpdateDialStyle;
   accent?: string;
   /** @nullable */
   backgroundLight?: string | null;

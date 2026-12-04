@@ -8,8 +8,21 @@ export interface FocusPrefs {
   schedule: { enabled: boolean; days: number[]; start: string; end: string };
 }
 
+export type ThemeId = "lagoon" | "paper" | "graphite" | "bloom" | "aurora" | "sakura" | "grove" | "contrast" | "custom";
+
 export interface Prefs {
   themeMode: "light" | "dark" | "auto";
+  themeId: ThemeId;
+  themeSeed: number;
+  themeSchedule: boolean;
+  darkStart: string;
+  darkEnd: string;
+  autoContrast: boolean;
+  matchIcon: boolean;
+  thumbStyle: "minimal" | "soft" | "picture";
+  /** How a home tile looks at rest and on hover. */
+  dialStyle: "classic" | "reveal" | "badge" | "logo" | "flip" | "spotlight";
+  /** "theme" = use the theme's own colour; otherwise a legacy accent id or #hex override. */
   accent: string;
   backgroundLight: string | null;
   backgroundDark: string | null;
@@ -30,7 +43,16 @@ export interface Prefs {
 
 export const DEFAULT_PREFS: Prefs = {
   themeMode: "auto",
-  accent: "lagoon",
+  themeId: "lagoon",
+  themeSeed: 268,
+  themeSchedule: false,
+  darkStart: "19:00",
+  darkEnd: "07:00",
+  autoContrast: true,
+  matchIcon: true,
+  thumbStyle: "minimal",
+  dialStyle: "flip",
+  accent: "theme",
   backgroundLight: null,
   backgroundDark: null,
   backgroundOpacity: 0.85,
@@ -96,7 +118,10 @@ export async function getSettingsRow(userId: string): Promise<UserSettings> {
 }
 
 export function mergePrefs(stored: Record<string, unknown> | null | undefined): Prefs {
-  const s = (stored ?? {}) as Partial<Prefs>;
+  const s = { ...((stored ?? {}) as Partial<Prefs>) };
+  // Before themes existed every save stored accent "lagoon" (the old default). That was never a
+  // deliberate override, so let the theme drive colour. Other accents stay as user overrides.
+  if (s.themeId === undefined && (s.accent === undefined || s.accent === "lagoon")) s.accent = "theme";
   return {
     ...DEFAULT_PREFS,
     ...s,

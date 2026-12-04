@@ -11,6 +11,8 @@ import {
   type Group,
 } from "@workspace/db";
 import { verifyUnlockToken } from "./crypto";
+import { normalizeHex } from "./color";
+import { cleanLayout } from "./layout";
 import { activeWorkspaceId } from "./workspaces";
 
 export type ActivityKind =
@@ -108,6 +110,9 @@ export function serializeDial(d: Dial, groupName: string | null, collectionIds: 
     faviconUrl: d.faviconUrl,
     thumbnailUrl: d.thumbnailUrl,
     thumbnailSource: d.thumbnailSource as "og" | "screenshot" | "favicon" | "custom" | "upload" | "none",
+    siteColor: normalizeHex(d.siteColor),
+    siteDark: d.siteDark ?? null,
+    siteLayout: cleanLayout(d.siteLayout),
     category: d.category,
     contentType: d.contentType,
     tags: d.tags,

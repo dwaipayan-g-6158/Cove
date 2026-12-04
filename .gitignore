@@ -50,6 +50,23 @@ Thumbs.db
 .cursor/rules/nx-rules.mdc
 .github/instructions/nx.instructions.md
 
-# Replit
+# Local tooling / data
 .cache/
 .local/
+.config/
+.data/
+
+# Environment
+.env
+.env.*
+!.env.example
+
+test-results/
+playwright-report/
+
+# Stray junk / logs
+FAIL
+[{]const
+dev.log
+*.log
+.playwright-mcp/

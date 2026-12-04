@@ -1,0 +1,18 @@
+import { defineConfig, devices } from "@playwright/test";
+
+// UI checks against the running dev server (`pnpm db:start && pnpm dev`).
+// The API must be in dev sign-in mode so no Clerk login is needed.
+export default defineConfig({
+  testDir: "./e2e",
+  timeout: 30_000,
+  retries: 0,
+  reporter: "list",
+  use: {
+    baseURL: process.env.COVE_URL ?? "http://localhost:5173",
+    trace: "retain-on-failure",
+  },
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    { name: "pwa-mobile", use: { ...devices["Pixel 7"] }, testMatch: /layout\.spec\.ts/ },
+  ],
+});

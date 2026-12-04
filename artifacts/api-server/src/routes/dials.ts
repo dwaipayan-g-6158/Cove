@@ -1,8 +1,9 @@
 import { Router, type IRouter } from "express";
 import { and, asc, desc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
-import { collectionItemsTable, db, dialsTable } from "@workspace/db";
+import { collectionItemsTable, db, dialsTable, jobsTable } from "@workspace/db";
 import {
   BulkDialActionBody,
+  RefreshDialLayoutsBody,
   CreateDialBody,
   MergeDialsBody,
   SetDialThumbnailBody,
@@ -13,6 +14,7 @@ import {
   UpdateDialBody,
 } from "@workspace/api-zod";
 import { cleanTags, idParam, notFound, queryBool, unlockTokenOf, validate } from "../lib/http";
+import { queueIndex } from "../lib/searchIndex";
 import {
   ensureDefaultGroup,
   hiddenGroupIds,
@@ -26,9 +28,11 @@ import {
 } from "../lib/library";
 import { canonicalUrl, domainOf, normalizeInputUrl, titleFromUrl } from "../lib/urls";
 import { fetchPage, parseMeta } from "../lib/fetchPage";
-import { enrichDial, faviconFallback, markPending, queueEnrichment, queueHealthChecks } from "../lib/enrich";
-import { createJob } from "../lib/jobs";
-import { downloadImage, screenshot, storeImage, thumbnailPublicUrl } from "../lib/thumbnails";
+import { enrichDial, faviconFallback, FULL_SINGLE, LAYOUT_ONLY, markPending, queueEnrichment, queueHealthChecks } from "../lib/enrich";
+import { createJob, serializeJob } from "../lib/jobs";
+import { captureFailureMessage, downloadImage, screenshot, storeImage, thumbnailPublicUrl } from "../lib/thumbnails";
+import type { SiteLayoutData } from "../lib/layout";
+import { deriveSiteStyle } from "../lib/color";
 import { uid } from "../middlewares/auth";
 
 const router: IRouter = Router();
@@ -154,7 +158,7 @@ router.post("/dials", async (req, res) => {
       enrichmentStatus: "pending",
     })
     .returning();
-  queueEnrichment([d!.id]);
+  queueEnrichment([d!.id], FULL_SINGLE);
   await logActivity(userId, "added", `${inbox ? "Saved to Inbox" : "Saved"} ${d!.title}`, d!.id);
   res.status(201).json(await serializeOne(d!.id));
 });
@@ -327,6 +331,40 @@ router.post("/dials/bulk-action", async (req, res) => {
   res.json({ affected: ids.length, jobId });
 });
 
+const LAYOUT_JOB_MESSAGE = "Refreshing tile pictures";
+
+router.post("/dials/refresh-layouts", async (req, res) => {
+  const body = validate(RefreshDialLayoutsBody, req.body ?? {}, res);
+  if (!body) return;
+  const userId = uid(req);
+  // One at a time per user: a second click returns the job that is already running.
+  const [running] = await db
+    .select()
+    .from(jobsTable)
+    .where(
+      and(
+        eq(jobsTable.userId, userId),
+        eq(jobsTable.kind, "thumbnails"),
+        eq(jobsTable.message, LAYOUT_JOB_MESSAGE),
+        inArray(jobsTable.status, ["queued", "running"]),
+      ),
+    )
+    .limit(1);
+  if (running) {
+    res.status(202).json(serializeJob(running));
+    return;
+  }
+  const rows = await db
+    .select({ id: dialsTable.id })
+    .from(dialsTable)
+    .where(body.all ? eq(dialsTable.userId, userId) : and(eq(dialsTable.userId, userId), sql`${dialsTable.siteLayout} IS NULL`));
+  const ids = rows.map((r) => r.id);
+  const job = await createJob(userId, "thumbnails", ids.length, LAYOUT_JOB_MESSAGE);
+  queueEnrichment(ids, { ...LAYOUT_ONLY, forceLayout: !!body.all }, job.id);
+  if (ids.length) await logActivity(userId, "enriched", `Refreshing tile pictures for ${ids.length} link${ids.length === 1 ? "" : "s"}`);
+  res.status(202).json(serializeJob(job));
+});
+
 router.post("/dials/reorder", async (req, res) => {
   const body = validate(ReorderDialsBody, req.body, res);
   if (!body) return;
@@ -497,7 +535,9 @@ router.patch("/dials/:id", async (req, res) => {
   if (body.contentType !== undefined) patch.contentType = body.contentType;
   if (body.pinned !== undefined) patch.pinned = body.pinned;
   if (Object.keys(patch).length) await db.update(dialsTable).set(patch).where(eq(dialsTable.id, id));
-  if (reEnrich) queueEnrichment([id], { metadata: true, thumbnail: true, forceThumbnail: true, tags: body.tags === undefined });
+  if (!reEnrich && (patch.title !== undefined || patch.notes !== undefined || patch.tags !== undefined || patch.description !== undefined)) queueIndex([id]);
+  if (reEnrich)
+    queueEnrichment([id], { metadata: true, thumbnail: true, forceThumbnail: true, tags: body.tags === undefined, screenshotFirst: "if_picture_style" });
   res.json(await serializeOne(id));
 });
 
@@ -534,15 +574,20 @@ router.post("/dials/:id/thumbnail", async (req, res) => {
   const d = await oneDial(uid(req), id);
   if (!d) return notFound(res, "Dial not found");
   const fail = (msg: string) => res.status(400).json({ error: msg });
-  let patch: { thumbnailUrl: string | null; thumbnailSource: string };
+  let patch: { thumbnailUrl: string | null; thumbnailSource: string; siteColor?: string; siteDark?: boolean | null; siteLayout?: SiteLayoutData };
   switch (body.source) {
     case "favicon":
       patch = { thumbnailUrl: null, thumbnailSource: "favicon" };
       break;
     case "capture": {
-      const buf = await screenshot(d.finalUrl ?? d.url);
-      if (!buf) return fail("Cove couldn't capture this page. The site may block automated visits; try an image link or upload instead.");
-      patch = { thumbnailUrl: thumbnailPublicUrl(await storeImage(buf, "image/jpeg")), thumbnailSource: "screenshot" };
+      const shot = await screenshot(d.finalUrl ?? d.url);
+      if (!shot.ok) return fail(captureFailureMessage(shot.reason, shot.status));
+      patch = { thumbnailUrl: thumbnailPublicUrl(await storeImage(shot.buf, "image/jpeg")), thumbnailSource: "screenshot" };
+      if (shot.layout) patch.siteLayout = shot.layout;
+      const style = deriveSiteStyle(shot.style);
+      if (style.color) patch.siteColor = style.color;
+      if (style.dark !== null) patch.siteDark = style.dark;
+      else if (style.adaptive) patch.siteDark = null;
       break;
     }
     case "url": {
@@ -577,7 +622,7 @@ router.post("/dials/:id/refresh", async (req, res) => {
   const d = await oneDial(uid(req), id);
   if (!d) return notFound(res, "Dial not found");
   try {
-    await enrichDial(id, { metadata: true, thumbnail: true, forceThumbnail: true, tags: true });
+    await enrichDial(id, { metadata: true, thumbnail: true, forceThumbnail: true, tags: true, screenshotFirst: "if_picture_style" });
   } catch {
     /* status already recorded as failed on the dial */
   }

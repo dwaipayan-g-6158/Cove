@@ -28,7 +28,7 @@ function Strip({ title, sub, icon, dials }: { title: string; sub: string; icon: 
         {dials.map((d, i) => (
           <motion.button key={d.id} onClick={() => open(d)} initial={{ opacity: 0, y: 14 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: Math.min(i * 0.04, 0.3) }} className="group w-64 shrink-0 snap-start text-left" data-testid={`rediscover-${d.id}`}>
             <div className="overflow-hidden rounded-2xl ring-1 ring-border/60 transition duration-300 group-hover:-translate-y-1 group-hover:shadow-lg">
-              <Thumb thumbnailUrl={d.thumbnailUrl} faviconUrl={d.faviconUrl} title={d.title} domain={d.domain} className="aspect-[16/10] w-full" />
+              <Thumb thumbnailUrl={d.thumbnailUrl} faviconUrl={d.faviconUrl} title={d.title} domain={d.domain} contentType={d.contentType} source={d.thumbnailSource} siteColor={d.siteColor} siteDark={d.siteDark} url={d.url} siteLayout={d.siteLayout} className="aspect-[16/10] w-full" />
             </div>
             <div className="mt-2 px-1">
               <div className="truncate text-sm font-medium">{d.title}</div>
@@ -45,7 +45,7 @@ function TopicCard({ t, i, max }: { t: Topic; i: number; max: number }) {
   const open = useOpenDial();
   const tr = TREND[t.trend] ?? TREND.steady;
   return (
-    <motion.div initial={{ opacity: 0, y: 14 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.05 }} className="glass rounded-3xl p-5" data-testid={`topic-${t.tag}`}>
+    <motion.div initial={{ opacity: 0, y: 14 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.05 }} className="glass min-w-0 rounded-3xl p-5" data-testid={`topic-${t.tag}`}>
       <div className="flex items-start justify-between">
         <div>
           <div className="font-display text-2xl font-semibold">#{t.tag}</div>
@@ -91,7 +91,7 @@ export default function RediscoverPage() {
             <section>
               <h2 className="mb-1 flex items-center gap-2 font-display text-xl font-semibold"><Icon icon="lucide:waves" className="h-5 w-5 text-primary" />Your currents</h2>
               <p className="mb-5 text-sm text-muted-foreground">Topics you keep coming back to, and the ones drifting away.</p>
-              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{data.topics.map((t, i) => <TopicCard key={t.tag} t={t} i={i} max={max} />)}</div>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">{data.topics.map((t, i) => <TopicCard key={t.tag} t={t} i={i} max={max} />)}</div>
             </section>
           )}
         </>

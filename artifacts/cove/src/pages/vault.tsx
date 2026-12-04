@@ -72,7 +72,7 @@ export function VaultUserPage() {
         <div className="dial-grid" style={{ ["--cols" as string]: 5 }}>
           {data.dials.map((d) => (
             <div key={d.id}>
-              <div className="overflow-hidden rounded-2xl ring-1 ring-border/60"><Thumb thumbnailUrl={d.thumbnailUrl} faviconUrl={d.faviconUrl} title={d.title} domain={d.domain} className="aspect-[16/10] w-full" /></div>
+              <div className="overflow-hidden rounded-2xl ring-1 ring-border/60"><Thumb thumbnailUrl={d.thumbnailUrl} faviconUrl={d.faviconUrl} title={d.title} domain={d.domain} contentType={d.contentType} source={d.thumbnailSource} siteColor={d.siteColor} siteDark={d.siteDark} url={d.url} siteLayout={d.siteLayout} className="aspect-[16/10] w-full" /></div>
               <div className="mt-2 flex items-center gap-1.5 px-1"><Favicon url={d.faviconUrl} domain={d.domain} className="h-3.5 w-3.5" /><span className="truncate text-[13px]">{d.title}</span></div>
             </div>
           ))}

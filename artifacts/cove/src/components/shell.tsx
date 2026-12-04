@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "wouter";
 import { Icon } from "@iconify/react";
 import { AnimatePresence, motion } from "framer-motion";
-import { useClerk, useUser } from "@clerk/react";
+import { useAccount, useSignOut } from "@/lib/auth";
 import { useGetMe, useListDials, getListDialsQueryKey } from "@workspace/api-client-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
@@ -15,7 +15,20 @@ import { Onboarding } from "@/components/onboarding";
 import { WorkspaceSwitcher } from "@/components/workspace-switcher";
 import { useWorkspaceAutoSwitch } from "@/lib/workspaces";
 import { isTypingTarget } from "@/lib/links";
-import { CoveMark } from "@/components/common";
+import { CoveMark, CoveWordmark } from "@/components/common";
+import { ThemeSwitcher } from "@/components/theme-switcher";
+import { AddDialDialog, DialDrawer } from "@/components/dial-dialogs";
+
+function useMedia(query: string) {
+  const [on, setOn] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const m = window.matchMedia(query);
+    const fn = () => setOn(m.matches);
+    m.addEventListener("change", fn);
+    return () => m.removeEventListener("change", fn);
+  }, [query]);
+  return on;
+}
 import { BackgroundLayer } from "@/lib/appearance";
 import { BASE } from "@/lib/cove";
 import { cn } from "@/lib/utils";
@@ -32,7 +45,6 @@ const MAIN = [
 const TOOLS = [
   { href: "/import", label: "Import & export", icon: "lucide:arrow-down-to-line" },
   { href: "/restore", label: "Restore points", icon: "lucide:history" },
-  { href: "/settings", label: "Settings", icon: "lucide:settings-2" },
 ];
 
 const INBOX_PARAMS = { inbox: true, limit: 1 };
@@ -61,17 +73,17 @@ function NavItem({ href, label, icon, onNav }: { href: string; label: string; ic
 }
 
 function AccountMenu({ compact }: { compact?: boolean }) {
-  const { user } = useUser();
-  const { signOut } = useClerk();
+  const user = useAccount();
+  const signOut = useSignOut();
   const { data: me } = useGetMe();
   const [, setLoc] = useLocation();
-  const name = user?.fullName || me?.name || user?.primaryEmailAddress?.emailAddress || "You";
+  const name = user.name || me?.name || "You";
   const initials = name.split(/\s+/).map((s) => s[0]).slice(0, 2).join("").toUpperCase();
   return (
     <DropdownMenu>
       <DropdownMenuTrigger className={cn("flex w-full items-center gap-2.5 rounded-xl p-2 text-left transition hover:bg-card/70", compact && "w-auto")} data-testid="button-account">
         <Avatar className="h-8 w-8 ring-2 ring-card">
-          <AvatarImage src={user?.imageUrl ?? me?.imageUrl ?? undefined} />
+          <AvatarImage src={user.imageUrl ?? me?.imageUrl ?? undefined} />
           <AvatarFallback className="bg-gradient-to-br from-primary/30 to-dawn/40 text-xs font-semibold">{initials}</AvatarFallback>
         </Avatar>
         {!compact && (
@@ -100,25 +112,67 @@ function AccountMenu({ compact }: { compact?: boolean }) {
   );
 }
 
-function SidebarBody({ onSpotlight, onNav }: { onSpotlight: () => void; onNav?: () => void }) {
+function SidebarBody({ onSpotlight, onNav, themeOpen, setThemeOpen }: { onSpotlight: () => void; onNav?: () => void; themeOpen?: boolean; setThemeOpen?: (o: boolean) => void }) {
   const isMac = typeof navigator !== "undefined" && /Mac/.test(navigator.platform);
   return (
-    <div className="flex h-full flex-col gap-1 p-3">
-      <Link href="/home" onClick={onNav} className="mb-4 flex items-center gap-2.5 px-2 pt-2" data-testid="link-logo">
+    <div className="flex h-full flex-col gap-1 px-3 pb-3 pt-5">
+      <Link href="/home" onClick={onNav} className="mb-5 flex items-center gap-2.5 px-2" data-testid="link-logo">
         <CoveMark size={30} />
-        <span className="font-display text-xl font-semibold">Cove</span>
+        <CoveWordmark className="text-[21px]" />
       </Link>
       <WorkspaceSwitcher onNav={onNav} />
       <button onClick={onSpotlight} className="glass mb-4 flex items-center gap-2 rounded-xl px-3 py-2 text-[13px] text-muted-foreground transition hover:text-foreground" data-testid="button-open-spotlight">
         <Icon icon="lucide:search" className="h-4 w-4" />
-        <span className="flex-1 text-left">Spotlight</span>
+        <span className="flex-1 text-left">Search or jump to…</span>
         <kbd className="rounded-md border bg-card/60 px-1.5 font-mono text-[10px]">{isMac ? "⌘" : "Ctrl"} K</kbd>
       </button>
       {MAIN.map((n) => <NavItem key={n.href} {...n} onNav={onNav} />)}
       <div className="eyebrow mb-1 mt-6 px-3">Harbor</div>
       {TOOLS.map((n) => <NavItem key={n.href} {...n} onNav={onNav} />)}
-      <div className="mt-auto pt-4"><AccountMenu /></div>
+      <div className="mt-auto flex items-center gap-1 pt-4">
+        <div className="min-w-0 flex-1"><AccountMenu /></div>
+        {setThemeOpen && <ThemeSwitcher open={!!themeOpen} onOpenChange={setThemeOpen} side="top" align="end" />}
+      </div>
     </div>
+  );
+}
+
+const BOTTOM = [
+  { href: "/home", label: "Home", icon: "lucide:layout-grid" },
+  { href: "/inbox", label: "Inbox", icon: "lucide:inbox" },
+  { href: "/library", label: "Library", icon: "lucide:library-big" },
+  { href: "/collections", label: "Collections", icon: "lucide:layers" },
+];
+
+/** Phone navigation: a floating glass bar plus a Material-style add button. */
+function BottomBar({ onMore, onAdd }: { onMore: () => void; onAdd: () => void }) {
+  const [loc] = useLocation();
+  return (
+    <>
+      <button
+        onClick={onAdd}
+        className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] right-4 z-30 grid h-14 w-14 place-items-center rounded-[18px] bg-primary text-primary-foreground shadow-[0_10px_24px_-8px_hsl(var(--primary))] transition active:scale-95 lg:hidden"
+        aria-label="Save a link"
+        data-testid="button-fab-add"
+      >
+        <Icon icon="lucide:plus" className="h-6 w-6" />
+      </button>
+      <nav className="glass-strong fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 flex items-center justify-around rounded-[26px] px-1 py-1.5 lg:hidden" aria-label="Main">
+        {BOTTOM.map((n) => {
+          const active = loc === n.href || loc.startsWith(n.href + "/");
+          return (
+            <Link key={n.href} href={n.href} className={cn("flex flex-col items-center gap-0.5 rounded-2xl px-3 py-1 text-[10.5px] font-medium transition", active ? "text-primary" : "text-muted-foreground")} aria-current={active ? "page" : undefined} data-testid={`link-bottom-${n.label.toLowerCase()}`}>
+              <span className={cn("grid h-7 w-12 place-items-center rounded-full transition", active && "bg-primary/12")}><Icon icon={n.icon} className="h-[18px] w-[18px]" /></span>
+              {n.label}
+            </Link>
+          );
+        })}
+        <button onClick={onMore} className="flex flex-col items-center gap-0.5 rounded-2xl px-3 py-1 text-[10.5px] font-medium text-muted-foreground" data-testid="button-bottom-more">
+          <span className="grid h-7 w-12 place-items-center rounded-full"><Icon icon="lucide:menu" className="h-[18px] w-[18px]" /></span>
+          More
+        </button>
+      </nav>
+    </>
   );
 }
 
@@ -126,9 +180,19 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [spot, setSpot] = useState(false);
   const [mobileNav, setMobileNav] = useState(false);
   const [keys, setKeys] = useState(false);
+  const [themeOpen, setThemeOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
+  const [editId, setEditId] = useState<number | null>(null);
   const [loc, setLoc] = useLocation();
   const goPending = useRef(0);
+  const isDesktopWidth = useMedia("(min-width: 1024px)");
   useWorkspaceAutoSwitch(true);
+
+  const addLink = () => {
+    // Home opens its own dialog so the link lands in the open group.
+    if (loc === "/home") window.dispatchEvent(new Event("cove:add"));
+    else setAddOpen(true);
+  };
 
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
@@ -150,6 +214,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       goPending.current = 0;
       if (k === "g") { goPending.current = Date.now(); return; }
       if (e.key === "?") { e.preventDefault(); setKeys(true); return; }
+      if (k === "t") { e.preventDefault(); setThemeOpen((o) => !o); return; }
       if (e.key === "/") {
         e.preventDefault();
         const el = document.getElementById("page-search") as HTMLInputElement | null;
@@ -164,14 +229,22 @@ export function AppShell({ children }: { children: ReactNode }) {
   return (
     <div className="grain relative min-h-[100dvh]">
       <BackgroundLayer />
-      <aside className="fixed inset-y-0 left-0 z-20 hidden w-[244px] border-r border-sidebar-border/60 bg-sidebar/55 backdrop-blur-2xl lg:block">
-        <SidebarBody onSpotlight={() => setSpot(true)} />
+      <aside className="fixed inset-y-0 left-0 z-20 hidden w-[248px] border-r border-sidebar-border/70 bg-sidebar/50 backdrop-blur-2xl lg:block">
+        <SidebarBody onSpotlight={() => setSpot(true)} themeOpen={isDesktopWidth && themeOpen} setThemeOpen={setThemeOpen} />
       </aside>
-      <header className="glass sticky top-0 z-20 flex items-center gap-2 rounded-none border-x-0 border-t-0 px-4 py-2.5 lg:hidden">
-        <button onClick={() => setMobileNav(true)} className="rounded-lg p-1.5 hover:bg-muted" data-testid="button-mobile-nav"><Icon icon="lucide:menu" className="h-5 w-5" /></button>
-        <CoveMark size={24} />
-        <span className="font-display font-semibold">Cove</span>
-        <button onClick={() => setSpot(true)} className="ml-auto rounded-lg p-1.5 hover:bg-muted" data-testid="button-mobile-spotlight"><Icon icon="lucide:search" className="h-5 w-5" /></button>
+      <header className="sticky top-0 z-20 flex items-center gap-2 px-4 pb-2 pt-[calc(0.75rem+env(safe-area-inset-top))] backdrop-blur-xl lg:hidden">
+        <Link href="/home" className="flex items-center gap-2" data-testid="link-mobile-logo">
+          <CoveMark size={26} />
+          <CoveWordmark className="text-[19px]" />
+        </Link>
+        <button onClick={() => setSpot(true)} className="glass ml-auto grid h-9 w-9 place-items-center rounded-full" aria-label="Search" data-testid="button-mobile-spotlight"><Icon icon="lucide:search" className="h-4 w-4" /></button>
+        <ThemeSwitcher
+          open={!isDesktopWidth && themeOpen}
+          onOpenChange={setThemeOpen}
+          side="bottom"
+          align="end"
+          trigger={<button className="glass grid h-9 w-9 place-items-center rounded-full" aria-label="Theme" data-testid="button-mobile-theme"><Icon icon="lucide:sun-moon" className="h-4 w-4" /></button>}
+        />
         <AccountMenu compact />
       </header>
       <Sheet open={mobileNav} onOpenChange={setMobileNav}>
@@ -180,21 +253,29 @@ export function AppShell({ children }: { children: ReactNode }) {
           <SidebarBody onSpotlight={() => { setMobileNav(false); setSpot(true); }} onNav={() => setMobileNav(false)} />
         </SheetContent>
       </Sheet>
-      <main className="relative z-10 lg:pl-[244px]">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={loc.split("/")[1]}
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}
-            className="mx-auto w-full max-w-[1440px] px-4 py-6 md:px-8 md:py-10"
-          >
-            {children}
-          </motion.div>
-        </AnimatePresence>
+      <main className="relative z-10 pb-28 lg:pl-[248px] lg:pb-0">
+        {/* No AnimatePresence "wait" exit: it could stall at opacity 0 and leave a page blank until reload. */}
+        <motion.div
+          key={loc.split("/")[1]}
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}
+          className="mx-auto w-full max-w-[1440px] px-4 py-6 md:px-8 md:py-10"
+        >
+          {children}
+        </motion.div>
       </main>
-      <SpotlightDialog open={spot} onOpenChange={setSpot} onShortcuts={() => setKeys(true)} />
+      <BottomBar onMore={() => setMobileNav(true)} onAdd={addLink} />
+      <AddDialDialog open={addOpen} onOpenChange={setAddOpen} groupId={Number(localStorage.getItem("cove.activeGroup")) || undefined} />
+      <SpotlightDialog
+        open={spot}
+        onOpenChange={setSpot}
+        onShortcuts={() => setKeys(true)}
+        onNavigate={setLoc}
+        onAddLink={addLink}
+        onEdit={setEditId}
+      />
+      <DialDrawer id={editId} onOpenChange={(o) => { if (!o) setEditId(null); }} />
       <ShortcutsDialog open={keys} onOpenChange={setKeys} />
       <Onboarding />
     </div>

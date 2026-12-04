@@ -10,7 +10,9 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Button } from "@/components/ui/button";
 import { CoveMark } from "@/components/common";
 import { useAppearance } from "@/lib/appearance";
-import { ACCENTS, BG_PRESETS, backgroundCss, errMessage, invalidateLibrary } from "@/lib/cove";
+import { errMessage, invalidateLibrary } from "@/lib/cove";
+import { THEMES } from "@/lib/themes";
+import { ThemeSwatch } from "@/components/theme-switcher";
 import { IMPORT_ACCEPT, readImportFile, type ImportPayload } from "@/lib/import-file";
 import { cn } from "@/lib/utils";
 
@@ -98,19 +100,20 @@ function ThemeStep({ s, save }: { s: Settings; save: (p: SettingsUpdate) => void
     <div className="space-y-4">
       <div className="flex gap-2">
         {(["light", "dark", "auto"] as const).map((m) => (
-          <button key={m} onClick={() => save({ themeMode: m })} className={cn("flex flex-1 items-center justify-center gap-2 rounded-xl border p-2.5 text-sm capitalize transition", s.themeMode === m && "border-primary bg-primary/5 text-primary")} data-testid={`onboarding-theme-${m}`}>
+          <button key={m} onClick={() => save({ themeMode: m })} className={cn("flex flex-1 items-center justify-center gap-2 rounded-full border p-2.5 text-sm capitalize transition", s.themeMode === m && "border-primary bg-primary/5 text-primary")} data-testid={`onboarding-theme-${m}`}>
             <Icon icon={m === "light" ? "lucide:sun" : m === "dark" ? "lucide:moon" : "lucide:sun-moon"} className="h-4 w-4" />{m}
           </button>
         ))}
       </div>
-      <div className="flex justify-center gap-2">
-        {ACCENTS.map((a) => <button key={a.id} onClick={() => save({ accent: a.id })} title={a.label} aria-label={a.label} className={cn("h-8 w-8 rounded-full ring-offset-2 ring-offset-card transition hover:scale-110", s.accent === a.id && "ring-2 ring-foreground/60")} style={{ background: a.hex }} />)}
-      </div>
       <div className="grid grid-cols-4 gap-2">
-        {BG_PRESETS.slice(0, 4).map((b) => (
-          <button key={b.id} onClick={() => save({ backgroundLight: b.id })} className={cn("h-14 rounded-xl ring-offset-2 ring-offset-card transition", s.backgroundLight === b.id && "ring-2 ring-primary")} style={{ background: backgroundCss(b.id) ?? undefined }} title={b.label} aria-label={b.label} />
+        {THEMES.map((t) => (
+          <button key={t.id} onClick={() => save({ themeId: t.id })} className={cn("flex flex-col items-center gap-1.5 rounded-2xl p-2 transition", s.themeId === t.id ? "bg-primary/10" : "hover:bg-muted")} aria-pressed={s.themeId === t.id} data-testid={`onboarding-theme-${t.id}`}>
+            <ThemeSwatch t={t} size={40} active={s.themeId === t.id} />
+            <span className="text-[11px] font-medium">{t.id === "contrast" ? "Contrast" : t.name}</span>
+          </button>
         ))}
       </div>
+      <p className="text-center text-xs text-muted-foreground">Press T any time to switch themes.</p>
     </div>
   );
 }

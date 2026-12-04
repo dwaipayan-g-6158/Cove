@@ -179,6 +179,60 @@ export const DialSort = {
   least_recent_visit: 'least_recent_visit',
 } as const;
 
+/**
+ * What the part of the page is
+ */
+export type SiteBlockK = typeof SiteBlockK[keyof typeof SiteBlockK];
+
+
+export const SiteBlockK = {
+  nav: 'nav',
+  side: 'side',
+  hero: 'hero',
+  img: 'img',
+  btn: 'btn',
+  head: 'head',
+  text: 'text',
+} as const;
+
+export interface SiteBlock {
+  /** What the part of the page is */
+  k: SiteBlockK;
+  /** Left edge */
+  x: number;
+  /** Top edge */
+  y: number;
+  /** Width */
+  w: number;
+  /** Height */
+  h: number;
+  /**
+     * @nullable
+     * @pattern ^#[0-9a-f]{6}$
+     */
+  c: string | null;
+}
+
+export type SiteLayoutV = typeof SiteLayoutV[keyof typeof SiteLayoutV];
+
+
+export const SiteLayoutV = {
+  NUMBER_1: 1,
+} as const;
+
+/**
+ * Where the main parts of the page's first screen sit, for minimal tile pictures
+ */
+export interface SiteLayout {
+  v: SiteLayoutV;
+  /**
+     * @nullable
+     * @pattern ^#[0-9a-f]{6}$
+     */
+  bg: string | null;
+  blocks: SiteBlock[];
+}
+
 export type DialThumbnailSource = typeof DialThumbnailSource[keyof typeof DialThumbnailSource];
 
 
@@ -227,6 +281,18 @@ export interface Dial {
      */
   thumbnailUrl: string | null;
   thumbnailSource: DialThumbnailSource;
+  /**
+     * The site's own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background
+     * @nullable
+     * @pattern ^#[0-9a-f]{6}$
+     */
+  siteColor: string | null;
+  /**
+     * Whether the page itself is dark, when known
+     * @nullable
+     */
+  siteDark: boolean | null;
+  siteLayout: SiteLayout | null;
   /**
      * Auto-generated broad category, e.g. "Development", "News"
      * @nullable
@@ -343,6 +409,11 @@ export interface Workspace {
   icon: string | null;
   /** @nullable */
   color: string | null;
+  /**
+     * Theme used while this workspace is active; null follows the main theme
+     * @nullable
+     */
+  themeId: string | null;
   position: number;
   /**
      * Wallpaper for light mode (overrides the global one)
@@ -389,6 +460,11 @@ export interface WorkspaceUpdate {
   icon?: string | null;
   /** @nullable */
   color?: string | null;
+  /**
+     * @nullable
+     * @pattern ^(lagoon|paper|graphite|bloom|aurora|sakura|grove|contrast|custom)$
+     */
+  themeId?: string | null;
   /** @nullable */
   backgroundLight?: string | null;
   /** @nullable */
@@ -480,6 +556,11 @@ export interface DialBulkActionInput {
   tags?: string[];
 }
 
+export interface RefreshLayoutsInput {
+  /** Also redo dials that already have a layout */
+  all?: boolean;
+}
+
 export interface BulkActionResult {
   affected: number;
   /** @nullable */
@@ -498,10 +579,27 @@ export interface SearchFilter {
   label: string;
 }
 
+export interface SearchPassage {
+  /** Snippet of the best-matching paragraph */
+  text: string;
+  /** @nullable */
+  heading: string | null;
+  /** Offset in the page text */
+  charStart: number;
+}
+
 export interface SearchResult {
   dial: Dial;
   score: number;
   matchedOn: string[];
+  passage: SearchPassage | null;
+  /** Pinned to the top for this query */
+  searchPinned: boolean;
+}
+
+export interface SearchWiden {
+  label: string;
+  query: string;
 }
 
 export interface SearchResponse {
@@ -510,6 +608,47 @@ export interface SearchResponse {
   text: string;
   filters: SearchFilter[];
   results: SearchResult[];
+  /** Whether meaning-based matching took part */
+  semantic: boolean;
+  /** Looser versions of the query, offered when there are few results */
+  widen: SearchWiden[];
+}
+
+export interface SearchHistoryItem {
+  query: string;
+  createdAt: string;
+}
+
+export interface SearchHistoryInput {
+  /**
+     * @minLength 1
+     * @maxLength 300
+     */
+  query: string;
+}
+
+export interface SearchPinInput {
+  /**
+     * @minLength 1
+     * @maxLength 300
+     */
+  query: string;
+  dialId: number;
+}
+
+export interface BlockDomainInput {
+  /**
+     * @minLength 1
+     * @maxLength 253
+     */
+  domain: string;
+}
+
+export interface SearchStatus {
+  semanticEnabled: boolean;
+  indexedDials: number;
+  embeddedDials: number;
+  totalDials: number;
 }
 
 export interface FacetCount {
@@ -887,6 +1026,33 @@ export const SettingsThemeMode = {
   auto: 'auto',
 } as const;
 
+/**
+ * How tile pictures are drawn. minimal = text-free abstract preview, soft = blurred page picture, picture = the page picture as is
+ */
+export type SettingsThumbStyle = typeof SettingsThumbStyle[keyof typeof SettingsThumbStyle];
+
+
+export const SettingsThumbStyle = {
+  minimal: 'minimal',
+  soft: 'soft',
+  picture: 'picture',
+} as const;
+
+/**
+ * How home tiles look. classic = picture only, reveal = logo on hover, badge = corner logo that grows, logo = logo on site colour with picture on hover, flip = logo card that flips to the picture, spotlight = logo tile that dims the others on hover
+ */
+export type SettingsDialStyle = typeof SettingsDialStyle[keyof typeof SettingsDialStyle];
+
+
+export const SettingsDialStyle = {
+  classic: 'classic',
+  reveal: 'reveal',
+  badge: 'badge',
+  logo: 'logo',
+  flip: 'flip',
+  spotlight: 'spotlight',
+} as const;
+
 export type SettingsTileSize = typeof SettingsTileSize[keyof typeof SettingsTileSize];
 
 
@@ -914,10 +1080,47 @@ export const SettingsSortMode = {
   most_visited: 'most_visited',
 } as const;
 
+export type ThemeId = typeof ThemeId[keyof typeof ThemeId];
+
+
+export const ThemeId = {
+  lagoon: 'lagoon',
+  paper: 'paper',
+  graphite: 'graphite',
+  bloom: 'bloom',
+  aurora: 'aurora',
+  sakura: 'sakura',
+  grove: 'grove',
+  contrast: 'contrast',
+  custom: 'custom',
+} as const;
+
 export interface Settings {
   /** IANA timezone used for Focus Mode schedules, e.g. "Asia/Kolkata" */
   timezone: string;
   themeMode: SettingsThemeMode;
+  themeId: ThemeId;
+  /**
+     * Hue the Custom theme is generated from
+     * @minimum 0
+     * @maximum 359
+     */
+  themeSeed: number;
+  /** In Auto mode, go dark between darkStart and darkEnd instead of following the OS */
+  themeSchedule: boolean;
+  /** HH:MM */
+  darkStart: string;
+  /** HH:MM */
+  darkEnd: string;
+  /** Switch to High Contrast when the OS asks for more contrast */
+  autoContrast: boolean;
+  /** Tint the tab favicon / app icon with the current theme */
+  matchIcon: boolean;
+  /** How tile pictures are drawn. minimal = text-free abstract preview, soft = blurred page picture, picture = the page picture as is */
+  thumbStyle: SettingsThumbStyle;
+  /** How home tiles look. classic = picture only, reveal = logo on hover, badge = corner logo that grows, logo = logo on site colour with picture on hover, flip = logo card that flips to the picture, spotlight = logo tile that dims the others on hover */
+  dialStyle: SettingsDialStyle;
+  /** "theme" uses the theme's own colour; otherwise an accent id or #hex override */
   accent: string;
   /**
      * Theme id or image URL used in light mode
@@ -963,6 +1166,27 @@ export const SettingsUpdateThemeMode = {
   auto: 'auto',
 } as const;
 
+export type SettingsUpdateThumbStyle = typeof SettingsUpdateThumbStyle[keyof typeof SettingsUpdateThumbStyle];
+
+
+export const SettingsUpdateThumbStyle = {
+  minimal: 'minimal',
+  soft: 'soft',
+  picture: 'picture',
+} as const;
+
+export type SettingsUpdateDialStyle = typeof SettingsUpdateDialStyle[keyof typeof SettingsUpdateDialStyle];
+
+
+export const SettingsUpdateDialStyle = {
+  classic: 'classic',
+  reveal: 'reveal',
+  badge: 'badge',
+  logo: 'logo',
+  flip: 'flip',
+  spotlight: 'spotlight',
+} as const;
+
 export type SettingsUpdateTileSize = typeof SettingsUpdateTileSize[keyof typeof SettingsUpdateTileSize];
 
 
@@ -993,6 +1217,21 @@ export const SettingsUpdateSortMode = {
 export interface SettingsUpdate {
   timezone?: string;
   themeMode?: SettingsUpdateThemeMode;
+  themeId?: ThemeId;
+  /**
+     * @minimum 0
+     * @maximum 359
+     */
+  themeSeed?: number;
+  themeSchedule?: boolean;
+  /** @pattern ^([01][0-9]|2[0-3]):[0-5][0-9]$ */
+  darkStart?: string;
+  /** @pattern ^([01][0-9]|2[0-3]):[0-5][0-9]$ */
+  darkEnd?: string;
+  autoContrast?: boolean;
+  matchIcon?: boolean;
+  thumbStyle?: SettingsUpdateThumbStyle;
+  dialStyle?: SettingsUpdateDialStyle;
   accent?: string;
   /** @nullable */
   backgroundLight?: string | null;
@@ -1226,6 +1465,19 @@ q: string;
  * @maximum 50
  */
 limit?: number;
+};
+
+export type ListSearchHistoryParams = {
+/**
+ * @minimum 1
+ * @maximum 50
+ */
+limit?: number;
+};
+
+export type UnpinSearchResultParams = {
+query: string;
+dialId: number;
 };
 
 export type ListActivityParams = {

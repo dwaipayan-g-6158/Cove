@@ -314,6 +314,11 @@ export const ListDialsQueryParams = zod.object({
   "unlockToken": zod.coerce.string().optional().describe('Token from unlockGroup; required to see dials of a locked group')
 })
 
+export const listDialsResponseItemsItemSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const listDialsResponseItemsItemSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const listDialsResponseItemsItemSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
+
+
 export const ListDialsResponse = zod.object({
   "items": zod.array(zod.object({
   "id": zod.int(),
@@ -328,6 +333,20 @@ export const ListDialsResponse = zod.object({
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
   "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "siteColor": zod.string().regex(listDialsResponseItemsItemSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
+  "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
+  "siteLayout": zod.union([zod.object({
+  "v": zod.literal(1),
+  "bg": zod.string().regex(listDialsResponseItemsItemSiteLayoutOneBgRegExp).nullable(),
+  "blocks": zod.array(zod.object({
+  "k": zod.enum(['nav', 'side', 'hero', 'img', 'btn', 'head', 'text']).describe('What the part of the page is'),
+  "x": zod.number().describe('Left edge'),
+  "y": zod.number().describe('Top edge'),
+  "w": zod.number().describe('Width'),
+  "h": zod.number().describe('Height'),
+  "c": zod.string().regex(listDialsResponseItemsItemSiteLayoutOneBlocksItemCRegExp).nullable()
+}))
+}).describe('Where the main parts of the page\'s first screen sit, for minimal tile pictures'),zod.null()]),
   "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
   "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
   "tags": zod.array(zod.string()),
@@ -365,6 +384,11 @@ export const CreateDialBody = zod.object({
   "inbox": zod.boolean().optional().describe('Save to the Inbox instead of a group')
 })
 
+export const createDialResponseSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const createDialResponseSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const createDialResponseSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
+
+
 export const CreateDialResponse = zod.object({
   "id": zod.int(),
   "groupId": zod.int().nullable(),
@@ -378,6 +402,20 @@ export const CreateDialResponse = zod.object({
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
   "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "siteColor": zod.string().regex(createDialResponseSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
+  "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
+  "siteLayout": zod.union([zod.object({
+  "v": zod.literal(1),
+  "bg": zod.string().regex(createDialResponseSiteLayoutOneBgRegExp).nullable(),
+  "blocks": zod.array(zod.object({
+  "k": zod.enum(['nav', 'side', 'hero', 'img', 'btn', 'head', 'text']).describe('What the part of the page is'),
+  "x": zod.number().describe('Left edge'),
+  "y": zod.number().describe('Top edge'),
+  "w": zod.number().describe('Width'),
+  "h": zod.number().describe('Height'),
+  "c": zod.string().regex(createDialResponseSiteLayoutOneBlocksItemCRegExp).nullable()
+}))
+}).describe('Where the main parts of the page\'s first screen sit, for minimal tile pictures'),zod.null()]),
   "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
   "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
   "tags": zod.array(zod.string()),
@@ -433,6 +471,11 @@ export const CreateDialsBulkBody = zod.object({
   "groupId": zod.int().optional()
 })
 
+export const createDialsBulkResponseCreatedItemSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const createDialsBulkResponseCreatedItemSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const createDialsBulkResponseCreatedItemSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
+
+
 export const CreateDialsBulkResponse = zod.object({
   "created": zod.array(zod.object({
   "id": zod.int(),
@@ -447,6 +490,20 @@ export const CreateDialsBulkResponse = zod.object({
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
   "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "siteColor": zod.string().regex(createDialsBulkResponseCreatedItemSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
+  "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
+  "siteLayout": zod.union([zod.object({
+  "v": zod.literal(1),
+  "bg": zod.string().regex(createDialsBulkResponseCreatedItemSiteLayoutOneBgRegExp).nullable(),
+  "blocks": zod.array(zod.object({
+  "k": zod.enum(['nav', 'side', 'hero', 'img', 'btn', 'head', 'text']).describe('What the part of the page is'),
+  "x": zod.number().describe('Left edge'),
+  "y": zod.number().describe('Top edge'),
+  "w": zod.number().describe('Width'),
+  "h": zod.number().describe('Height'),
+  "c": zod.string().regex(createDialsBulkResponseCreatedItemSiteLayoutOneBlocksItemCRegExp).nullable()
+}))
+}).describe('Where the main parts of the page\'s first screen sit, for minimal tile pictures'),zod.null()]),
   "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
   "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
   "tags": zod.array(zod.string()),
@@ -491,6 +548,26 @@ export const BulkDialActionResponse = zod.object({
 })
 
 
+/**
+ * @summary Re-read page layouts for minimal tile pictures in the background (only dials without one unless all is true)
+ */
+export const RefreshDialLayoutsBody = zod.object({
+  "all": zod.boolean().optional().describe('Also redo dials that already have a layout')
+})
+
+export const RefreshDialLayoutsResponse = zod.object({
+  "id": zod.int(),
+  "kind": zod.enum(['import', 'health', 'enrich', 'thumbnails']),
+  "status": zod.enum(['queued', 'running', 'done', 'failed']),
+  "total": zod.int(),
+  "processed": zod.int(),
+  "failed": zod.int(),
+  "message": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "finishedAt": zod.coerce.date().nullable()
+})
+
+
 export const ReorderDialsBody = zod.object({
   "groupId": zod.int().nullish(),
   "ids": zod.array(zod.int())
@@ -505,6 +582,11 @@ export const GetDialParams = zod.object({
   "id": zod.coerce.number().int()
 })
 
+export const getDialResponseSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const getDialResponseSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const getDialResponseSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
+
+
 export const GetDialResponse = zod.object({
   "id": zod.int(),
   "groupId": zod.int().nullable(),
@@ -518,6 +600,20 @@ export const GetDialResponse = zod.object({
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
   "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "siteColor": zod.string().regex(getDialResponseSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
+  "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
+  "siteLayout": zod.union([zod.object({
+  "v": zod.literal(1),
+  "bg": zod.string().regex(getDialResponseSiteLayoutOneBgRegExp).nullable(),
+  "blocks": zod.array(zod.object({
+  "k": zod.enum(['nav', 'side', 'hero', 'img', 'btn', 'head', 'text']).describe('What the part of the page is'),
+  "x": zod.number().describe('Left edge'),
+  "y": zod.number().describe('Top edge'),
+  "w": zod.number().describe('Width'),
+  "h": zod.number().describe('Height'),
+  "c": zod.string().regex(getDialResponseSiteLayoutOneBlocksItemCRegExp).nullable()
+}))
+}).describe('Where the main parts of the page\'s first screen sit, for minimal tile pictures'),zod.null()]),
   "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
   "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
   "tags": zod.array(zod.string()),
@@ -560,6 +656,11 @@ export const UpdateDialBody = zod.object({
   "pinned": zod.boolean().optional()
 })
 
+export const updateDialResponseSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const updateDialResponseSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const updateDialResponseSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
+
+
 export const UpdateDialResponse = zod.object({
   "id": zod.int(),
   "groupId": zod.int().nullable(),
@@ -573,6 +674,20 @@ export const UpdateDialResponse = zod.object({
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
   "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "siteColor": zod.string().regex(updateDialResponseSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
+  "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
+  "siteLayout": zod.union([zod.object({
+  "v": zod.literal(1),
+  "bg": zod.string().regex(updateDialResponseSiteLayoutOneBgRegExp).nullable(),
+  "blocks": zod.array(zod.object({
+  "k": zod.enum(['nav', 'side', 'hero', 'img', 'btn', 'head', 'text']).describe('What the part of the page is'),
+  "x": zod.number().describe('Left edge'),
+  "y": zod.number().describe('Top edge'),
+  "w": zod.number().describe('Width'),
+  "h": zod.number().describe('Height'),
+  "c": zod.string().regex(updateDialResponseSiteLayoutOneBlocksItemCRegExp).nullable()
+}))
+}).describe('Where the main parts of the page\'s first screen sit, for minimal tile pictures'),zod.null()]),
   "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
   "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
   "tags": zod.array(zod.string()),
@@ -606,6 +721,11 @@ export const RecordDialVisitParams = zod.object({
   "id": zod.coerce.number().int()
 })
 
+export const recordDialVisitResponseSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const recordDialVisitResponseSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const recordDialVisitResponseSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
+
+
 export const RecordDialVisitResponse = zod.object({
   "id": zod.int(),
   "groupId": zod.int().nullable(),
@@ -619,6 +739,20 @@ export const RecordDialVisitResponse = zod.object({
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
   "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "siteColor": zod.string().regex(recordDialVisitResponseSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
+  "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
+  "siteLayout": zod.union([zod.object({
+  "v": zod.literal(1),
+  "bg": zod.string().regex(recordDialVisitResponseSiteLayoutOneBgRegExp).nullable(),
+  "blocks": zod.array(zod.object({
+  "k": zod.enum(['nav', 'side', 'hero', 'img', 'btn', 'head', 'text']).describe('What the part of the page is'),
+  "x": zod.number().describe('Left edge'),
+  "y": zod.number().describe('Top edge'),
+  "w": zod.number().describe('Width'),
+  "h": zod.number().describe('Height'),
+  "c": zod.string().regex(recordDialVisitResponseSiteLayoutOneBlocksItemCRegExp).nullable()
+}))
+}).describe('Where the main parts of the page\'s first screen sit, for minimal tile pictures'),zod.null()]),
   "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
   "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
   "tags": zod.array(zod.string()),
@@ -641,6 +775,11 @@ export const RecordDialVisitResponse = zod.object({
 /**
  * @summary Sets of links that point at the same page (http/https, www, tracking params, trailing slash)
  */
+export const listDuplicatesResponseSetsItemDialsItemSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const listDuplicatesResponseSetsItemDialsItemSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const listDuplicatesResponseSetsItemDialsItemSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
+
+
 export const ListDuplicatesResponse = zod.object({
   "sets": zod.array(zod.object({
   "key": zod.string(),
@@ -657,6 +796,20 @@ export const ListDuplicatesResponse = zod.object({
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
   "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "siteColor": zod.string().regex(listDuplicatesResponseSetsItemDialsItemSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
+  "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
+  "siteLayout": zod.union([zod.object({
+  "v": zod.literal(1),
+  "bg": zod.string().regex(listDuplicatesResponseSetsItemDialsItemSiteLayoutOneBgRegExp).nullable(),
+  "blocks": zod.array(zod.object({
+  "k": zod.enum(['nav', 'side', 'hero', 'img', 'btn', 'head', 'text']).describe('What the part of the page is'),
+  "x": zod.number().describe('Left edge'),
+  "y": zod.number().describe('Top edge'),
+  "w": zod.number().describe('Width'),
+  "h": zod.number().describe('Height'),
+  "c": zod.string().regex(listDuplicatesResponseSetsItemDialsItemSiteLayoutOneBlocksItemCRegExp).nullable()
+}))
+}).describe('Where the main parts of the page\'s first screen sit, for minimal tile pictures'),zod.null()]),
   "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
   "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
   "tags": zod.array(zod.string()),
@@ -690,6 +843,11 @@ export const MergeDialsBody = zod.object({
   "mergeIds": zod.array(zod.int()).min(1)
 })
 
+export const mergeDialsResponseSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const mergeDialsResponseSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const mergeDialsResponseSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
+
+
 export const MergeDialsResponse = zod.object({
   "id": zod.int(),
   "groupId": zod.int().nullable(),
@@ -703,6 +861,20 @@ export const MergeDialsResponse = zod.object({
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
   "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "siteColor": zod.string().regex(mergeDialsResponseSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
+  "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
+  "siteLayout": zod.union([zod.object({
+  "v": zod.literal(1),
+  "bg": zod.string().regex(mergeDialsResponseSiteLayoutOneBgRegExp).nullable(),
+  "blocks": zod.array(zod.object({
+  "k": zod.enum(['nav', 'side', 'hero', 'img', 'btn', 'head', 'text']).describe('What the part of the page is'),
+  "x": zod.number().describe('Left edge'),
+  "y": zod.number().describe('Top edge'),
+  "w": zod.number().describe('Width'),
+  "h": zod.number().describe('Height'),
+  "c": zod.string().regex(mergeDialsResponseSiteLayoutOneBlocksItemCRegExp).nullable()
+}))
+}).describe('Where the main parts of the page\'s first screen sit, for minimal tile pictures'),zod.null()]),
   "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
   "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
   "tags": zod.array(zod.string()),
@@ -735,6 +907,11 @@ export const SetDialThumbnailBody = zod.object({
   "data": zod.string().optional().describe('data:image/...;base64 URI, up to 5 MB (source "upload")')
 })
 
+export const setDialThumbnailResponseSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const setDialThumbnailResponseSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const setDialThumbnailResponseSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
+
+
 export const SetDialThumbnailResponse = zod.object({
   "id": zod.int(),
   "groupId": zod.int().nullable(),
@@ -748,6 +925,20 @@ export const SetDialThumbnailResponse = zod.object({
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
   "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "siteColor": zod.string().regex(setDialThumbnailResponseSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
+  "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
+  "siteLayout": zod.union([zod.object({
+  "v": zod.literal(1),
+  "bg": zod.string().regex(setDialThumbnailResponseSiteLayoutOneBgRegExp).nullable(),
+  "blocks": zod.array(zod.object({
+  "k": zod.enum(['nav', 'side', 'hero', 'img', 'btn', 'head', 'text']).describe('What the part of the page is'),
+  "x": zod.number().describe('Left edge'),
+  "y": zod.number().describe('Top edge'),
+  "w": zod.number().describe('Width'),
+  "h": zod.number().describe('Height'),
+  "c": zod.string().regex(setDialThumbnailResponseSiteLayoutOneBlocksItemCRegExp).nullable()
+}))
+}).describe('Where the main parts of the page\'s first screen sit, for minimal tile pictures'),zod.null()]),
   "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
   "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
   "tags": zod.array(zod.string()),
@@ -774,6 +965,11 @@ export const RefreshDialParams = zod.object({
   "id": zod.coerce.number().int()
 })
 
+export const refreshDialResponseSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const refreshDialResponseSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const refreshDialResponseSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
+
+
 export const RefreshDialResponse = zod.object({
   "id": zod.int(),
   "groupId": zod.int().nullable(),
@@ -787,6 +983,20 @@ export const RefreshDialResponse = zod.object({
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
   "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "siteColor": zod.string().regex(refreshDialResponseSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
+  "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
+  "siteLayout": zod.union([zod.object({
+  "v": zod.literal(1),
+  "bg": zod.string().regex(refreshDialResponseSiteLayoutOneBgRegExp).nullable(),
+  "blocks": zod.array(zod.object({
+  "k": zod.enum(['nav', 'side', 'hero', 'img', 'btn', 'head', 'text']).describe('What the part of the page is'),
+  "x": zod.number().describe('Left edge'),
+  "y": zod.number().describe('Top edge'),
+  "w": zod.number().describe('Width'),
+  "h": zod.number().describe('Height'),
+  "c": zod.string().regex(refreshDialResponseSiteLayoutOneBlocksItemCRegExp).nullable()
+}))
+}).describe('Where the main parts of the page\'s first screen sit, for minimal tile pictures'),zod.null()]),
   "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
   "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
   "tags": zod.array(zod.string()),
@@ -812,6 +1022,7 @@ export const ListWorkspacesResponse = zod.object({
   "name": zod.string(),
   "icon": zod.string().nullable(),
   "color": zod.string().nullable(),
+  "themeId": zod.string().nullable().describe('Theme used while this workspace is active; null follows the main theme'),
   "position": zod.int(),
   "backgroundLight": zod.string().nullable().describe('Wallpaper for light mode (overrides the global one)'),
   "backgroundDark": zod.string().nullable(),
@@ -841,6 +1052,7 @@ export const CreateWorkspaceResponse = zod.object({
   "name": zod.string(),
   "icon": zod.string().nullable(),
   "color": zod.string().nullable(),
+  "themeId": zod.string().nullable().describe('Theme used while this workspace is active; null follows the main theme'),
   "position": zod.int(),
   "backgroundLight": zod.string().nullable().describe('Wallpaper for light mode (overrides the global one)'),
   "backgroundDark": zod.string().nullable(),
@@ -860,6 +1072,7 @@ export const UpdateWorkspaceParams = zod.object({
 
 export const updateWorkspaceBodyNameMax = 60;
 
+export const updateWorkspaceBodyThemeIdRegExp = new RegExp('^(lagoon|paper|graphite|bloom|aurora|sakura|grove|contrast|custom)$');
 export const updateWorkspaceBodyAutoStartRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
 export const updateWorkspaceBodyAutoEndRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
 export const updateWorkspaceBodyAutoDaysItemMin = 0;
@@ -871,6 +1084,7 @@ export const UpdateWorkspaceBody = zod.object({
   "name": zod.string().min(1).max(updateWorkspaceBodyNameMax).optional(),
   "icon": zod.string().nullish(),
   "color": zod.string().nullish(),
+  "themeId": zod.string().regex(updateWorkspaceBodyThemeIdRegExp).nullish(),
   "backgroundLight": zod.string().nullish(),
   "backgroundDark": zod.string().nullish(),
   "autoStart": zod.string().regex(updateWorkspaceBodyAutoStartRegExp).nullish(),
@@ -884,6 +1098,7 @@ export const UpdateWorkspaceResponse = zod.object({
   "name": zod.string(),
   "icon": zod.string().nullable(),
   "color": zod.string().nullable(),
+  "themeId": zod.string().nullable().describe('Theme used while this workspace is active; null follows the main theme'),
   "position": zod.int(),
   "backgroundLight": zod.string().nullable().describe('Wallpaper for light mode (overrides the global one)'),
   "backgroundDark": zod.string().nullable(),
@@ -910,6 +1125,7 @@ export const DeleteWorkspaceResponse = zod.object({
   "name": zod.string(),
   "icon": zod.string().nullable(),
   "color": zod.string().nullable(),
+  "themeId": zod.string().nullable().describe('Theme used while this workspace is active; null follows the main theme'),
   "position": zod.int(),
   "backgroundLight": zod.string().nullable().describe('Wallpaper for light mode (overrides the global one)'),
   "backgroundDark": zod.string().nullable(),
@@ -933,6 +1149,7 @@ export const ActivateWorkspaceResponse = zod.object({
   "name": zod.string(),
   "icon": zod.string().nullable(),
   "color": zod.string().nullable(),
+  "themeId": zod.string().nullable().describe('Theme used while this workspace is active; null follows the main theme'),
   "position": zod.int(),
   "backgroundLight": zod.string().nullable().describe('Wallpaper for light mode (overrides the global one)'),
   "backgroundDark": zod.string().nullable(),
@@ -947,7 +1164,7 @@ export const ActivateWorkspaceResponse = zod.object({
 
 
 /**
- * @summary Spotlight search. Natural language ("saved this week", "most visited", "older than a year") plus filters group:, site:, tag:, year:. Typo tolerant.
+ * @summary Spotlight search. Natural language ("saved this week", "most visited", "older than a year") plus filters group:, site:, tag:, year:, has:, lang:, quoted phrases, OR and -exclusions. Typo tolerant; meaning-based when embeddings are configured.
  */
 export const searchDialsQueryLimitMax = 50;
 
@@ -957,6 +1174,11 @@ export const SearchDialsQueryParams = zod.object({
   "q": zod.coerce.string(),
   "limit": zod.coerce.number().int().min(1).max(searchDialsQueryLimitMax).optional()
 })
+
+export const searchDialsResponseResultsItemDialSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const searchDialsResponseResultsItemDialSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const searchDialsResponseResultsItemDialSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
+
 
 export const SearchDialsResponse = zod.object({
   "query": zod.string(),
@@ -980,6 +1202,20 @@ export const SearchDialsResponse = zod.object({
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
   "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "siteColor": zod.string().regex(searchDialsResponseResultsItemDialSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
+  "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
+  "siteLayout": zod.union([zod.object({
+  "v": zod.literal(1),
+  "bg": zod.string().regex(searchDialsResponseResultsItemDialSiteLayoutOneBgRegExp).nullable(),
+  "blocks": zod.array(zod.object({
+  "k": zod.enum(['nav', 'side', 'hero', 'img', 'btn', 'head', 'text']).describe('What the part of the page is'),
+  "x": zod.number().describe('Left edge'),
+  "y": zod.number().describe('Top edge'),
+  "w": zod.number().describe('Width'),
+  "h": zod.number().describe('Height'),
+  "c": zod.string().regex(searchDialsResponseResultsItemDialSiteLayoutOneBlocksItemCRegExp).nullable()
+}))
+}).describe('Where the main parts of the page\'s first screen sit, for minimal tile pictures'),zod.null()]),
   "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
   "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
   "tags": zod.array(zod.string()),
@@ -998,8 +1234,122 @@ export const SearchDialsResponse = zod.object({
   "collectionIds": zod.array(zod.int())
 }),
   "score": zod.number(),
-  "matchedOn": zod.array(zod.string())
-}))
+  "matchedOn": zod.array(zod.string()),
+  "passage": zod.union([zod.object({
+  "text": zod.string().describe('Snippet of the best-matching paragraph'),
+  "heading": zod.string().nullable(),
+  "charStart": zod.int().describe('Offset in the page text')
+}),zod.null()]),
+  "searchPinned": zod.boolean().describe('Pinned to the top for this query')
+})),
+  "semantic": zod.boolean().describe('Whether meaning-based matching took part'),
+  "widen": zod.array(zod.object({
+  "label": zod.string(),
+  "query": zod.string()
+})).describe('Looser versions of the query, offered when there are few results')
+})
+
+
+/**
+ * @summary Recent distinct searches, newest first
+ */
+export const listSearchHistoryQueryLimitMax = 50;
+
+
+
+export const ListSearchHistoryQueryParams = zod.object({
+  "limit": zod.coerce.number().int().min(1).max(listSearchHistoryQueryLimitMax).optional()
+})
+
+export const ListSearchHistoryResponseItem = zod.object({
+  "query": zod.string(),
+  "createdAt": zod.coerce.date()
+})
+export const ListSearchHistoryResponse = zod.array(ListSearchHistoryResponseItem)
+
+
+export const addSearchHistoryBodyQueryMax = 300;
+
+
+
+export const AddSearchHistoryBody = zod.object({
+  "query": zod.string().min(1).max(addSearchHistoryBodyQueryMax)
+})
+
+export const AddSearchHistoryResponse = zod.object({
+  "ok": zod.boolean()
+})
+
+
+export const ClearSearchHistoryResponse = zod.object({
+  "ok": zod.boolean()
+})
+
+
+/**
+ * @summary Always show this link first for this query
+ */
+export const pinSearchResultBodyQueryMax = 300;
+
+
+
+export const PinSearchResultBody = zod.object({
+  "query": zod.string().min(1).max(pinSearchResultBodyQueryMax),
+  "dialId": zod.int()
+})
+
+export const PinSearchResultResponse = zod.object({
+  "ok": zod.boolean()
+})
+
+
+export const UnpinSearchResultQueryParams = zod.object({
+  "query": zod.coerce.string(),
+  "dialId": zod.coerce.number().int()
+})
+
+export const UnpinSearchResultResponse = zod.object({
+  "ok": zod.boolean()
+})
+
+
+export const ListBlockedDomainsResponseItem = zod.string()
+export const ListBlockedDomainsResponse = zod.array(ListBlockedDomainsResponseItem)
+
+
+/**
+ * @summary Never show this domain in search
+ */
+export const blockSearchDomainBodyDomainMax = 253;
+
+
+
+export const BlockSearchDomainBody = zod.object({
+  "domain": zod.string().min(1).max(blockSearchDomainBodyDomainMax)
+})
+
+export const BlockSearchDomainResponse = zod.object({
+  "ok": zod.boolean()
+})
+
+
+export const UnblockSearchDomainParams = zod.object({
+  "domain": zod.coerce.string()
+})
+
+export const UnblockSearchDomainResponse = zod.object({
+  "ok": zod.boolean()
+})
+
+
+/**
+ * @summary Search index coverage and whether meaning-based search is on
+ */
+export const GetSearchStatusResponse = zod.object({
+  "semanticEnabled": zod.boolean(),
+  "indexedDials": zod.int(),
+  "embeddedDials": zod.int(),
+  "totalDials": zod.int()
 })
 
 
@@ -1045,6 +1395,14 @@ export const GetLibraryFacetsResponse = zod.object({
 })
 
 
+export const getLibrarySummaryResponseRecentlyAddedItemSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const getLibrarySummaryResponseRecentlyAddedItemSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const getLibrarySummaryResponseRecentlyAddedItemSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const getLibrarySummaryResponseMostVisitedItemSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const getLibrarySummaryResponseMostVisitedItemSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const getLibrarySummaryResponseMostVisitedItemSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
+
+
 export const GetLibrarySummaryResponse = zod.object({
   "totalDials": zod.int(),
   "totalGroups": zod.int(),
@@ -1077,6 +1435,20 @@ export const GetLibrarySummaryResponse = zod.object({
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
   "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "siteColor": zod.string().regex(getLibrarySummaryResponseRecentlyAddedItemSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
+  "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
+  "siteLayout": zod.union([zod.object({
+  "v": zod.literal(1),
+  "bg": zod.string().regex(getLibrarySummaryResponseRecentlyAddedItemSiteLayoutOneBgRegExp).nullable(),
+  "blocks": zod.array(zod.object({
+  "k": zod.enum(['nav', 'side', 'hero', 'img', 'btn', 'head', 'text']).describe('What the part of the page is'),
+  "x": zod.number().describe('Left edge'),
+  "y": zod.number().describe('Top edge'),
+  "w": zod.number().describe('Width'),
+  "h": zod.number().describe('Height'),
+  "c": zod.string().regex(getLibrarySummaryResponseRecentlyAddedItemSiteLayoutOneBlocksItemCRegExp).nullable()
+}))
+}).describe('Where the main parts of the page\'s first screen sit, for minimal tile pictures'),zod.null()]),
   "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
   "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
   "tags": zod.array(zod.string()),
@@ -1107,6 +1479,20 @@ export const GetLibrarySummaryResponse = zod.object({
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
   "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "siteColor": zod.string().regex(getLibrarySummaryResponseMostVisitedItemSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
+  "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
+  "siteLayout": zod.union([zod.object({
+  "v": zod.literal(1),
+  "bg": zod.string().regex(getLibrarySummaryResponseMostVisitedItemSiteLayoutOneBgRegExp).nullable(),
+  "blocks": zod.array(zod.object({
+  "k": zod.enum(['nav', 'side', 'hero', 'img', 'btn', 'head', 'text']).describe('What the part of the page is'),
+  "x": zod.number().describe('Left edge'),
+  "y": zod.number().describe('Top edge'),
+  "w": zod.number().describe('Width'),
+  "h": zod.number().describe('Height'),
+  "c": zod.string().regex(getLibrarySummaryResponseMostVisitedItemSiteLayoutOneBlocksItemCRegExp).nullable()
+}))
+}).describe('Where the main parts of the page\'s first screen sit, for minimal tile pictures'),zod.null()]),
   "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
   "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
   "tags": zod.array(zod.string()),
@@ -1228,6 +1614,11 @@ export const GetCollectionParams = zod.object({
   "id": zod.coerce.number().int()
 })
 
+export const getCollectionResponseDialsItemSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const getCollectionResponseDialsItemSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const getCollectionResponseDialsItemSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
+
+
 export const GetCollectionResponse = zod.object({
   "collection": zod.object({
   "id": zod.int(),
@@ -1253,6 +1644,20 @@ export const GetCollectionResponse = zod.object({
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
   "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "siteColor": zod.string().regex(getCollectionResponseDialsItemSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
+  "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
+  "siteLayout": zod.union([zod.object({
+  "v": zod.literal(1),
+  "bg": zod.string().regex(getCollectionResponseDialsItemSiteLayoutOneBgRegExp).nullable(),
+  "blocks": zod.array(zod.object({
+  "k": zod.enum(['nav', 'side', 'hero', 'img', 'btn', 'head', 'text']).describe('What the part of the page is'),
+  "x": zod.number().describe('Left edge'),
+  "y": zod.number().describe('Top edge'),
+  "w": zod.number().describe('Width'),
+  "h": zod.number().describe('Height'),
+  "c": zod.string().regex(getCollectionResponseDialsItemSiteLayoutOneBlocksItemCRegExp).nullable()
+}))
+}).describe('Where the main parts of the page\'s first screen sit, for minimal tile pictures'),zod.null()]),
   "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
   "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
   "tags": zod.array(zod.string()),
@@ -1353,6 +1758,20 @@ export const RemoveCollectionItemsResponse = zod.object({
 /**
  * @summary Older saves not opened in a while, never-opened saves, on-this-day, and recurring topics
  */
+export const getRediscoverResponseForgottenItemSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const getRediscoverResponseForgottenItemSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const getRediscoverResponseForgottenItemSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const getRediscoverResponseNeverOpenedItemSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const getRediscoverResponseNeverOpenedItemSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const getRediscoverResponseNeverOpenedItemSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const getRediscoverResponseOnThisDayItemSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const getRediscoverResponseOnThisDayItemSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const getRediscoverResponseOnThisDayItemSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const getRediscoverResponseTopicsItemDialsItemSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const getRediscoverResponseTopicsItemDialsItemSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const getRediscoverResponseTopicsItemDialsItemSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
+
+
 export const GetRediscoverResponse = zod.object({
   "forgotten": zod.array(zod.object({
   "id": zod.int(),
@@ -1367,6 +1786,20 @@ export const GetRediscoverResponse = zod.object({
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
   "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "siteColor": zod.string().regex(getRediscoverResponseForgottenItemSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
+  "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
+  "siteLayout": zod.union([zod.object({
+  "v": zod.literal(1),
+  "bg": zod.string().regex(getRediscoverResponseForgottenItemSiteLayoutOneBgRegExp).nullable(),
+  "blocks": zod.array(zod.object({
+  "k": zod.enum(['nav', 'side', 'hero', 'img', 'btn', 'head', 'text']).describe('What the part of the page is'),
+  "x": zod.number().describe('Left edge'),
+  "y": zod.number().describe('Top edge'),
+  "w": zod.number().describe('Width'),
+  "h": zod.number().describe('Height'),
+  "c": zod.string().regex(getRediscoverResponseForgottenItemSiteLayoutOneBlocksItemCRegExp).nullable()
+}))
+}).describe('Where the main parts of the page\'s first screen sit, for minimal tile pictures'),zod.null()]),
   "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
   "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
   "tags": zod.array(zod.string()),
@@ -1397,6 +1830,20 @@ export const GetRediscoverResponse = zod.object({
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
   "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "siteColor": zod.string().regex(getRediscoverResponseNeverOpenedItemSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
+  "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
+  "siteLayout": zod.union([zod.object({
+  "v": zod.literal(1),
+  "bg": zod.string().regex(getRediscoverResponseNeverOpenedItemSiteLayoutOneBgRegExp).nullable(),
+  "blocks": zod.array(zod.object({
+  "k": zod.enum(['nav', 'side', 'hero', 'img', 'btn', 'head', 'text']).describe('What the part of the page is'),
+  "x": zod.number().describe('Left edge'),
+  "y": zod.number().describe('Top edge'),
+  "w": zod.number().describe('Width'),
+  "h": zod.number().describe('Height'),
+  "c": zod.string().regex(getRediscoverResponseNeverOpenedItemSiteLayoutOneBlocksItemCRegExp).nullable()
+}))
+}).describe('Where the main parts of the page\'s first screen sit, for minimal tile pictures'),zod.null()]),
   "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
   "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
   "tags": zod.array(zod.string()),
@@ -1427,6 +1874,20 @@ export const GetRediscoverResponse = zod.object({
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
   "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "siteColor": zod.string().regex(getRediscoverResponseOnThisDayItemSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
+  "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
+  "siteLayout": zod.union([zod.object({
+  "v": zod.literal(1),
+  "bg": zod.string().regex(getRediscoverResponseOnThisDayItemSiteLayoutOneBgRegExp).nullable(),
+  "blocks": zod.array(zod.object({
+  "k": zod.enum(['nav', 'side', 'hero', 'img', 'btn', 'head', 'text']).describe('What the part of the page is'),
+  "x": zod.number().describe('Left edge'),
+  "y": zod.number().describe('Top edge'),
+  "w": zod.number().describe('Width'),
+  "h": zod.number().describe('Height'),
+  "c": zod.string().regex(getRediscoverResponseOnThisDayItemSiteLayoutOneBlocksItemCRegExp).nullable()
+}))
+}).describe('Where the main parts of the page\'s first screen sit, for minimal tile pictures'),zod.null()]),
   "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
   "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
   "tags": zod.array(zod.string()),
@@ -1464,6 +1925,20 @@ export const GetRediscoverResponse = zod.object({
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
   "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "siteColor": zod.string().regex(getRediscoverResponseTopicsItemDialsItemSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
+  "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
+  "siteLayout": zod.union([zod.object({
+  "v": zod.literal(1),
+  "bg": zod.string().regex(getRediscoverResponseTopicsItemDialsItemSiteLayoutOneBgRegExp).nullable(),
+  "blocks": zod.array(zod.object({
+  "k": zod.enum(['nav', 'side', 'hero', 'img', 'btn', 'head', 'text']).describe('What the part of the page is'),
+  "x": zod.number().describe('Left edge'),
+  "y": zod.number().describe('Top edge'),
+  "w": zod.number().describe('Width'),
+  "h": zod.number().describe('Height'),
+  "c": zod.string().regex(getRediscoverResponseTopicsItemDialsItemSiteLayoutOneBlocksItemCRegExp).nullable()
+}))
+}).describe('Where the main parts of the page\'s first screen sit, for minimal tile pictures'),zod.null()]),
   "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
   "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
   "tags": zod.array(zod.string()),
@@ -1483,6 +1958,11 @@ export const GetRediscoverResponse = zod.object({
 }))
 }))
 })
+
+
+export const getHealthReportResponseIssuesItemSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const getHealthReportResponseIssuesItemSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const getHealthReportResponseIssuesItemSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
 
 
 export const GetHealthReportResponse = zod.object({
@@ -1523,6 +2003,20 @@ export const GetHealthReportResponse = zod.object({
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
   "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "siteColor": zod.string().regex(getHealthReportResponseIssuesItemSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
+  "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
+  "siteLayout": zod.union([zod.object({
+  "v": zod.literal(1),
+  "bg": zod.string().regex(getHealthReportResponseIssuesItemSiteLayoutOneBgRegExp).nullable(),
+  "blocks": zod.array(zod.object({
+  "k": zod.enum(['nav', 'side', 'hero', 'img', 'btn', 'head', 'text']).describe('What the part of the page is'),
+  "x": zod.number().describe('Left edge'),
+  "y": zod.number().describe('Top edge'),
+  "w": zod.number().describe('Width'),
+  "h": zod.number().describe('Height'),
+  "c": zod.string().regex(getHealthReportResponseIssuesItemSiteLayoutOneBlocksItemCRegExp).nullable()
+}))
+}).describe('Where the main parts of the page\'s first screen sit, for minimal tile pictures'),zod.null()]),
   "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
   "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
   "tags": zod.array(zod.string()),
@@ -1761,6 +2255,9 @@ export const RunImportResponse = zod.object({
 export const ExportLibraryResponse = zod.record(zod.string(), zod.unknown())
 
 
+export const getSettingsResponseThemeSeedMin = 0;
+export const getSettingsResponseThemeSeedMax = 359;
+
 export const getSettingsResponseBackgroundOpacityMin = 0;
 export const getSettingsResponseBackgroundOpacityMax = 1;
 
@@ -1775,7 +2272,16 @@ export const getSettingsResponseFocusScheduleDaysItemMax = 6;
 export const GetSettingsResponse = zod.object({
   "timezone": zod.string().describe('IANA timezone used for Focus Mode schedules, e.g. "Asia/Kolkata"'),
   "themeMode": zod.enum(['light', 'dark', 'auto']),
-  "accent": zod.string(),
+  "themeId": zod.enum(['lagoon', 'paper', 'graphite', 'bloom', 'aurora', 'sakura', 'grove', 'contrast', 'custom']),
+  "themeSeed": zod.int().min(getSettingsResponseThemeSeedMin).max(getSettingsResponseThemeSeedMax).describe('Hue the Custom theme is generated from'),
+  "themeSchedule": zod.boolean().describe('In Auto mode, go dark between darkStart and darkEnd instead of following the OS'),
+  "darkStart": zod.string().describe('HH:MM'),
+  "darkEnd": zod.string().describe('HH:MM'),
+  "autoContrast": zod.boolean().describe('Switch to High Contrast when the OS asks for more contrast'),
+  "matchIcon": zod.boolean().describe('Tint the tab favicon / app icon with the current theme'),
+  "thumbStyle": zod.enum(['minimal', 'soft', 'picture']).describe('How tile pictures are drawn. minimal = text-free abstract preview, soft = blurred page picture, picture = the page picture as is'),
+  "dialStyle": zod.enum(['classic', 'reveal', 'badge', 'logo', 'flip', 'spotlight']).describe('How home tiles look. classic = picture only, reveal = logo on hover, badge = corner logo that grows, logo = logo on site colour with picture on hover, flip = logo card that flips to the picture, spotlight = logo tile that dims the others on hover'),
+  "accent": zod.string().describe('"theme" uses the theme\'s own colour; otherwise an accent id or #hex override'),
   "backgroundLight": zod.string().nullable().describe('Theme id or image URL used in light mode'),
   "backgroundDark": zod.string().nullable().describe('Theme id or image URL used in dark mode'),
   "backgroundOpacity": zod.number().min(getSettingsResponseBackgroundOpacityMin).max(getSettingsResponseBackgroundOpacityMax),
@@ -1809,6 +2315,11 @@ export const GetSettingsResponse = zod.object({
 })
 
 
+export const updateSettingsBodyThemeSeedMin = 0;
+export const updateSettingsBodyThemeSeedMax = 359;
+
+export const updateSettingsBodyDarkStartRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const updateSettingsBodyDarkEndRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
 export const updateSettingsBodyBackgroundOpacityMin = 0;
 export const updateSettingsBodyBackgroundOpacityMax = 1;
 
@@ -1823,6 +2334,15 @@ export const updateSettingsBodyFocusScheduleDaysItemMax = 6;
 export const UpdateSettingsBody = zod.object({
   "timezone": zod.string().optional(),
   "themeMode": zod.enum(['light', 'dark', 'auto']).optional(),
+  "themeId": zod.enum(['lagoon', 'paper', 'graphite', 'bloom', 'aurora', 'sakura', 'grove', 'contrast', 'custom']).optional(),
+  "themeSeed": zod.int().min(updateSettingsBodyThemeSeedMin).max(updateSettingsBodyThemeSeedMax).optional(),
+  "themeSchedule": zod.boolean().optional(),
+  "darkStart": zod.string().regex(updateSettingsBodyDarkStartRegExp).optional(),
+  "darkEnd": zod.string().regex(updateSettingsBodyDarkEndRegExp).optional(),
+  "autoContrast": zod.boolean().optional(),
+  "matchIcon": zod.boolean().optional(),
+  "thumbStyle": zod.enum(['minimal', 'soft', 'picture']).optional(),
+  "dialStyle": zod.enum(['classic', 'reveal', 'badge', 'logo', 'flip', 'spotlight']).optional(),
   "accent": zod.string().optional(),
   "backgroundLight": zod.string().nullish(),
   "backgroundDark": zod.string().nullish(),
@@ -1850,6 +2370,9 @@ export const UpdateSettingsBody = zod.object({
 }).optional()
 })
 
+export const updateSettingsResponseThemeSeedMin = 0;
+export const updateSettingsResponseThemeSeedMax = 359;
+
 export const updateSettingsResponseBackgroundOpacityMin = 0;
 export const updateSettingsResponseBackgroundOpacityMax = 1;
 
@@ -1864,7 +2387,16 @@ export const updateSettingsResponseFocusScheduleDaysItemMax = 6;
 export const UpdateSettingsResponse = zod.object({
   "timezone": zod.string().describe('IANA timezone used for Focus Mode schedules, e.g. "Asia/Kolkata"'),
   "themeMode": zod.enum(['light', 'dark', 'auto']),
-  "accent": zod.string(),
+  "themeId": zod.enum(['lagoon', 'paper', 'graphite', 'bloom', 'aurora', 'sakura', 'grove', 'contrast', 'custom']),
+  "themeSeed": zod.int().min(updateSettingsResponseThemeSeedMin).max(updateSettingsResponseThemeSeedMax).describe('Hue the Custom theme is generated from'),
+  "themeSchedule": zod.boolean().describe('In Auto mode, go dark between darkStart and darkEnd instead of following the OS'),
+  "darkStart": zod.string().describe('HH:MM'),
+  "darkEnd": zod.string().describe('HH:MM'),
+  "autoContrast": zod.boolean().describe('Switch to High Contrast when the OS asks for more contrast'),
+  "matchIcon": zod.boolean().describe('Tint the tab favicon / app icon with the current theme'),
+  "thumbStyle": zod.enum(['minimal', 'soft', 'picture']).describe('How tile pictures are drawn. minimal = text-free abstract preview, soft = blurred page picture, picture = the page picture as is'),
+  "dialStyle": zod.enum(['classic', 'reveal', 'badge', 'logo', 'flip', 'spotlight']).describe('How home tiles look. classic = picture only, reveal = logo on hover, badge = corner logo that grows, logo = logo on site colour with picture on hover, flip = logo card that flips to the picture, spotlight = logo tile that dims the others on hover'),
+  "accent": zod.string().describe('"theme" uses the theme\'s own colour; otherwise an accent id or #hex override'),
   "backgroundLight": zod.string().nullable().describe('Theme id or image URL used in light mode'),
   "backgroundDark": zod.string().nullable().describe('Theme id or image URL used in dark mode'),
   "backgroundOpacity": zod.number().min(updateSettingsResponseBackgroundOpacityMin).max(updateSettingsResponseBackgroundOpacityMax),
@@ -2018,6 +2550,11 @@ export const GetConversationParams = zod.object({
   "id": zod.coerce.number().int()
 })
 
+export const getConversationResponseMessagesItemCitedDialsItemSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const getConversationResponseMessagesItemCitedDialsItemSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const getConversationResponseMessagesItemCitedDialsItemSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
+
+
 export const GetConversationResponse = zod.object({
   "conversation": zod.object({
   "id": zod.int(),
@@ -2044,6 +2581,20 @@ export const GetConversationResponse = zod.object({
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
   "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "siteColor": zod.string().regex(getConversationResponseMessagesItemCitedDialsItemSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
+  "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
+  "siteLayout": zod.union([zod.object({
+  "v": zod.literal(1),
+  "bg": zod.string().regex(getConversationResponseMessagesItemCitedDialsItemSiteLayoutOneBgRegExp).nullable(),
+  "blocks": zod.array(zod.object({
+  "k": zod.enum(['nav', 'side', 'hero', 'img', 'btn', 'head', 'text']).describe('What the part of the page is'),
+  "x": zod.number().describe('Left edge'),
+  "y": zod.number().describe('Top edge'),
+  "w": zod.number().describe('Width'),
+  "h": zod.number().describe('Height'),
+  "c": zod.string().regex(getConversationResponseMessagesItemCitedDialsItemSiteLayoutOneBlocksItemCRegExp).nullable()
+}))
+}).describe('Where the main parts of the page\'s first screen sit, for minimal tile pictures'),zod.null()]),
   "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
   "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
   "tags": zod.array(zod.string()),
@@ -2087,6 +2638,14 @@ export const SendChatMessageBody = zod.object({
   "content": zod.string().min(1).max(sendChatMessageBodyContentMax)
 })
 
+export const sendChatMessageResponseUserMessageCitedDialsItemSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const sendChatMessageResponseUserMessageCitedDialsItemSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const sendChatMessageResponseUserMessageCitedDialsItemSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const sendChatMessageResponseAssistantMessageCitedDialsItemSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const sendChatMessageResponseAssistantMessageCitedDialsItemSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const sendChatMessageResponseAssistantMessageCitedDialsItemSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
+
+
 export const SendChatMessageResponse = zod.object({
   "userMessage": zod.object({
   "id": zod.int(),
@@ -2106,6 +2665,20 @@ export const SendChatMessageResponse = zod.object({
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
   "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "siteColor": zod.string().regex(sendChatMessageResponseUserMessageCitedDialsItemSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
+  "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
+  "siteLayout": zod.union([zod.object({
+  "v": zod.literal(1),
+  "bg": zod.string().regex(sendChatMessageResponseUserMessageCitedDialsItemSiteLayoutOneBgRegExp).nullable(),
+  "blocks": zod.array(zod.object({
+  "k": zod.enum(['nav', 'side', 'hero', 'img', 'btn', 'head', 'text']).describe('What the part of the page is'),
+  "x": zod.number().describe('Left edge'),
+  "y": zod.number().describe('Top edge'),
+  "w": zod.number().describe('Width'),
+  "h": zod.number().describe('Height'),
+  "c": zod.string().regex(sendChatMessageResponseUserMessageCitedDialsItemSiteLayoutOneBlocksItemCRegExp).nullable()
+}))
+}).describe('Where the main parts of the page\'s first screen sit, for minimal tile pictures'),zod.null()]),
   "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
   "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
   "tags": zod.array(zod.string()),
@@ -2142,6 +2715,20 @@ export const SendChatMessageResponse = zod.object({
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
   "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "siteColor": zod.string().regex(sendChatMessageResponseAssistantMessageCitedDialsItemSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
+  "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
+  "siteLayout": zod.union([zod.object({
+  "v": zod.literal(1),
+  "bg": zod.string().regex(sendChatMessageResponseAssistantMessageCitedDialsItemSiteLayoutOneBgRegExp).nullable(),
+  "blocks": zod.array(zod.object({
+  "k": zod.enum(['nav', 'side', 'hero', 'img', 'btn', 'head', 'text']).describe('What the part of the page is'),
+  "x": zod.number().describe('Left edge'),
+  "y": zod.number().describe('Top edge'),
+  "w": zod.number().describe('Width'),
+  "h": zod.number().describe('Height'),
+  "c": zod.string().regex(sendChatMessageResponseAssistantMessageCitedDialsItemSiteLayoutOneBlocksItemCRegExp).nullable()
+}))
+}).describe('Where the main parts of the page\'s first screen sit, for minimal tile pictures'),zod.null()]),
   "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
   "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
   "tags": zod.array(zod.string()),
@@ -2225,6 +2812,11 @@ export const GetVaultUserLibraryParams = zod.object({
   "id": zod.coerce.string()
 })
 
+export const getVaultUserLibraryResponseDialsItemSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const getVaultUserLibraryResponseDialsItemSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const getVaultUserLibraryResponseDialsItemSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
+
+
 export const GetVaultUserLibraryResponse = zod.object({
   "user": zod.object({
   "id": zod.string(),
@@ -2263,6 +2855,20 @@ export const GetVaultUserLibraryResponse = zod.object({
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
   "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "siteColor": zod.string().regex(getVaultUserLibraryResponseDialsItemSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
+  "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
+  "siteLayout": zod.union([zod.object({
+  "v": zod.literal(1),
+  "bg": zod.string().regex(getVaultUserLibraryResponseDialsItemSiteLayoutOneBgRegExp).nullable(),
+  "blocks": zod.array(zod.object({
+  "k": zod.enum(['nav', 'side', 'hero', 'img', 'btn', 'head', 'text']).describe('What the part of the page is'),
+  "x": zod.number().describe('Left edge'),
+  "y": zod.number().describe('Top edge'),
+  "w": zod.number().describe('Width'),
+  "h": zod.number().describe('Height'),
+  "c": zod.string().regex(getVaultUserLibraryResponseDialsItemSiteLayoutOneBlocksItemCRegExp).nullable()
+}))
+}).describe('Where the main parts of the page\'s first screen sit, for minimal tile pictures'),zod.null()]),
   "category": zod.string().nullable().describe('Auto-generated broad category, e.g. "Development", "News"'),
   "contentType": zod.string().nullable().describe('Auto-generated pill describing what the page is, e.g. "Docs", "Video", "Tool", "Article", "Repo"'),
   "tags": zod.array(zod.string()),

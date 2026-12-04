@@ -8,8 +8,17 @@ fn main() {
             "set_server_url",
             "open_in_browser",
             "hide_spotlight",
+            "resize_spotlight",
             "set_spotlight_shortcut",
             "get_spotlight_shortcut",
+            "pause_spotlight_shortcut",
+            "spotlight_ready",
+            "show_main_window",
+            "open_shortcut_window",
+            "close_shortcut_window",
+            "get_pending_connect",
+            "resolve_connect",
+            "close_connect_window",
         ]),
     ))
     .expect("failed to run tauri-build");

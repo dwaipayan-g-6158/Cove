@@ -215,7 +215,7 @@ export function CollectionDetailPage() {
           {data?.dials.map((d, i) => (
             <motion.div key={d.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0, transition: { delay: i * 0.03 } }} className="group relative">
               <button onClick={() => openDial(d)} className="block w-full overflow-hidden rounded-2xl shadow-sm ring-1 ring-border/60 transition hover:-translate-y-1 hover:shadow-lg" data-testid={`tile-collection-dial-${d.id}`}>
-                <Thumb thumbnailUrl={d.thumbnailUrl} faviconUrl={d.faviconUrl} title={d.title} domain={d.domain} className="aspect-[16/10] w-full" />
+                <Thumb thumbnailUrl={d.thumbnailUrl} faviconUrl={d.faviconUrl} title={d.title} domain={d.domain} contentType={d.contentType} source={d.thumbnailSource} siteColor={d.siteColor} siteDark={d.siteDark} url={d.url} siteLayout={d.siteLayout} className="aspect-[16/10] w-full" />
               </button>
               <div className="absolute right-2 top-2 flex gap-1 opacity-0 transition group-hover:opacity-100">
                 <button onClick={() => setDrawer(d.id)} className="rounded-full bg-black/45 p-1.5 text-white backdrop-blur" data-testid={`button-detail-${d.id}`}><Icon icon="lucide:pencil" className="h-3.5 w-3.5" /></button>

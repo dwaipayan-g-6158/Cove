@@ -33,6 +33,7 @@ import type {
   ApiTokenCreated,
   ApiTokenInput,
   AuditEntry,
+  BlockDomainInput,
   BulkActionResult,
   BulkCreateResult,
   ChatMessageInput,
@@ -82,22 +83,29 @@ import type {
   ListActivityParams,
   ListDialsParams,
   ListGroupsParams,
+  ListSearchHistoryParams,
   Me,
   MergeDialsInput,
   OkResponse,
   RediscoverResponse,
+  RefreshLayoutsInput,
   ReorderInput,
   RestorePoint,
   RestorePointDetail,
   RestorePointInput,
   RestoreResult,
   SearchDialsParams,
+  SearchHistoryInput,
+  SearchHistoryItem,
+  SearchPinInput,
   SearchResponse,
+  SearchStatus,
   Settings,
   SettingsUpdate,
   SharedGroup,
   TagRenameInput,
   ThumbnailInput,
+  UnpinSearchResultParams,
   UrlPreview,
   UrlPreviewInput,
   VaultOverview,
@@ -1927,6 +1935,94 @@ export const useBulkDialAction = <TError = ErrorType<unknown>,
       return useMutation(getBulkDialActionMutationOptions(options), queryClient);
     }
 
+export const getRefreshDialLayoutsUrl = () => {
+
+
+
+
+  return `/api/dials/refresh-layouts`
+}
+
+/**
+ * @summary Re-read page layouts for minimal tile pictures in the background (only dials without one unless all is true)
+ */
+export const refreshDialLayouts = async (refreshLayoutsInput: RefreshLayoutsInput, options?: Parameters<typeof customFetch>[1]): Promise<Job> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<Job>(getRefreshDialLayoutsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(refreshLayoutsInput)
+  }
+);}
+
+
+
+
+
+export const getRefreshDialLayoutsMutationKey = () => ['refreshDialLayouts'] as const;
+
+export const getRefreshDialLayoutsMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof refreshDialLayouts>>, TError,RefreshDialLayoutsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof refreshDialLayouts>>, TError,RefreshDialLayoutsMutationVariables, TContext> => {
+
+const mutationKey = getRefreshDialLayoutsMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof refreshDialLayouts>>, RefreshDialLayoutsMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  refreshDialLayouts(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RefreshDialLayoutsMutationResult = NonNullable<Awaited<ReturnType<typeof refreshDialLayouts>>>
+    export type RefreshDialLayoutsMutationBody = BodyType<RefreshLayoutsInput>
+    export type RefreshDialLayoutsMutationError = ErrorType<unknown>
+    export type RefreshDialLayoutsMutationVariables = {data: BodyType<RefreshLayoutsInput>}
+
+    /**
+ * @summary Re-read page layouts for minimal tile pictures in the background (only dials without one unless all is true)
+ */
+export const useRefreshDialLayouts = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof refreshDialLayouts>>, TError,RefreshDialLayoutsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof refreshDialLayouts>>,
+        TError,
+        RefreshDialLayoutsMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRefreshDialLayoutsMutationOptions(options), queryClient);
+    }
+
 export const getReorderDialsUrl = () => {
 
 
@@ -3099,7 +3195,7 @@ export const getSearchDialsUrl = (params: SearchDialsParams,) => {
 }
 
 /**
- * @summary Spotlight search. Natural language ("saved this week", "most visited", "older than a year") plus filters group:, site:, tag:, year:. Typo tolerant.
+ * @summary Spotlight search. Natural language ("saved this week", "most visited", "older than a year") plus filters group:, site:, tag:, year:, has:, lang:, quoted phrases, OR and -exclusions. Typo tolerant; meaning-based when embeddings are configured.
  */
 export const searchDials = async (params: SearchDialsParams, options?: Parameters<typeof customFetch>[1]): Promise<SearchResponse> => {
 
@@ -3170,7 +3266,7 @@ export function useSearchDials<TData = Awaited<ReturnType<typeof searchDials>>, 
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
- * @summary Spotlight search. Natural language ("saved this week", "most visited", "older than a year") plus filters group:, site:, tag:, year:. Typo tolerant.
+ * @summary Spotlight search. Natural language ("saved this week", "most visited", "older than a year") plus filters group:, site:, tag:, year:, has:, lang:, quoted phrases, OR and -exclusions. Typo tolerant; meaning-based when embeddings are configured.
  */
 
 export function useSearchDials<TData = Awaited<ReturnType<typeof searchDials>>, TError = ErrorType<unknown>>(
@@ -3179,6 +3275,779 @@ export function useSearchDials<TData = Awaited<ReturnType<typeof searchDials>>, 
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getSearchDialsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListSearchHistoryUrl = (params?: ListSearchHistoryParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/search/history?${stringifiedParams}` : `/api/search/history`
+}
+
+/**
+ * @summary Recent distinct searches, newest first
+ */
+export const listSearchHistory = async (params?: ListSearchHistoryParams, options?: Parameters<typeof customFetch>[1]): Promise<SearchHistoryItem[]> => {
+
+  return customFetch<SearchHistoryItem[]>(getListSearchHistoryUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSearchHistoryQueryKey = (params?: ListSearchHistoryParams,) => {
+    return [
+    `/api/search/history`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListSearchHistoryQueryOptions = <TData = Awaited<ReturnType<typeof listSearchHistory>>, TError = ErrorType<unknown>>(params?: ListSearchHistoryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSearchHistory>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSearchHistoryQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSearchHistory>>> = ({ signal }) => listSearchHistory(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSearchHistory>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListSearchHistoryQueryResult = NonNullable<Awaited<ReturnType<typeof listSearchHistory>>>
+export type ListSearchHistoryQueryError = ErrorType<unknown>
+
+
+export function useListSearchHistory<TData = Awaited<ReturnType<typeof listSearchHistory>>, TError = ErrorType<unknown>>(
+ params: undefined |  ListSearchHistoryParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSearchHistory>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSearchHistory>>,
+          TError,
+          Awaited<ReturnType<typeof listSearchHistory>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSearchHistory<TData = Awaited<ReturnType<typeof listSearchHistory>>, TError = ErrorType<unknown>>(
+ params?: ListSearchHistoryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSearchHistory>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSearchHistory>>,
+          TError,
+          Awaited<ReturnType<typeof listSearchHistory>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSearchHistory<TData = Awaited<ReturnType<typeof listSearchHistory>>, TError = ErrorType<unknown>>(
+ params?: ListSearchHistoryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSearchHistory>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Recent distinct searches, newest first
+ */
+
+export function useListSearchHistory<TData = Awaited<ReturnType<typeof listSearchHistory>>, TError = ErrorType<unknown>>(
+ params?: ListSearchHistoryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSearchHistory>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListSearchHistoryQueryOptions(params,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getAddSearchHistoryUrl = () => {
+
+
+
+
+  return `/api/search/history`
+}
+
+export const addSearchHistory = async (searchHistoryInput: SearchHistoryInput, options?: Parameters<typeof customFetch>[1]): Promise<OkResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<OkResponse>(getAddSearchHistoryUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(searchHistoryInput)
+  }
+);}
+
+
+
+
+
+export const getAddSearchHistoryMutationKey = () => ['addSearchHistory'] as const;
+
+export const getAddSearchHistoryMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addSearchHistory>>, TError,AddSearchHistoryMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addSearchHistory>>, TError,AddSearchHistoryMutationVariables, TContext> => {
+
+const mutationKey = getAddSearchHistoryMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addSearchHistory>>, AddSearchHistoryMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  addSearchHistory(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddSearchHistoryMutationResult = NonNullable<Awaited<ReturnType<typeof addSearchHistory>>>
+    export type AddSearchHistoryMutationBody = BodyType<SearchHistoryInput>
+    export type AddSearchHistoryMutationError = ErrorType<unknown>
+    export type AddSearchHistoryMutationVariables = {data: BodyType<SearchHistoryInput>}
+
+    export const useAddSearchHistory = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addSearchHistory>>, TError,AddSearchHistoryMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addSearchHistory>>,
+        TError,
+        AddSearchHistoryMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAddSearchHistoryMutationOptions(options), queryClient);
+    }
+
+export const getClearSearchHistoryUrl = () => {
+
+
+
+
+  return `/api/search/history`
+}
+
+export const clearSearchHistory = async ( options?: Parameters<typeof customFetch>[1]): Promise<OkResponse> => {
+
+  return customFetch<OkResponse>(getClearSearchHistoryUrl(),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getClearSearchHistoryMutationKey = () => ['clearSearchHistory'] as const;
+
+export const getClearSearchHistoryMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof clearSearchHistory>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof clearSearchHistory>>, TError,void, TContext> => {
+
+const mutationKey = getClearSearchHistoryMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof clearSearchHistory>>, void> = () => {
+
+
+          return  clearSearchHistory(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ClearSearchHistoryMutationResult = NonNullable<Awaited<ReturnType<typeof clearSearchHistory>>>
+
+    export type ClearSearchHistoryMutationError = ErrorType<unknown>
+
+
+    export const useClearSearchHistory = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof clearSearchHistory>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof clearSearchHistory>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getClearSearchHistoryMutationOptions(options), queryClient);
+    }
+
+export const getPinSearchResultUrl = () => {
+
+
+
+
+  return `/api/search/pins`
+}
+
+/**
+ * @summary Always show this link first for this query
+ */
+export const pinSearchResult = async (searchPinInput: SearchPinInput, options?: Parameters<typeof customFetch>[1]): Promise<OkResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<OkResponse>(getPinSearchResultUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(searchPinInput)
+  }
+);}
+
+
+
+
+
+export const getPinSearchResultMutationKey = () => ['pinSearchResult'] as const;
+
+export const getPinSearchResultMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pinSearchResult>>, TError,PinSearchResultMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof pinSearchResult>>, TError,PinSearchResultMutationVariables, TContext> => {
+
+const mutationKey = getPinSearchResultMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof pinSearchResult>>, PinSearchResultMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  pinSearchResult(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PinSearchResultMutationResult = NonNullable<Awaited<ReturnType<typeof pinSearchResult>>>
+    export type PinSearchResultMutationBody = BodyType<SearchPinInput>
+    export type PinSearchResultMutationError = ErrorType<unknown>
+    export type PinSearchResultMutationVariables = {data: BodyType<SearchPinInput>}
+
+    /**
+ * @summary Always show this link first for this query
+ */
+export const usePinSearchResult = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pinSearchResult>>, TError,PinSearchResultMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof pinSearchResult>>,
+        TError,
+        PinSearchResultMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPinSearchResultMutationOptions(options), queryClient);
+    }
+
+export const getUnpinSearchResultUrl = (params: UnpinSearchResultParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/search/pins?${stringifiedParams}` : `/api/search/pins`
+}
+
+export const unpinSearchResult = async (params: UnpinSearchResultParams, options?: Parameters<typeof customFetch>[1]): Promise<OkResponse> => {
+
+  return customFetch<OkResponse>(getUnpinSearchResultUrl(params),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getUnpinSearchResultMutationKey = () => ['unpinSearchResult'] as const;
+
+export const getUnpinSearchResultMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unpinSearchResult>>, TError,UnpinSearchResultMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof unpinSearchResult>>, TError,UnpinSearchResultMutationVariables, TContext> => {
+
+const mutationKey = getUnpinSearchResultMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unpinSearchResult>>, UnpinSearchResultMutationVariables> = (props) => {
+          const {params} = props ?? {};
+
+          return  unpinSearchResult(params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UnpinSearchResultMutationResult = NonNullable<Awaited<ReturnType<typeof unpinSearchResult>>>
+
+    export type UnpinSearchResultMutationError = ErrorType<unknown>
+    export type UnpinSearchResultMutationVariables = {params: UnpinSearchResultParams}
+
+    export const useUnpinSearchResult = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unpinSearchResult>>, TError,UnpinSearchResultMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof unpinSearchResult>>,
+        TError,
+        UnpinSearchResultMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUnpinSearchResultMutationOptions(options), queryClient);
+    }
+
+export const getListBlockedDomainsUrl = () => {
+
+
+
+
+  return `/api/search/blocked-domains`
+}
+
+export const listBlockedDomains = async ( options?: Parameters<typeof customFetch>[1]): Promise<string[]> => {
+
+  return customFetch<string[]>(getListBlockedDomainsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListBlockedDomainsQueryKey = () => {
+    return [
+    `/api/search/blocked-domains`
+    ] as const;
+    }
+
+
+export const getListBlockedDomainsQueryOptions = <TData = Awaited<ReturnType<typeof listBlockedDomains>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBlockedDomains>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListBlockedDomainsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listBlockedDomains>>> = ({ signal }) => listBlockedDomains({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listBlockedDomains>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListBlockedDomainsQueryResult = NonNullable<Awaited<ReturnType<typeof listBlockedDomains>>>
+export type ListBlockedDomainsQueryError = ErrorType<unknown>
+
+
+export function useListBlockedDomains<TData = Awaited<ReturnType<typeof listBlockedDomains>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBlockedDomains>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listBlockedDomains>>,
+          TError,
+          Awaited<ReturnType<typeof listBlockedDomains>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListBlockedDomains<TData = Awaited<ReturnType<typeof listBlockedDomains>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBlockedDomains>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listBlockedDomains>>,
+          TError,
+          Awaited<ReturnType<typeof listBlockedDomains>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListBlockedDomains<TData = Awaited<ReturnType<typeof listBlockedDomains>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBlockedDomains>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+
+export function useListBlockedDomains<TData = Awaited<ReturnType<typeof listBlockedDomains>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listBlockedDomains>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListBlockedDomainsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getBlockSearchDomainUrl = () => {
+
+
+
+
+  return `/api/search/blocked-domains`
+}
+
+/**
+ * @summary Never show this domain in search
+ */
+export const blockSearchDomain = async (blockDomainInput: BlockDomainInput, options?: Parameters<typeof customFetch>[1]): Promise<OkResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<OkResponse>(getBlockSearchDomainUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(blockDomainInput)
+  }
+);}
+
+
+
+
+
+export const getBlockSearchDomainMutationKey = () => ['blockSearchDomain'] as const;
+
+export const getBlockSearchDomainMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof blockSearchDomain>>, TError,BlockSearchDomainMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof blockSearchDomain>>, TError,BlockSearchDomainMutationVariables, TContext> => {
+
+const mutationKey = getBlockSearchDomainMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof blockSearchDomain>>, BlockSearchDomainMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  blockSearchDomain(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type BlockSearchDomainMutationResult = NonNullable<Awaited<ReturnType<typeof blockSearchDomain>>>
+    export type BlockSearchDomainMutationBody = BodyType<BlockDomainInput>
+    export type BlockSearchDomainMutationError = ErrorType<unknown>
+    export type BlockSearchDomainMutationVariables = {data: BodyType<BlockDomainInput>}
+
+    /**
+ * @summary Never show this domain in search
+ */
+export const useBlockSearchDomain = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof blockSearchDomain>>, TError,BlockSearchDomainMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof blockSearchDomain>>,
+        TError,
+        BlockSearchDomainMutationVariables,
+        TContext
+      > => {
+      return useMutation(getBlockSearchDomainMutationOptions(options), queryClient);
+    }
+
+export const getUnblockSearchDomainUrl = (domain: string,) => {
+
+
+
+
+  return `/api/search/blocked-domains/${domain}`
+}
+
+export const unblockSearchDomain = async (domain: string, options?: Parameters<typeof customFetch>[1]): Promise<OkResponse> => {
+
+  return customFetch<OkResponse>(getUnblockSearchDomainUrl(domain),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getUnblockSearchDomainMutationKey = () => ['unblockSearchDomain'] as const;
+
+export const getUnblockSearchDomainMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unblockSearchDomain>>, TError,UnblockSearchDomainMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof unblockSearchDomain>>, TError,UnblockSearchDomainMutationVariables, TContext> => {
+
+const mutationKey = getUnblockSearchDomainMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unblockSearchDomain>>, UnblockSearchDomainMutationVariables> = (props) => {
+          const {domain} = props ?? {};
+
+          return  unblockSearchDomain(domain,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UnblockSearchDomainMutationResult = NonNullable<Awaited<ReturnType<typeof unblockSearchDomain>>>
+
+    export type UnblockSearchDomainMutationError = ErrorType<unknown>
+    export type UnblockSearchDomainMutationVariables = {domain: string}
+
+    export const useUnblockSearchDomain = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unblockSearchDomain>>, TError,UnblockSearchDomainMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof unblockSearchDomain>>,
+        TError,
+        UnblockSearchDomainMutationVariables,
+        TContext
+      > => {
+      return useMutation(getUnblockSearchDomainMutationOptions(options), queryClient);
+    }
+
+export const getGetSearchStatusUrl = () => {
+
+
+
+
+  return `/api/search/status`
+}
+
+/**
+ * @summary Search index coverage and whether meaning-based search is on
+ */
+export const getSearchStatus = async ( options?: Parameters<typeof customFetch>[1]): Promise<SearchStatus> => {
+
+  return customFetch<SearchStatus>(getGetSearchStatusUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSearchStatusQueryKey = () => {
+    return [
+    `/api/search/status`
+    ] as const;
+    }
+
+
+export const getGetSearchStatusQueryOptions = <TData = Awaited<ReturnType<typeof getSearchStatus>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSearchStatus>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSearchStatusQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSearchStatus>>> = ({ signal }) => getSearchStatus({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSearchStatus>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetSearchStatusQueryResult = NonNullable<Awaited<ReturnType<typeof getSearchStatus>>>
+export type GetSearchStatusQueryError = ErrorType<unknown>
+
+
+export function useGetSearchStatus<TData = Awaited<ReturnType<typeof getSearchStatus>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSearchStatus>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSearchStatus>>,
+          TError,
+          Awaited<ReturnType<typeof getSearchStatus>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSearchStatus<TData = Awaited<ReturnType<typeof getSearchStatus>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSearchStatus>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSearchStatus>>,
+          TError,
+          Awaited<ReturnType<typeof getSearchStatus>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useGetSearchStatus<TData = Awaited<ReturnType<typeof getSearchStatus>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSearchStatus>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Search index coverage and whether meaning-based search is on
+ */
+
+export function useGetSearchStatus<TData = Awaited<ReturnType<typeof getSearchStatus>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getSearchStatus>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetSearchStatusQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

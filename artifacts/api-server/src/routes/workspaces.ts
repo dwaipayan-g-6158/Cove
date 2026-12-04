@@ -43,7 +43,7 @@ router.patch("/workspaces/:id", async (req, res) => {
   if (!body) return;
   if (!(await ownedWorkspace(uid(req), id))) return notFound(res, "Workspace not found");
   const patch: Record<string, unknown> = {};
-  for (const k of ["icon", "color", "backgroundLight", "backgroundDark", "autoStart", "autoEnd"] as const) {
+  for (const k of ["icon", "color", "themeId", "backgroundLight", "backgroundDark", "autoStart", "autoEnd"] as const) {
     if (body[k] !== undefined) patch[k] = body[k];
   }
   if (body.name !== undefined) patch.name = body.name.trim();

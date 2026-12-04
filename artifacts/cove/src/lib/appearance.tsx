@@ -1,14 +1,32 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useGetSettings, getGetSettingsQueryKey, useUpdateSettings, type Settings } from "@workspace/api-client-react";
-import { ACCENTS, backgroundCss } from "@/lib/cove";
+import { toast } from "sonner";
+import {
+  useGetSettings, getGetSettingsQueryKey, useUpdateSettings, type Settings, type SettingsUpdate,
+} from "@workspace/api-client-react";
+import { ACCENTS, backgroundCss, errMessage } from "@/lib/cove";
 import { useWorkspaces } from "@/lib/workspaces";
+import {
+  BRAND_ICON, appIconSvg, getTheme, isThemeId, themeCssVars, hexToHslTriplet, type IconPalette, type Mode, type Theme, type ThemeId,
+} from "@/lib/themes";
 
-type Ctx = { settings: Settings | undefined; isDark: boolean };
-const AppearanceCtx = createContext<Ctx>({ settings: undefined, isDark: false });
+type Ctx = {
+  settings: Settings | undefined;
+  isDark: boolean;
+  mode: Mode;
+  theme: Theme;
+  /** The theme the user picked (before a workspace override or automatic High Contrast). */
+  baseThemeId: ThemeId;
+  /** Why the visible theme differs from the picked one, if it does. */
+  overrideReason: "workspace" | "contrast" | null;
+  iconPalette: IconPalette;
+};
+const AppearanceCtx = createContext<Ctx>({
+  settings: undefined, isDark: false, mode: "light", theme: getTheme("lagoon"), baseThemeId: "lagoon", overrideReason: null, iconPalette: BRAND_ICON,
+});
 export const useAppearance = () => useContext(AppearanceCtx);
 
-const loadedFonts = new Set<string>(["Geist", "Bricolage Grotesque"]);
+const loadedFonts = new Set<string>(["Geist", "Bricolage Grotesque", "Instrument Serif"]);
 export function loadFont(family: string) {
   if (!family || loadedFonts.has(family)) return;
   loadedFonts.add(family);
@@ -18,44 +36,105 @@ export function loadFont(family: string) {
   document.head.appendChild(link);
 }
 
-function usePrefersDark() {
-  const [dark, setDark] = useState(() => window.matchMedia("(prefers-color-scheme: dark)").matches);
+function useMedia(query: string) {
+  const [on, setOn] = useState(() => window.matchMedia(query).matches);
   useEffect(() => {
-    const m = window.matchMedia("(prefers-color-scheme: dark)");
-    const on = () => setDark(m.matches);
-    m.addEventListener("change", on);
-    return () => m.removeEventListener("change", on);
-  }, []);
-  return dark;
+    const m = window.matchMedia(query);
+    const fn = () => setOn(m.matches);
+    m.addEventListener("change", fn);
+    return () => m.removeEventListener("change", fn);
+  }, [query]);
+  return on;
 }
 
-function hexToHsl(hex: string): string | null {
-  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
-  if (!m) return null;
-  const n = parseInt(m[1], 16);
-  const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
-  const max = Math.max(r, g, b), min = Math.min(r, g, b);
-  let h = 0, s = 0;
-  const l = (max + min) / 2;
-  if (max !== min) {
-    const d = max - min;
-    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-    h = max === r ? (g - b) / d + (g < b ? 6 : 0) : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
-    h *= 60;
-  }
-  return `${Math.round(h)} ${Math.round(s * 100)}% ${Math.round(l * 100)}%`;
+const toMin = (hhmm: string) => {
+  const [h, m] = hhmm.split(":").map(Number);
+  return (h ?? 0) * 60 + (m ?? 0);
+};
+/** True when now is inside the dark window (which usually wraps past midnight, e.g. 19:00 to 07:00). */
+export function inDarkWindow(start: string, end: string, now = new Date()): boolean {
+  const n = now.getHours() * 60 + now.getMinutes();
+  const s = toMin(start), e = toMin(end);
+  return s === e ? false : s < e ? n >= s && n < e : n >= s || n < e;
 }
 
-/** Applies theme class, accent, and font live. Only fetches when enabled (signed in + activated). */
+function useMinuteTick(enabled: boolean) {
+  const [, set] = useState(0);
+  useEffect(() => {
+    if (!enabled) return;
+    const t = setInterval(() => set((x) => x + 1), 60_000);
+    return () => clearInterval(t);
+  }, [enabled]);
+}
+
+/** Legacy accent override ("theme" or unset means the theme decides). */
+function accentOverride(accent: string | undefined, dark: boolean) {
+  if (!accent || accent === "theme") return null;
+  const a = ACCENTS.find((x) => x.id === accent);
+  if (a) return { color: dark ? a.dark : a.light, foreground: dark ? "206 44% 8%" : "180 40% 98%" };
+  if (/^#[0-9a-f]{6}$/i.test(accent)) return { color: hexToHslTriplet(accent), foreground: dark ? "206 44% 8%" : "0 0% 100%" };
+  return null;
+}
+
+const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/** Applies the theme, mode, accent, font and favicon live. Only fetches when enabled (signed in + activated). */
 export function AppearanceProvider({ enabled, children }: { enabled: boolean; children: ReactNode }) {
   const { data: settings } = useGetSettings({ query: { enabled, queryKey: getGetSettingsQueryKey() } });
-  const prefersDark = usePrefersDark();
-  const mode = settings?.themeMode ?? "auto";
-  const isDark = mode === "dark" || (mode === "auto" && prefersDark);
+  const { active: workspace } = useWorkspaces(enabled && !!settings);
+  const prefersDark = useMedia("(prefers-color-scheme: dark)");
+  const moreContrast = useMedia("(prefers-contrast: more)");
+  const scheduled = settings?.themeMode === "auto" && !!settings?.themeSchedule;
+  useMinuteTick(scheduled);
 
+  const modeSetting = settings?.themeMode ?? "auto";
+  const isDark =
+    modeSetting === "dark" ||
+    (modeSetting === "auto" && (scheduled ? inDarkWindow(settings!.darkStart, settings!.darkEnd) : prefersDark));
+  const mode: Mode = isDark ? "dark" : "light";
+
+  const baseThemeId: ThemeId = isThemeId(settings?.themeId) ? settings!.themeId : "lagoon";
+  const wsTheme = isThemeId(workspace?.themeId) ? (workspace!.themeId as ThemeId) : null;
+  const forcedContrast = moreContrast && (settings?.autoContrast ?? true);
+  const themeId: ThemeId = forcedContrast ? "contrast" : wsTheme ?? baseThemeId;
+  const overrideReason: Ctx["overrideReason"] = forcedContrast && baseThemeId !== "contrast" ? "contrast" : wsTheme && wsTheme !== baseThemeId ? "workspace" : null;
+  const seed = settings?.themeSeed ?? 268;
+  const theme = useMemo(() => getTheme(themeId, seed), [themeId, seed]);
+  const matchIcon = settings?.matchIcon ?? true;
+  const iconPalette = matchIcon ? theme.icon : BRAND_ICON;
+
+  // Theme tokens -> :root. Cross-fade when the look changes (not on first paint).
+  const applied = useRef<string | null>(null);
   useEffect(() => {
-    document.documentElement.classList.toggle("dark", isDark);
-  }, [isDark]);
+    const vars = themeCssVars(theme, mode, accentOverride(settings?.accent, isDark));
+    const key = `${theme.id}:${seed}:${mode}:${settings?.accent}`;
+    const apply = () => {
+      const root = document.documentElement;
+      for (const [k, v] of Object.entries(vars)) root.style.setProperty(k, v);
+      root.classList.toggle("dark", isDark);
+      root.dataset.theme = theme.id;
+      root.style.colorScheme = mode;
+      document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme[mode].bg);
+    };
+    const first = applied.current === null;
+    if (applied.current === key) return;
+    applied.current = key;
+    const vt = (document as Document & { startViewTransition?: (cb: () => void) => unknown }).startViewTransition;
+    if (!first && vt && !reduceMotion()) vt.call(document, apply);
+    else apply();
+  }, [theme, mode, isDark, seed, settings?.accent]);
+
+  // Fonts the theme needs that index.css does not preload.
+  useEffect(() => {
+    if (theme.hero === "jakarta" || theme.display === "jakarta") loadFont("Plus Jakarta Sans");
+  }, [theme.hero, theme.display]);
+
+  // Browser tab icon follows the theme.
+  useEffect(() => {
+    const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (!link) return;
+    link.href = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(appIconSvg(iconPalette, { markScale: 0.66 }))}`;
+  }, [iconPalette]);
 
   // Keep the saved timezone in step with this device, so Focus Mode schedules fire at local times.
   const qc = useQueryClient();
@@ -71,21 +150,6 @@ export function AppearanceProvider({ enabled, children }: { enabled: boolean; ch
   }, [settings, updateSettings, qc]);
 
   useEffect(() => {
-    const root = document.documentElement.style;
-    const a = ACCENTS.find((x) => x.id === settings?.accent);
-    const hsl = a ? (isDark ? a.dark : a.light) : settings?.accent ? hexToHsl(settings.accent) : null;
-    if (hsl) {
-      root.setProperty("--primary", hsl);
-      root.setProperty("--ring", hsl);
-      root.setProperty("--sidebar-primary", hsl);
-    } else {
-      root.removeProperty("--primary");
-      root.removeProperty("--ring");
-      root.removeProperty("--sidebar-primary");
-    }
-  }, [settings?.accent, isDark]);
-
-  useEffect(() => {
     const f = settings?.fontFamily;
     if (f) {
       loadFont(f);
@@ -93,19 +157,39 @@ export function AppearanceProvider({ enabled, children }: { enabled: boolean; ch
     } else document.documentElement.style.removeProperty("--app-font-sans");
   }, [settings?.fontFamily]);
 
-  return <AppearanceCtx.Provider value={{ settings, isDark }}>{children}</AppearanceCtx.Provider>;
+  const value = useMemo(
+    () => ({ settings, isDark, mode, theme, baseThemeId, overrideReason, iconPalette }),
+    [settings, isDark, mode, theme, baseThemeId, overrideReason, iconPalette],
+  );
+  return <AppearanceCtx.Provider value={value}>{children}</AppearanceCtx.Provider>;
+}
+
+/** Optimistic settings save shared by Settings, the quick theme switcher and Spotlight. */
+export function useSaveSettings() {
+  const qc = useQueryClient();
+  const update = useUpdateSettings();
+  const mutRef = useRef(update.mutate);
+  mutRef.current = update.mutate;
+  return useCallback((patch: SettingsUpdate, opts: { onSuccess?: (s: Settings) => void } = {}) => {
+    const prev = qc.getQueryData<Settings>(getGetSettingsQueryKey());
+    qc.setQueryData(getGetSettingsQueryKey(), (o: Settings | undefined) => (o ? ({ ...o, ...patch } as Settings) : o));
+    mutRef.current({ data: patch }, {
+      onSuccess: (n) => { qc.setQueryData(getGetSettingsQueryKey(), n); opts.onSuccess?.(n); },
+      onError: (e) => { qc.setQueryData(getGetSettingsQueryKey(), prev); toast.error(errMessage(e, "Couldn't save that setting")); },
+    });
+  }, [qc]);
 }
 
 export function BackgroundLayer() {
-  const { settings, isDark } = useAppearance();
-  // A workspace can carry its own wallpaper; otherwise the global one is used.
+  const { settings, isDark, theme, mode } = useAppearance();
+  // A workspace can carry its own wallpaper; otherwise the global one, otherwise the theme's own wash.
   const { active } = useWorkspaces(!!settings);
   const value = (isDark ? active?.backgroundDark : active?.backgroundLight) ?? (isDark ? settings?.backgroundDark : settings?.backgroundLight);
-  const css = backgroundCss(value ?? (isDark ? "preset:abyss" : "preset:dawn"));
+  const css = backgroundCss(value) ?? theme[mode].wash;
   const opacity = settings?.backgroundOpacity ?? 0.85;
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-      {css && <div className="absolute -inset-[6%] drift transition-opacity duration-700" style={{ background: css, opacity }} />}
+      {css && <div className="drift absolute -inset-[6%] transition-opacity duration-700" style={{ background: css, opacity }} />}
     </div>
   );
 }

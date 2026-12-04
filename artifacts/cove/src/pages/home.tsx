@@ -14,6 +14,7 @@ import { CSS } from "@dnd-kit/utilities";
 import {
   useListGroups, getListGroupsQueryKey, useListDials, getListDialsQueryKey, useReorderGroups, useReorderDials,
   useDeleteGroup, useUpdateDial, useRefreshDial, useBulkDialAction, useCreateDial, useUpdateSettings, getGetSettingsQueryKey,
+  useGetHealthReport, getGetHealthReportQueryKey,
   type Dial, type Group, type Settings,
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
@@ -24,10 +25,12 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Confirm, EmptyState, ErrorState, TileSkeletons, Thumb, Favicon } from "@/components/common";
+import { Confirm, EmptyState, ErrorState, TileSkeletons, Thumb, Favicon, DialFace, type DialStyle } from "@/components/common";
 import { AddDialDialog, CollectionPickDialog, DialDrawer, MoveDialog } from "@/components/dial-dialogs";
 import { GroupDialog, PasswordDialog, ShareDialog, UnlockPanel } from "@/components/group-dialogs";
 import { useAppearance } from "@/lib/appearance";
+import { useAccount } from "@/lib/auth";
+import { Link } from "wouter";
 import { SORT_TO_DIAL, copyText, errMessage, getUnlockToken, invalidateLibrary, useHiddenGroups, useOpenDial } from "@/lib/cove";
 import { deleteWithUndo, usePendingDeletes } from "@/lib/undo";
 import { extractUrl, hasDroppableLink, isTypingTarget, openAllInTabs, urlFromDataTransfer } from "@/lib/links";
@@ -46,24 +49,27 @@ function GroupTab({ g, active, onSelect, onMenu }: { g: Group; active: boolean; 
   const { attributes, listeners, setNodeRef, transform, transition, isDragging, isOver, active: dragging } = useSortable({ id: `g-${g.id}` });
   const tileOver = isOver && typeof dragging?.id === "number";
   return (
-    <div ref={setNodeRef} style={{ transform: tileOver ? undefined : CSS.Transform.toString(transform), transition }} className={cn("relative rounded-full transition", isDragging && "z-10 opacity-80", tileOver && "scale-105 ring-2 ring-primary ring-offset-2 ring-offset-background")}>
+    <div ref={setNodeRef} style={{ transform: tileOver ? undefined : CSS.Transform.toString(transform), transition }} className={cn("relative shrink-0 rounded-full transition", isDragging && "z-10 opacity-80", tileOver && "scale-105 ring-2 ring-primary ring-offset-2 ring-offset-background")}>
       <ContextMenu>
         <ContextMenuTrigger asChild>
           <button
             {...attributes}
             {...listeners}
             onClick={onSelect}
-            className={cn("relative flex items-center gap-2 whitespace-nowrap rounded-full px-4 py-2 text-sm font-medium transition-colors", active ? "text-foreground" : "text-muted-foreground hover:text-foreground")}
+            role="tab"
+            aria-selected={active}
+            data-active={active}
+            className="chip relative"
             data-testid={`tab-group-${g.id}`}
           >
-            {active && <motion.span layoutId="group-pill" className="absolute inset-0 rounded-full bg-card shadow-md ring-1 ring-border/70" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}
-            <span className="relative flex h-5 w-5 items-center justify-center rounded-md text-white" style={{ background: g.color ?? "hsl(var(--primary))" }}>
-              <Icon icon={g.icon ?? "lucide:anchor"} className="h-3 w-3" />
-            </span>
+            {active && <motion.span layoutId="group-pill" className="absolute -inset-px rounded-full bg-foreground" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}
+            {g.icon && g.icon !== "lucide:house" && g.icon !== "lucide:anchor" && (
+              <Icon icon={g.icon} className="relative h-3.5 w-3.5" style={active ? undefined : { color: g.color ?? undefined }} />
+            )}
             <span className="relative">{g.name}</span>
             {g.isLocked && <Icon icon="lucide:lock" className="relative h-3 w-3 opacity-60" />}
-            {g.shareEnabled && <Icon icon="lucide:globe" className="relative h-3 w-3 text-primary opacity-80" />}
-            <span className="relative font-mono text-[10px] opacity-50">{g.dialCount}</span>
+            {g.shareEnabled && <Icon icon="lucide:globe" className="relative h-3 w-3 opacity-70" />}
+            <span className="relative text-[11px] tabular-nums opacity-55">{g.dialCount}</span>
           </button>
         </ContextMenuTrigger>
         <GroupMenuItems onMenu={onMenu} g={g} kind="context" />
@@ -127,7 +133,7 @@ function ListRow({ d, idx, selecting, selected, draggable, onOpen, onToggle, onA
             data-testid={`tile-dial-${d.id}`}
           >
             {idx < 9 && <kbd className="hidden w-4 shrink-0 text-center font-mono text-[10px] text-muted-foreground/70 md:block">{idx + 1}</kbd>}
-            <Thumb thumbnailUrl={d.thumbnailUrl} faviconUrl={d.faviconUrl} title={d.title} domain={d.domain} pending={pending} className="h-9 w-14 shrink-0 rounded-lg" />
+            <Thumb thumbnailUrl={d.thumbnailUrl} faviconUrl={d.faviconUrl} title={d.title} domain={d.domain} contentType={d.contentType} source={d.thumbnailSource} siteColor={d.siteColor} siteDark={d.siteDark} url={d.url} siteLayout={d.siteLayout} pending={pending} className="h-9 w-14 shrink-0 rounded-lg border border-border" />
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
                 {d.pinned && <Icon icon="lucide:pin" className="h-3 w-3 shrink-0 text-dawn" />}
@@ -150,6 +156,29 @@ function ListRow({ d, idx, selecting, selected, draggable, onOpen, onToggle, onA
   );
 }
 
+/** "Opened 2h ago" · "12 visits" · "Saved yesterday": the quiet second line under a tile. */
+function tileSubline(d: Dial): string {
+  if (d.notes) return d.notes;
+  const rel = (v: Date | string) => {
+    const ms = Date.now() - new Date(v).getTime();
+    const m = Math.round(ms / 60000), h = Math.round(ms / 3600000), dd = Math.round(ms / 86400000);
+    if (m < 60) return m <= 1 ? "just now" : `${m}m ago`;
+    if (h < 24) return `${h}h ago`;
+    if (dd === 1) return "yesterday";
+    if (dd < 7) return `${dd}d ago`;
+    if (dd < 30) return `${Math.round(dd / 7)}w ago`;
+    return new Date(v).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  };
+  if (d.visitCount >= 10) return `${d.visitCount} visits`;
+  if (d.lastVisitedAt) return `Opened ${rel(d.lastVisitedAt)}`;
+  return `Saved ${rel(d.createdAt)}`;
+}
+
+function greeting(now = new Date()) {
+  const h = now.getHours();
+  return h < 5 ? "Good night" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+}
+
 function DialTile(props: TileProps) {
   return props.density === "list" ? <ListRow {...props} /> : <GridTile {...props} />;
 }
@@ -157,9 +186,12 @@ function DialTile(props: TileProps) {
 function GridTile({ d, idx, showTitles, selecting, selected, draggable, density, onOpen, onToggle, onAction }: TileProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: d.id, disabled: !draggable });
   const pending = d.enrichmentStatus === "pending" || d.enrichmentStatus === "processing";
+  const { settings } = useAppearance();
+  const dialStyle: DialStyle = settings?.dialStyle ?? "flip";
   return (
     <motion.div
       ref={setNodeRef}
+      className="dial-cell"
       layout={!isDragging}
       initial={{ opacity: 0, y: 14, scale: 0.97 }}
       animate={{ opacity: 1, y: 0, scale: 1, transition: { delay: Math.min(idx * 0.025, 0.4), type: "spring", stiffness: 260, damping: 26 } }}
@@ -183,8 +215,8 @@ function GridTile({ d, idx, showTitles, selecting, selected, draggable, density,
             )}
             data-testid={`tile-dial-${d.id}`}
           >
-            <div title={d.notes ?? undefined} className={cn("relative overflow-hidden bg-card shadow-sm ring-1 ring-border/60 transition-shadow duration-300 group-hover:shadow-lg", density === "compact" ? "rounded-xl" : "rounded-2xl", selected && "ring-2 ring-primary", isDragging && "shadow-xl")}>
-              <Thumb thumbnailUrl={d.thumbnailUrl} faviconUrl={d.faviconUrl} title={d.title} domain={d.domain} pending={pending} className="aspect-[16/10] w-full transition-transform duration-500 group-hover:scale-[1.03]" />
+            <div title={d.notes ?? undefined} className={cn("tile-shadow relative overflow-hidden rounded-tile border border-border bg-card transition-[box-shadow,transform] duration-300 group-hover:ring-4 group-hover:ring-primary/12", density === "compact" && "rounded-[calc(var(--tile-radius)*0.7)]", selected && "ring-2 ring-primary", isDragging && "shadow-xl")}>
+              <DialFace style={dialStyle} thumbnailUrl={d.thumbnailUrl} faviconUrl={d.faviconUrl} title={d.title} domain={d.domain} contentType={d.contentType} source={d.thumbnailSource} siteColor={d.siteColor} siteDark={d.siteDark} url={d.url} siteLayout={d.siteLayout} pending={pending} className={cn("aspect-[16/10] w-full", dialStyle === "classic" && "transition-transform duration-500 group-hover:scale-[1.03]")} />
               <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/35 to-transparent opacity-0 transition-opacity group-hover:opacity-100" />
               <div className="absolute left-2 top-2 flex gap-1">
                 {d.pinned && <span className="pop-in flex h-6 w-6 items-center justify-center rounded-full bg-dawn text-white shadow"><Icon icon="lucide:pin" className="h-3 w-3" /></span>}
@@ -202,15 +234,18 @@ function GridTile({ d, idx, showTitles, selecting, selected, draggable, density,
               ) : d.visitCount > 0 && (
                 <span className="absolute bottom-2 right-2 rounded-full bg-black/40 px-2 py-0.5 font-mono text-[10px] text-white opacity-0 backdrop-blur transition-opacity group-hover:opacity-100">{d.visitCount} visits</span>
               )}
-              {idx < 9 && density === "comfortable" && (
-                <kbd className="absolute right-2 top-2 rounded-md bg-black/35 px-1.5 font-mono text-[10px] text-white opacity-0 backdrop-blur transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">{idx + 1}</kbd>
+              {idx < 9 && density === "comfortable" && !d.pinned && d.healthStatus !== "broken" && (
+                <kbd className="glass absolute left-2 top-2 grid h-5 min-w-5 place-items-center rounded-md px-1 font-sans text-[10px] font-semibold text-[hsl(var(--text-2))] opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">{idx + 1}</kbd>
               )}
             </div>
             {showTitles && (
-              <div className={cn("flex items-center gap-1.5 px-1", density === "compact" ? "mt-1" : "mt-2")}>
-                <Favicon url={d.faviconUrl} domain={d.domain} className="h-3.5 w-3.5 shrink-0" />
-                <span className={cn("truncate font-medium", density === "compact" ? "text-xs" : "text-[13px]")}>{d.title}</span>
-                {d.notes && density === "compact" && <Icon icon="lucide:sticky-note" className="h-3 w-3 shrink-0 text-muted-foreground" />}
+              <div className={cn("px-0.5", density === "compact" ? "mt-1.5" : "mt-2.5")}>
+                <div className="flex items-center gap-2">
+                  <Favicon url={d.faviconUrl} domain={d.domain} className={cn("shrink-0 rounded", density === "compact" ? "h-3.5 w-3.5" : "h-4 w-4")} />
+                  <span className={cn("truncate font-medium", density === "compact" ? "text-xs" : "text-[13px]")}>{d.title}</span>
+                  {d.notes && density === "compact" && <Icon icon="lucide:sticky-note" className="h-3 w-3 shrink-0 text-muted-foreground" />}
+                </div>
+                {density === "comfortable" && <div className="mt-0.5 truncate pl-6 text-[11.5px] text-muted-foreground">{tileSubline(d)}</div>}
               </div>
             )}
           </button>
@@ -221,9 +256,25 @@ function GridTile({ d, idx, showTitles, selecting, selected, draggable, density,
   );
 }
 
+const isMac = typeof navigator !== "undefined" && /Mac/.test(navigator.platform);
+
+/** "4 links need a look in Health": quiet, and only when there is something to look at. */
+function HealthHint() {
+  const { data } = useGetHealthReport({ query: { queryKey: getGetHealthReportQueryKey(), staleTime: 5 * 60_000 } });
+  const n = data ? data.counts.broken + data.counts.redirected + data.counts.timeout : 0;
+  if (!n) return null;
+  return (
+    <Link href="/health" className="ml-auto hidden shrink-0 items-center gap-1.5 text-xs text-muted-foreground transition hover:text-foreground md:flex" data-testid="link-health-hint">
+      <Icon icon="lucide:heart-pulse" className="h-3.5 w-3.5" />{n} link{n === 1 ? "" : "s"} need{n === 1 ? "s" : ""} a look in Health
+    </Link>
+  );
+}
+
 export default function HomePage() {
   const qc = useQueryClient();
   const { settings } = useAppearance();
+  const account = useAccount();
+  const firstName = (account.name || "").split(/[\s@]/)[0]?.replace(/^\w/, (c) => c.toUpperCase()) ?? "";
   const { hidden } = useHiddenGroups();
   const groupsQ = useListGroups();
   const visibleGroups = useMemo(() => (groupsQ.data ?? []).filter((g) => !hidden.includes(g.id)), [groupsQ.data, hidden]);
@@ -407,8 +458,10 @@ export default function HomePage() {
         setAddOpen(true);
       }
     };
+    const add = () => setAddOpen(true);
     window.addEventListener("keydown", on);
-    return () => window.removeEventListener("keydown", on);
+    window.addEventListener("cove:add", add);
+    return () => { window.removeEventListener("keydown", on); window.removeEventListener("cove:add", add); };
   }, [openDial]);
 
   const setDensity = (v: Density) => {
@@ -480,28 +533,30 @@ export default function HomePage() {
           </motion.div>
         )}
       </AnimatePresence>
-      <div className="mb-8 flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
-        <div>
+      <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+        <div className="min-w-0">
           <div className="eyebrow mb-2">{new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</div>
-          <h1 className="font-display text-3xl font-semibold md:text-4xl">Your <span className="font-serif-i font-normal text-primary">cove</span></h1>
+          <h1 className="truncate font-display text-3xl font-semibold md:text-[2.4rem] md:leading-[1.1]" data-testid="text-greeting">
+            {greeting()}{firstName ? <>, <span className="font-serif-i font-normal text-primary">{firstName}</span></> : null}
+          </h1>
         </div>
-        <div className="flex items-center gap-2">
-          <div className="glass flex items-center gap-2 rounded-xl px-3 py-1.5">
-            <Icon icon="lucide:filter" className="h-4 w-4 text-muted-foreground" />
-            <input id="page-search" value={filter} onChange={(e) => setFilter(e.target.value)} onKeyDown={(e) => e.key === "Escape" && (e.currentTarget.blur(), setFilter(""))} placeholder="Filter this group" className="w-36 bg-transparent text-sm outline-none placeholder:text-muted-foreground md:w-44" data-testid="input-filter-dials" />
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="glass flex items-center gap-2 rounded-full px-3.5 py-2">
+            <Icon icon="lucide:search" className="h-4 w-4 text-muted-foreground" />
+            <input id="page-search" value={filter} onChange={(e) => setFilter(e.target.value)} onKeyDown={(e) => e.key === "Escape" && (e.currentTarget.blur(), setFilter(""))} placeholder="Filter this group" className="w-32 bg-transparent text-sm outline-none placeholder:text-muted-foreground md:w-40" data-testid="input-filter-dials" />
             <kbd className="rounded border px-1 font-mono text-[10px] text-muted-foreground">/</kbd>
           </div>
-          <div className="glass hidden items-center rounded-xl p-0.5 sm:flex" role="radiogroup" aria-label="Density">
+          <div className="glass hidden items-center gap-0.5 rounded-full p-1 sm:flex" role="radiogroup" aria-label="Density">
             {DENSITY.map((o) => (
-              <button key={o.id} role="radio" aria-checked={density === o.id} title={o.label} onClick={() => setDensity(o.id)} className={cn("rounded-lg p-1.5 transition", density === o.id ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")} data-testid={`button-density-${o.id}`}>
+              <button key={o.id} role="radio" aria-checked={density === o.id} title={o.label} onClick={() => setDensity(o.id)} className={cn("grid h-7 w-8 place-items-center rounded-full transition", density === o.id ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")} data-testid={`button-density-${o.id}`}>
                 <Icon icon={o.icon} className="h-4 w-4" />
               </button>
             ))}
           </div>
-          <Button variant="outline" onClick={() => (selecting ? clearSel() : setSelecting(true))} className="glass" data-testid="button-select-mode">
+          <Button variant="outline" onClick={() => (selecting ? clearSel() : setSelecting(true))} className="glass rounded-full" data-testid="button-select-mode">
             <Icon icon={selecting ? "lucide:x" : "lucide:square-check"} />{selecting ? "Done" : "Select"}
           </Button>
-          <Button onClick={() => setAddOpen(true)} disabled={!active} data-testid="button-add-dial"><Icon icon="lucide:plus" />Add</Button>
+          <Button onClick={() => setAddOpen(true)} disabled={!active} className="hidden rounded-full px-4 font-semibold shadow-[0_6px_18px_-6px_hsl(var(--primary))] lg:inline-flex" data-testid="button-add-dial"><Icon icon="lucide:plus" />Save link</Button>
         </div>
       </div>
 
@@ -524,19 +579,22 @@ export default function HomePage() {
           <Button variant="ghost" size="icon" onClick={() => setGroupDlg({ open: true, group: null })} data-testid="button-new-group"><Icon icon="lucide:folder-plus" /></Button>
         </div>
       ) : (
-        <div className="glass mb-8 flex items-center gap-1 overflow-x-auto rounded-full p-1.5 scroll-thin">
-          <SortableContext items={visibleGroups.map((g) => `g-${g.id}`)} strategy={dragKind === "tile" ? () => null : horizontalListSortingStrategy}>
-            {visibleGroups.map((g) => <GroupTab key={g.id} g={g} active={g.id === active?.id} onSelect={() => selectGroup(g.id)} onMenu={groupMenu(g)} />)}
-          </SortableContext>
-          {active && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild><button className="ml-1 rounded-full p-2 text-muted-foreground hover:bg-muted hover:text-foreground" data-testid="button-group-menu"><Icon icon="lucide:ellipsis" className="h-4 w-4" /></button></DropdownMenuTrigger>
-              <GroupMenuItems g={active} onMenu={groupMenu(active)} kind="dropdown" />
-            </DropdownMenu>
-          )}
-          <button onClick={() => setGroupDlg({ open: true, group: null })} className="flex shrink-0 items-center gap-1 rounded-full px-3 py-2 text-sm text-muted-foreground hover:bg-muted hover:text-foreground" data-testid="button-new-group">
-            <Icon icon="lucide:plus" className="h-4 w-4" />Group
-          </button>
+        <div className="mb-6 flex items-center gap-3">
+          <div className="scroll-thin -my-1 flex min-w-0 items-center gap-1.5 overflow-x-auto py-1" role="tablist" aria-label="Groups">
+            <SortableContext items={visibleGroups.map((g) => `g-${g.id}`)} strategy={dragKind === "tile" ? () => null : horizontalListSortingStrategy}>
+              {visibleGroups.map((g) => <GroupTab key={g.id} g={g} active={g.id === active?.id} onSelect={() => selectGroup(g.id)} onMenu={groupMenu(g)} />)}
+            </SortableContext>
+            {active && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild><button className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Group options" data-testid="button-group-menu"><Icon icon="lucide:ellipsis" className="h-4 w-4" /></button></DropdownMenuTrigger>
+                <GroupMenuItems g={active} onMenu={groupMenu(active)} kind="dropdown" />
+              </DropdownMenu>
+            )}
+            <button onClick={() => setGroupDlg({ open: true, group: null })} className="flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-[13px] text-muted-foreground hover:bg-muted hover:text-foreground" data-testid="button-new-group">
+              <Icon icon="lucide:plus" className="h-3.5 w-3.5" />Group
+            </button>
+          </div>
+          <HealthHint />
         </div>
       )}
 
@@ -584,7 +642,7 @@ export default function HomePage() {
                     <DialTile key={d.id} d={d} idx={i} density={density} showTitles={settings?.showTitles ?? true} selecting={selecting} selected={selected.has(d.id)} draggable={draggable} onOpen={openDial} onToggle={toggleSel} onAction={tileAction} />
                   ))}
                   {!filter && density !== "list" && (
-                    <motion.button key="add" layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} onClick={() => setAddOpen(true)} className="group flex aspect-[16/10] flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border/80 text-muted-foreground transition hover:border-primary/50 hover:bg-primary/5 hover:text-primary" data-testid="button-add-tile">
+                    <motion.button key="add" layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} onClick={() => setAddOpen(true)} className="group flex aspect-[16/10] flex-col items-center justify-center gap-2 rounded-tile border-2 border-dashed border-border text-muted-foreground transition hover:border-primary/50 hover:bg-primary/5 hover:text-primary" data-testid="button-add-tile">
                       <Icon icon="lucide:plus" className="h-6 w-6 transition-transform group-hover:rotate-90" />
                       <span className="text-xs font-medium">Save a link</span>
                     </motion.button>
@@ -605,9 +663,11 @@ export default function HomePage() {
         />
       )}
       {active && !needsUnlock && dials.length > 0 && (
-        <p className="mt-10 text-center text-xs text-muted-foreground/80">
-          Press 1–9 to open · Paste or drop a link to save · Drag a tile onto a group to move it · Press ? for all shortcuts
-        </p>
+        <div className="mt-10 hidden flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-muted-foreground md:flex">
+          {([["1–9", "open"], [isMac ? "⌘V" : "Ctrl V", "paste to save"], ["T", "switch theme"], ["?", "all shortcuts"]] as const).map(([k, l]) => (
+            <span key={l} className="flex items-center gap-1.5"><kbd className="rounded-md border bg-card px-1.5 py-0.5 font-mono text-[10.5px]">{k}</kbd>{l}</span>
+          ))}
+        </div>
       )}
 
       <AddDialDialog open={addOpen} onOpenChange={setAddOpen} groupId={active?.id} />

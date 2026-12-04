@@ -8,6 +8,7 @@
 import type { DialEnrichmentStatus } from './dialEnrichmentStatus';
 import type { DialThumbnailSource } from './dialThumbnailSource';
 import type { HealthStatusValue } from './healthStatusValue';
+import type { SiteLayout } from './siteLayout';
 
 export interface Dial {
   id: number;
@@ -35,6 +36,18 @@ export interface Dial {
      */
   thumbnailUrl: string | null;
   thumbnailSource: DialThumbnailSource;
+  /**
+     * The site's own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background
+     * @nullable
+     * @pattern ^#[0-9a-f]{6}$
+     */
+  siteColor: string | null;
+  /**
+     * Whether the page itself is dark, when known
+     * @nullable
+     */
+  siteDark: boolean | null;
+  siteLayout: SiteLayout | null;
   /**
      * Auto-generated broad category, e.g. "Development", "News"
      * @nullable

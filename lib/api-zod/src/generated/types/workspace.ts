@@ -13,6 +13,11 @@ export interface Workspace {
   icon: string | null;
   /** @nullable */
   color: string | null;
+  /**
+     * Theme used while this workspace is active; null follows the main theme
+     * @nullable
+     */
+  themeId: string | null;
   position: number;
   /**
      * Wallpaper for light mode (overrides the global one)

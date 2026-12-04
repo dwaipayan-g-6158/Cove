@@ -43,7 +43,7 @@ function Message({ m }: { m: ChatMessage }) {
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             {m.citedDials.map((d) => (
               <button key={d.id} onClick={() => open(d)} className="glass flex items-center gap-3 rounded-xl p-2 text-left transition hover:-translate-y-0.5 hover:shadow-md" data-testid={`cited-dial-${d.id}`}>
-                <Thumb thumbnailUrl={d.thumbnailUrl} faviconUrl={d.faviconUrl} title={d.title} domain={d.domain} className="h-10 w-16 shrink-0 rounded-lg" />
+                <Thumb thumbnailUrl={d.thumbnailUrl} faviconUrl={d.faviconUrl} title={d.title} domain={d.domain} contentType={d.contentType} source={d.thumbnailSource} siteColor={d.siteColor} siteDark={d.siteDark} url={d.url} siteLayout={d.siteLayout} className="h-10 w-16 shrink-0 rounded-lg" />
                 <div className="min-w-0"><div className="truncate text-[13px] font-medium">{d.title}</div><div className="flex items-center gap-1 text-[11px] text-muted-foreground"><Favicon url={d.faviconUrl} domain={d.domain} className="h-3 w-3" />{d.domain}</div></div>
               </button>
             ))}
@@ -100,7 +100,7 @@ export default function AssistantPage() {
   const messages = activeId ? conv.data?.messages ?? [] : [];
 
   return (
-    <div className="flex h-[calc(100dvh-5rem)] gap-6 md:h-[calc(100dvh-5rem)]">
+    <div className="flex h-[calc(100dvh-12rem)] gap-6 md:h-[calc(100dvh-5rem)]">
       <aside className="hidden w-64 shrink-0 flex-col md:flex">
         <Button onClick={newChat} className="mb-4" data-testid="button-new-chat"><Icon icon="lucide:plus" />New conversation</Button>
         <div className="scroll-thin flex-1 space-y-1 overflow-y-auto">
