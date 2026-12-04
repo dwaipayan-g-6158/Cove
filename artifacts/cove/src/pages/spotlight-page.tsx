@@ -32,6 +32,7 @@ export default function SpotlightPage() {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         const h = Math.ceil(el.getBoundingClientRect().height);
+        // The panel has a fixed height on desktop, so this runs once, not per keystroke.
         if (h && Math.abs(h - last) > 1) {
           last = h;
           void resizeSpotlight(h);

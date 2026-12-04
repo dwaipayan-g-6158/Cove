@@ -403,7 +403,9 @@ export function SpotlightPanel({
     <div
       className={cn(
         "relative flex w-full flex-col overflow-hidden rounded-[18px]",
-        standalone ? "glass-strong max-h-[560px] border border-border/60 shadow-2xl" : "max-h-[min(560px,80dvh)]",
+        // Desktop window: fixed height and an opaque surface, so the OS window never
+        // resizes while typing (no flicker) and nothing behind it shows through.
+        standalone ? "h-[536px] border border-border bg-popover text-popover-foreground shadow-xl" : "max-h-[min(560px,80dvh)]",
       )}
       onKeyDown={onKey}
       data-testid="spotlight-panel"
@@ -430,7 +432,7 @@ export function SpotlightPanel({
           id="spotlight-list"
           role="listbox"
           aria-label="Results"
-          className={cn("scroll-thin min-h-0 flex-1 overflow-y-auto p-1.5", showPreview && "md:w-[58%] md:flex-none")}
+          className={cn("scroll-thin min-h-0 flex-1 overflow-y-auto overscroll-contain p-1.5 [scrollbar-gutter:stable]", showPreview && "md:w-[58%] md:flex-none")}
         >
           {sections.map((s) => (
             <Fragment key={s.id}>
