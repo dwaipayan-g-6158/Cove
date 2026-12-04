@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-get-pending-connect"
+description = "Enables the get_pending_connect command without any pre-configured scope."
+commands.allow = ["get_pending_connect"]
+
+[[permission]]
+identifier = "deny-get-pending-connect"
+description = "Denies the get_pending_connect command without any pre-configured scope."
+commands.deny = ["get_pending_connect"]

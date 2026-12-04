@@ -1,7 +1,9 @@
 import { absolute, getConfig, isConfigured, request, sameUrlKey } from "./lib/api.js";
+import { applyTheme, iconUri, isDarkFor, minimalThumbUri } from "./lib/cove-ui.js";
 
 const $ = (id) => document.getElementById(id);
 const ACCENTS = { lagoon: "#1D7A80", apricot: "#E07A4A", kelp: "#36775A", tide: "#3566A8", urchin: "#7D4F94", coral: "#C9404F" };
+let settings = null;
 const LOCK_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
 
 let cfg;
@@ -30,10 +32,12 @@ function remember(key, value) {
 
 function applySettings(s) {
   if (!s) return;
-  const dark = s.themeMode === "dark" || (s.themeMode !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
-  document.documentElement.classList.toggle("dark", dark);
-  const accent = ACCENTS[s.accent] || (/^#[0-9a-f]{6}$/i.test(s.accent || "") ? s.accent : null);
+  settings = s;
+  applyTheme(s);
+  const accent = s.accent === "theme" ? null : ACCENTS[s.accent] || (/^#[0-9a-f]{6}$/i.test(s.accent || "") ? s.accent : null);
   if (accent) document.documentElement.style.setProperty("--primary", accent);
+  const icon = iconUri(s);
+  document.querySelectorAll("img.mark").forEach((m) => { m.src = icon; });
   $("grid").style.setProperty("--cols", String(Math.min(Math.max(Number(s.columns) || 6, 2), 10)));
   $("grid").classList.toggle("no-titles", s.showTitles === false);
 }
@@ -76,17 +80,21 @@ function faviconImg(dial, className = "") {
   return img;
 }
 
+/** Tile picture: the calm, text-free page drawing unless the user picked a picture (or chose "Page picture"). */
+function thumbImg(dial, className = "shot") {
+  const minimal = el("img", { src: minimalThumbUri(dial.domain, dial.contentType, isDarkFor(settings), dial.siteColor, dial.siteDark, { url: dial.url, layout: dial.siteLayout }), alt: "", className, draggable: false });
+  const shot = absolute(cfg.server, dial.thumbnailUrl);
+  const style = settings?.thumbStyle ?? "minimal";
+  const userPicked = dial.thumbnailSource === "upload" || dial.thumbnailSource === "custom";
+  if (!shot || !(userPicked || style === "picture")) return minimal;
+  const img = el("img", { src: shot, alt: "", className, loading: "lazy" });
+  img.addEventListener("error", () => img.replaceWith(minimal));
+  return img;
+}
+
 function dialTile(dial) {
   const thumb = el("div", { className: "thumb" });
-  const shot = absolute(cfg.server, dial.thumbnailUrl);
-  const fallback = el("div", { className: "fallback" }, faviconImg(dial));
-  if (shot) {
-    const img = el("img", { src: shot, alt: "", className: "shot", loading: "lazy" });
-    img.addEventListener("error", () => img.replaceWith(fallback));
-    thumb.append(img);
-  } else {
-    thumb.append(fallback);
-  }
+  thumb.append(thumbImg(dial));
   if (cfg.switchToOpenTab && openKeys.has(sameUrlKey(dial.url))) {
     thumb.append(el("span", { className: "open-badge", textContent: "open" }));
   }
@@ -236,8 +244,7 @@ function renderResults(data) {
     return;
   }
   results.forEach((dial, i) => {
-    const thumbSrc = absolute(cfg.server, dial.thumbnailUrl);
-    const thumb = el("div", { className: "r-thumb" }, thumbSrc ? el("img", { src: thumbSrc, alt: "", className: "shot" }) : faviconImg(dial, "fav"));
+    const thumb = el("div", { className: "r-thumb" }, thumbImg(dial));
     const row = el(
       "button",
       { className: "result", role: "option" },

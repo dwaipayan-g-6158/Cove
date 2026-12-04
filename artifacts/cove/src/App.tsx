@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
-import { ClerkProvider, SignIn, SignUp, Show, useClerk } from "@clerk/react";
+import { ClerkProvider, SignIn, SignUp, useClerk } from "@clerk/react";
+import { AuthShow, DEV_AUTH } from "@/lib/auth";
 import { publishableKeyFromHost } from "@clerk/react/internal";
 import { shadcn } from "@clerk/themes";
 import { Route, Switch, Redirect, useLocation, Router as WouterRouter } from "wouter";
@@ -37,7 +38,7 @@ function stripBase(path: string): string {
   return basePath && path.startsWith(basePath) ? path.slice(basePath.length) || "/" : path;
 }
 
-if (!clerkPubKey) throw new Error("Missing VITE_CLERK_PUBLISHABLE_KEY in .env file");
+if (!clerkPubKey && !DEV_AUTH) throw new Error("Missing VITE_CLERK_PUBLISHABLE_KEY in .env file");
 
 const clerkAppearance = {
   theme: shadcn,
@@ -75,7 +76,7 @@ const clerkAppearance = {
     formFieldSuccessText: "text-[hsl(152_38%_30%)]",
     alertText: "text-[hsl(204_42%_14%)]",
     logoBox: "justify-center",
-    logoImage: "h-11 w-11 rounded-[30%]",
+    logoImage: "h-11 w-11",
     socialButtonsBlockButton: "bg-[hsl(36_30%_99%)] border border-[hsl(204_24%_86%)] rounded-xl",
     formButtonPrimary: "bg-[hsl(184_62%_30%)] text-[hsl(36_40%_98%)] rounded-xl h-10",
     formFieldInput: "bg-[hsl(36_30%_99%)] border border-[hsl(204_24%_86%)] rounded-xl text-[hsl(204_42%_14%)]",
@@ -139,8 +140,8 @@ function ActivatedGate({ children }: { children: (activated: boolean) => ReactNo
 function ProtectedApp() {
   return (
     <>
-      <Show when="signed-out"><Redirect to="/sign-in" /></Show>
-      <Show when="signed-in">
+      <AuthShow when="signed-out"><Redirect to="/sign-in" /></AuthShow>
+      <AuthShow when="signed-in">
         <ActivatedGate>
           {(ok) => ok ? (
             <AppearanceProvider enabled>
@@ -168,7 +169,7 @@ function ProtectedApp() {
             </AppearanceProvider>
           ) : <Redirect to="/welcome" />}
         </ActivatedGate>
-      </Show>
+      </AuthShow>
     </>
   );
 }
@@ -176,8 +177,8 @@ function ProtectedApp() {
 function HomeRedirect() {
   return (
     <>
-      <Show when="signed-in"><Redirect to="/home" /></Show>
-      <Show when="signed-out"><LandingPage /></Show>
+      <AuthShow when="signed-in"><Redirect to="/home" /></AuthShow>
+      <AuthShow when="signed-out"><LandingPage /></AuthShow>
     </>
   );
 }
@@ -185,10 +186,10 @@ function HomeRedirect() {
 function Welcome() {
   return (
     <>
-      <Show when="signed-in">
+      <AuthShow when="signed-in">
         <ActivatedGate>{(ok) => ok ? <Redirect to="/home" /> : <WelcomePage signedIn />}</ActivatedGate>
-      </Show>
-      <Show when="signed-out"><WelcomePage signedIn={false} /></Show>
+      </AuthShow>
+      <AuthShow when="signed-out"><WelcomePage signedIn={false} /></AuthShow>
     </>
   );
 }
@@ -196,8 +197,8 @@ function Welcome() {
 function SpotlightRoute() {
   return (
     <>
-      <Show when="signed-out"><Redirect to="/sign-in" /></Show>
-      <Show when="signed-in"><SpotlightPage /></Show>
+      <AuthShow when="signed-out"><Redirect to="/sign-in" /></AuthShow>
+      <AuthShow when="signed-in"><SpotlightPage /></AuthShow>
     </>
   );
 }
@@ -218,30 +219,44 @@ function ClerkProviderWithRoutes() {
       routerPush={(to) => setLocation(stripBase(to))}
       routerReplace={(to) => setLocation(stripBase(to), { replace: true })}
     >
-      <QueryClientProvider client={queryClient}>
-        <ClerkQueryClientCacheInvalidator />
-        <TooltipProvider>
-          <Switch>
-            <Route path="/" component={HomeRedirect} />
-            <Route path="/sign-in/*?" component={SignInPage} />
-            <Route path="/sign-up/*?" component={SignUpPage} />
-            <Route path="/welcome" component={Welcome} />
-            <Route path="/invite/:code" component={InvitePage} />
-            <Route path="/s/:slug" component={SharedGroupPage} />
-            <Route path="/spotlight" component={SpotlightRoute} />
-            <Route component={ProtectedApp} />
-          </Switch>
-          <Toaster position="bottom-right" />
-        </TooltipProvider>
-      </QueryClientProvider>
+      <AppRoutes withClerk />
     </ClerkProvider>
+  );
+}
+
+function AppRoutes({ withClerk }: { withClerk?: boolean }) {
+  return (
+    <QueryClientProvider client={queryClient}>
+      {withClerk && <ClerkQueryClientCacheInvalidator />}
+      <TooltipProvider>
+        <Switch>
+          <Route path="/" component={HomeRedirect} />
+          {DEV_AUTH ? (
+            <Route path="/sign-in/*?"><Redirect to="/home" /></Route>
+          ) : (
+            <Route path="/sign-in/*?" component={SignInPage} />
+          )}
+          {DEV_AUTH ? (
+            <Route path="/sign-up/*?"><Redirect to="/home" /></Route>
+          ) : (
+            <Route path="/sign-up/*?" component={SignUpPage} />
+          )}
+          <Route path="/welcome" component={Welcome} />
+          <Route path="/invite/:code" component={InvitePage} />
+          <Route path="/s/:slug" component={SharedGroupPage} />
+          <Route path="/spotlight" component={SpotlightRoute} />
+          <Route component={ProtectedApp} />
+        </Switch>
+        <Toaster position="bottom-right" />
+      </TooltipProvider>
+    </QueryClientProvider>
   );
 }
 
 function App() {
   return (
     <WouterRouter base={basePath}>
-      <ClerkProviderWithRoutes />
+      {DEV_AUTH ? <AppRoutes /> : <ClerkProviderWithRoutes />}
     </WouterRouter>
   );
 }

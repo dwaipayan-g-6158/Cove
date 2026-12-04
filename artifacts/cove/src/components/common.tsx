@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useId, useMemo, useState, type ReactNode } from "react";
 import { Icon } from "@iconify/react";
 import { motion } from "framer-motion";
 import { useQueryClient } from "@tanstack/react-query";
@@ -9,47 +9,213 @@ import {
   AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
-import { HEALTH_META, BASE } from "@/lib/cove";
+import { HEALTH_META } from "@/lib/cove";
+import { useAppearance } from "@/lib/appearance";
+import { BRAND_ICON, SQUIRCLE_PATH, type IconPalette } from "@/lib/themes";
+import { minimalThumbUri } from "@/lib/thumbs";
 
-export function CoveMark({ className, size = 28 }: { className?: string; size?: number }) {
-  return <img src={`${BASE}/logo.svg`} width={size} height={size} alt="Cove" className={cn("rounded-[30%]", className)} />;
+/** The Haven mark in its app-icon squircle. Follows the theme when "Match app icon to theme" is on. */
+export function CoveMark({ className, size = 28, palette, bare }: { className?: string; size?: number; palette?: IconPalette; bare?: boolean }) {
+  const { iconPalette } = useAppearance();
+  const p = palette ?? iconPalette ?? BRAND_ICON;
+  const raw = useId();
+  const id = "cm" + raw.replace(/[^a-zA-Z0-9]/g, "");
+  if (bare) {
+    return (
+      <svg viewBox="0 0 100 100" width={size} height={size} className={className} role="img" aria-label="Cove">
+        <path d="M71.2 31.4A28 28 0 1 0 71.2 68.6" fill="none" stroke="currentColor" strokeWidth="14.5" strokeLinecap="round" />
+        <circle cx="55" cy="50" r="9.5" fill={p.pearl} />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 100 100" width={size} height={size} className={cn("shrink-0", className)} role="img" aria-label="Cove" style={{ filter: size >= 28 ? "drop-shadow(0 1px 2px rgb(0 0 0 / .14))" : undefined }}>
+      <defs>
+        <linearGradient id={`${id}g`} x1="15" y1="0" x2="85" y2="100" gradientUnits="userSpaceOnUse"><stop stopColor={p.from} /><stop offset="1" stopColor={p.to} /></linearGradient>
+        <linearGradient id={`${id}h`} x1="50" y1="0" x2="50" y2="55" gradientUnits="userSpaceOnUse"><stop stopColor="#fff" stopOpacity=".26" /><stop offset="1" stopColor="#fff" stopOpacity="0" /></linearGradient>
+        <clipPath id={`${id}c`}><path d={SQUIRCLE_PATH} /></clipPath>
+      </defs>
+      <g clipPath={`url(#${id}c)`}>
+        <rect width="100" height="100" fill={`url(#${id}g)`} />
+        <rect width="100" height="55" fill={`url(#${id}h)`} />
+      </g>
+      <svg x="19" y="19" width="62" height="62" viewBox="0 0 100 100">
+        <path d="M71.2 31.4A28 28 0 1 0 71.2 68.6" fill="none" stroke={p.mark} strokeWidth="14.5" strokeLinecap="round" />
+        <circle cx="55" cy="50" r="9.5" fill={p.pearl} />
+      </svg>
+    </svg>
+  );
 }
 
+/** Lowercase wordmark used next to the mark. */
+export function CoveWordmark({ className }: { className?: string }) {
+  return <span className={cn("font-sans font-semibold tracking-[-0.045em]", className)}>cove</span>;
+}
+
+/**
+ * A tile picture. In the default "minimal" style the page is drawn as a calm, text-free
+ * abstract preview in the site's colour; pictures the user chose themselves (upload or image
+ * link) are always shown as is.
+ */
 export function Thumb({
-  thumbnailUrl, faviconUrl, title, domain, pending, className,
+  thumbnailUrl, faviconUrl, title, domain, pending, className, contentType, source, siteColor, siteDark, url, siteLayout,
 }: {
   thumbnailUrl?: string | null; faviconUrl?: string | null; title: string; domain: string; pending?: boolean; className?: string;
+  contentType?: string | null; source?: string | null;
+  /** The site's own colour (#rrggbb) that Cove read from the page; tints the minimal picture. */
+  siteColor?: string | null;
+  /** Whether the page rendered dark; the minimal picture matches it in either app theme. */
+  siteDark?: boolean | null;
+  /** The link itself; gives each page on a site its own variation. */
+  url?: string | null;
+  /** Where the page's main parts sit, read by the server; the minimal picture follows it. */
+  siteLayout?: unknown;
 }) {
+  const { settings, isDark } = useAppearance();
+  const style = settings?.thumbStyle ?? "minimal";
   const [thumbOk, setThumbOk] = useState(true);
   const [favOk, setFavOk] = useState(true);
+  const userPicked = source === "upload" || source === "custom";
+  const hasPicture = !!thumbnailUrl && thumbOk;
+  const minimal = useMemo(
+    () => minimalThumbUri(domain, contentType, isDark, siteColor, siteDark, { url, layout: siteLayout }),
+    [domain, contentType, isDark, siteColor, siteDark, url, siteLayout],
+  );
   const letter = (title || domain || "?").trim().charAt(0).toUpperCase();
-  let hue = 0;
-  for (const c of domain) hue = (hue * 31 + c.charCodeAt(0)) % 360;
-  const showThumb = thumbnailUrl && thumbOk;
+
+  const mode = hasPicture && (userPicked || style === "picture") ? "picture" : hasPicture && style === "soft" ? "soft" : "minimal";
   return (
-    <div
-      className={cn("relative overflow-hidden bg-muted", className)}
-      style={!showThumb ? { background: `linear-gradient(140deg, hsl(${hue} 45% 88%), hsl(${(hue + 40) % 360} 40% 80%))` } : undefined}
-    >
-      {showThumb ? (
+    <div className={cn("relative overflow-hidden bg-muted", className)}>
+      {mode === "picture" && (
         <img src={thumbnailUrl!} alt="" loading="lazy" onError={() => setThumbOk(false)} className="absolute inset-0 h-full w-full object-cover object-top" />
-      ) : (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 dark:brightness-[.55]">
-          {faviconUrl && favOk ? (
-            <img src={faviconUrl} alt="" onError={() => setFavOk(false)} className="h-10 w-10 rounded-xl bg-white/70 p-1.5 shadow-sm" />
-          ) : (
-            <span className="font-display text-4xl font-semibold text-[hsl(204_42%_14%/.55)]">{letter}</span>
-          )}
-          {pending && (
-            <span className="flex max-w-[85%] items-center gap-1 truncate rounded-full bg-white/55 px-2 py-0.5 text-[10px] font-medium text-[hsl(204_42%_14%/.7)]">
-              <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-[hsl(204_42%_14%/.5)]" />
-              <span className="truncate">{domain}</span>
-            </span>
-          )}
+      )}
+      {mode === "soft" && (
+        <>
+          <img src={thumbnailUrl!} alt="" loading="lazy" onError={() => setThumbOk(false)} className="absolute inset-0 h-full w-full scale-125 object-cover object-top blur-xl saturate-150" />
+          <div className="absolute inset-0 bg-card/35" />
+          <div className="absolute inset-0 flex items-center justify-center">
+            {faviconUrl && favOk ? (
+              <img src={faviconUrl} alt="" onError={() => setFavOk(false)} className="h-10 w-10 rounded-xl bg-white/80 p-1.5 shadow-md" />
+            ) : (
+              <span className="font-display text-3xl font-semibold text-white drop-shadow">{letter}</span>
+            )}
+          </div>
+        </>
+      )}
+      {mode === "minimal" && <img src={minimal} alt="" className="absolute inset-0 h-full w-full object-cover object-top" draggable={false} />}
+      {pending && (
+        <div className="absolute inset-0 flex items-end justify-center pb-2">
+          <span className="flex max-w-[85%] items-center gap-1 truncate rounded-full bg-card/80 px-2 py-0.5 text-[10px] font-medium text-muted-foreground shadow-sm backdrop-blur">
+            <span className="h-1.5 w-1.5 shrink-0 animate-pulse rounded-full bg-primary" />
+            <span className="truncate">{domain}</span>
+          </span>
         </div>
       )}
     </div>
   );
+}
+
+export type DialStyle = "classic" | "reveal" | "badge" | "logo" | "flip" | "spotlight";
+
+export const DIAL_STYLES: Array<{ id: DialStyle; label: string; hint: string }> = [
+  { id: "flip", label: "Flip card", hint: "Logo, colour and name up front; flips to the page picture on hover." },
+  { id: "logo", label: "Logo first", hint: "The site's logo on its own colour; the picture shows on hover." },
+  { id: "badge", label: "Corner badge", hint: "Page picture with a logo badge that grows on hover." },
+  { id: "reveal", label: "Hover reveal", hint: "Page picture; the logo appears over it on hover." },
+  { id: "spotlight", label: "Spotlight", hint: "Logo tiles; hovering one dims the rest and shows its picture." },
+  { id: "classic", label: "Classic", hint: "The page picture only." },
+];
+
+/** A stable colour for a site: the colour Cove read from the page, else one derived from the domain. */
+function brandColor(siteColor: string | null | undefined, domain: string): string {
+  if (siteColor && /^#[0-9a-f]{6}$/i.test(siteColor)) return siteColor;
+  let h = 0;
+  for (const c of domain) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return `hsl(${h % 360} 55% 45%)`;
+}
+
+function inkFor(bg: string): string {
+  if (!bg.startsWith("#")) return "#fff";
+  const n = parseInt(bg.slice(1), 16);
+  const lum = (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
+  return lum > 0.62 ? "#111" : "#fff";
+}
+
+function Logo({ url, title, domain, className }: { url?: string | null; title: string; domain: string; className?: string }) {
+  const [ok, setOk] = useState(true);
+  const letter = (title || domain || "?").trim().charAt(0).toUpperCase();
+  return (
+    <span className={cn("flex items-center justify-center overflow-hidden rounded-[22%] bg-white shadow-md", className)}>
+      {url && ok
+        ? <img src={url} alt="" onError={() => setOk(false)} className="h-[70%] w-[70%] object-contain" draggable={false} />
+        : <span className="font-display text-[1.4em] font-semibold text-neutral-800">{letter}</span>}
+    </span>
+  );
+}
+
+type ThumbProps = Parameters<typeof Thumb>[0];
+
+/**
+ * A home tile's face in the chosen dial style. Every style keeps the page picture
+ * reachable (most on hover) and adds the site's logo and colour so tiles are easy to tell apart.
+ * Expects a `group` ancestor for hover states.
+ */
+export function DialFace({ style, ...p }: ThumbProps & { style: DialStyle }) {
+  const bg = brandColor(p.siteColor, p.domain);
+  const ink = inkFor(bg);
+  const picture = <Thumb {...p} className="absolute inset-0" />;
+  const shell = (children: ReactNode, extra?: string) => (
+    <div className={cn("relative overflow-hidden", p.className, extra)} data-dial-style={style}>{children}</div>
+  );
+
+  switch (style) {
+    case "classic":
+      return <Thumb {...p} />;
+    case "reveal":
+      return shell(<>
+        <div className="absolute inset-0 transition duration-300 group-hover:scale-105 group-hover:blur-sm group-hover:brightness-75">{picture}</div>
+        <div className="absolute inset-0 flex items-center justify-center opacity-0 transition duration-300 group-hover:opacity-100">
+          <Logo url={p.faviconUrl} title={p.title} domain={p.domain} className="h-14 w-14 scale-75 transition-transform duration-300 group-hover:scale-100" />
+        </div>
+      </>);
+    case "badge":
+      return shell(<>
+        {picture}
+        <div className="pointer-events-none absolute inset-0 transition-opacity duration-300 opacity-0 group-hover:opacity-100" style={{ background: bg }} />
+        <div className="pointer-events-none absolute bottom-2 left-2 flex h-9 w-9 items-center justify-center rounded-xl shadow-md transition-all duration-300 group-hover:bottom-1/2 group-hover:left-1/2 group-hover:h-16 group-hover:w-16 group-hover:-translate-x-1/2 group-hover:translate-y-1/2" style={{ background: bg }}>
+          <Logo url={p.faviconUrl} title={p.title} domain={p.domain} className="h-[78%] w-[78%]" />
+        </div>
+      </>);
+    case "logo":
+      return shell(<>
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2" style={{ background: `linear-gradient(145deg, ${bg}, color-mix(in srgb, ${bg} 70%, #000))`, color: ink }}>
+          <Logo url={p.faviconUrl} title={p.title} domain={p.domain} className="h-12 w-12" />
+          <span className="max-w-[90%] truncate text-[11px] font-medium opacity-85">{p.domain}</span>
+        </div>
+        <div className="absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100">{picture}</div>
+      </>);
+    case "spotlight":
+      return shell(<>
+        <div className="absolute inset-0 flex items-center justify-center" style={{ background: `radial-gradient(circle at 50% 45%, color-mix(in srgb, ${bg} 55%, transparent), hsl(var(--card)) 75%)` }}>
+          <Logo url={p.faviconUrl} title={p.title} domain={p.domain} className="h-14 w-14" />
+        </div>
+        <div className="absolute inset-0 opacity-0 transition-opacity delay-150 duration-300 group-hover:opacity-100">{picture}</div>
+      </>, "dial-spotlight");
+    case "flip":
+    default:
+      return shell(
+        <div className="absolute inset-0 transition-transform duration-500 [transform-style:preserve-3d] group-hover:[transform:rotateY(180deg)] motion-reduce:transition-none">
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-card [backface-visibility:hidden]">
+            <div className="absolute inset-x-0 top-0 h-1.5" style={{ background: bg }} />
+            <div className="absolute inset-0 opacity-[0.12]" style={{ background: bg }} />
+            <Logo url={p.faviconUrl} title={p.title} domain={p.domain} className="relative h-11 w-11" />
+            <span className="relative max-w-[90%] truncate text-[11px] font-medium text-muted-foreground">{p.domain}</span>
+          </div>
+          <div className="absolute inset-0 [backface-visibility:hidden] [transform:rotateY(180deg)]">{picture}</div>
+        </div>,
+        "[perspective:900px]",
+      );
+  }
 }
 
 export function Favicon({ url, domain, className }: { url?: string | null; domain: string; className?: string }) {

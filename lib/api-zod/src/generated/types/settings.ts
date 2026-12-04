@@ -8,14 +8,39 @@
 import type { AiStatus } from './aiStatus';
 import type { FocusSettings } from './focusSettings';
 import type { SettingsDensity } from './settingsDensity';
+import type { SettingsDialStyle } from './settingsDialStyle';
 import type { SettingsSortMode } from './settingsSortMode';
 import type { SettingsThemeMode } from './settingsThemeMode';
+import type { SettingsThumbStyle } from './settingsThumbStyle';
 import type { SettingsTileSize } from './settingsTileSize';
+import type { ThemeId } from './themeId';
 
 export interface Settings {
   /** IANA timezone used for Focus Mode schedules, e.g. "Asia/Kolkata" */
   timezone: string;
   themeMode: SettingsThemeMode;
+  themeId: ThemeId;
+  /**
+     * Hue the Custom theme is generated from
+     * @minimum 0
+     * @maximum 359
+     */
+  themeSeed: number;
+  /** In Auto mode, go dark between darkStart and darkEnd instead of following the OS */
+  themeSchedule: boolean;
+  /** HH:MM */
+  darkStart: string;
+  /** HH:MM */
+  darkEnd: string;
+  /** Switch to High Contrast when the OS asks for more contrast */
+  autoContrast: boolean;
+  /** Tint the tab favicon / app icon with the current theme */
+  matchIcon: boolean;
+  /** How tile pictures are drawn. minimal = text-free abstract preview, soft = blurred page picture, picture = the page picture as is */
+  thumbStyle: SettingsThumbStyle;
+  /** How home tiles look. classic = picture only, reveal = logo on hover, badge = corner logo that grows, logo = logo on site colour with picture on hover, flip = logo card that flips to the picture, spotlight = logo tile that dims the others on hover */
+  dialStyle: SettingsDialStyle;
+  /** "theme" uses the theme's own colour; otherwise an accent id or #hex override */
   accent: string;
   /**
      * Theme id or image URL used in light mode

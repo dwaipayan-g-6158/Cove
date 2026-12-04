@@ -67,7 +67,11 @@ button, input, select { font: inherit; color: inherit; }
 .label { display: block; font-size: 12.5px; font-weight: 600; margin: 14px 0 6px; }
 .hint { color: var(--muted); font-size: 12.5px; }
 .eyebrow { font: 600 10.5px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
-.mark { width: 28px; height: 28px; border-radius: 30%; display: block; }
+.mark { width: 28px; height: 28px; display: block; }
+:root { --ink-2: var(--muted); --primary-soft: hsl(184 62% 30% / .12); --page: transparent; }
+html { background: var(--page); }
+.brand span, .wordmark { font-weight: 650; letter-spacing: -0.045em; text-transform: lowercase; }
+:root[data-theme="contrast"] .glass { backdrop-filter: none; }
 .error { color: var(--danger); font-size: 12.5px; min-height: 18px; margin-top: 8px; }
 .ok { color: var(--primary); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

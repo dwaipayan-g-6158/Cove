@@ -55,6 +55,7 @@ export function serializeWorkspace(w: Workspace, groupCount: number) {
     name: w.name,
     icon: w.icon,
     color: w.color,
+    themeId: w.themeId ?? null,
     position: w.position,
     backgroundLight: w.backgroundLight,
     backgroundDark: w.backgroundDark,

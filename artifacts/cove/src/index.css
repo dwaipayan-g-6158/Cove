@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700&family=Geist:wght@300;400;500;600&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,500;12..96,600;12..96,700&family=Geist:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&display=swap');
 @layer theme, base, clerk, components, utilities;
 @import 'tailwindcss';
 @import 'tw-animate-css';
@@ -130,6 +130,14 @@
   --app-font-display: 'Bricolage Grotesque', 'Geist', sans-serif;
   --app-font-serif: 'Instrument Serif', Georgia, serif;
   --app-font-mono: 'Geist Mono', ui-monospace, monospace;
+  --app-font-hero: 'Instrument Serif', Georgia, serif;
+  --app-font-accent: 'Instrument Serif', Georgia, serif;
+  --hero-weight: 400;
+  --hero-tracking: -0.02em;
+  --hero-scale: 1.18;
+  --hero-em-style: italic;
+  --text-2: 200 26% 29%;
+  --tile-radius: 18px;
   --radius: 0.85rem;
   --shadow-2xs: 0 1px 0 0 hsl(200 40% 20% / 0.03);
   --shadow-xs: 0 1px 2px 0 hsl(200 40% 20% / 0.05);
@@ -230,6 +238,41 @@
   ::selection {
     background: hsl(var(--primary) / 0.22);
   }
+  /* Tailwind v4 resets buttons to `cursor: default`. Restore the hand
+     pointer on anything clickable; utilities (cursor-grabbing, etc.) still win. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"],
+  [role="menuitem"],
+  [role="menuitemcheckbox"],
+  [role="menuitemradio"],
+  [role="option"],
+  [role="switch"],
+  [role="checkbox"],
+  [role="radio"],
+  a[href],
+  summary,
+  label[for],
+  select,
+  input[type="checkbox"],
+  input[type="radio"],
+  input[type="file"],
+  input[type="color"],
+  input[type="range"],
+  input[type="submit"],
+  input[type="button"],
+  input[type="reset"] {
+    cursor: pointer;
+  }
+  :disabled,
+  [aria-disabled="true"],
+  [data-disabled] {
+    cursor: not-allowed;
+  }
+  html.cove-busy,
+  html.cove-busy * {
+    cursor: wait !important;
+  }
 }
 
 @layer components {
@@ -251,11 +294,50 @@
     font-family: var(--app-font-display);
     letter-spacing: -0.02em;
   }
+  /* The highlighted word in page titles ("Your cove"). Serif italic in Lagoon and Sakura,
+     the theme's hero face elsewhere. */
   .font-serif-i {
-    font-family: var(--app-font-serif);
-    font-style: italic;
+    font-family: var(--app-font-accent);
+    font-style: var(--hero-em-style);
     letter-spacing: -0.01em;
   }
+  /* Large greeting / page hero. Font, weight and size come from the theme. */
+  .font-hero {
+    font-family: var(--app-font-hero);
+    font-weight: var(--hero-weight);
+    letter-spacing: var(--hero-tracking);
+    line-height: 1.02;
+  }
+  .font-hero em {
+    font-style: var(--hero-em-style);
+    color: hsl(var(--primary));
+  }
+  .hero-size {
+    font-size: calc(2.15rem * var(--hero-scale));
+  }
+  @media (min-width: 768px) {
+    .hero-size { font-size: calc(2.6rem * var(--hero-scale)); }
+  }
+  .rounded-tile { border-radius: var(--tile-radius); }
+  .tile-shadow {
+    box-shadow: 0 1px 2px hsl(var(--foreground) / 0.05), 0 12px 32px -14px hsl(var(--foreground) / 0.22);
+  }
+  .dark .tile-shadow {
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.4), 0 16px 40px -14px rgb(0 0 0 / 0.65);
+  }
+  [data-theme='contrast'] .tile-shadow { box-shadow: none; }
+  [data-theme='contrast'] .grain::after { display: none; }
+  [data-theme='contrast'] .glass,
+  [data-theme='contrast'] .glass-strong { backdrop-filter: none; -webkit-backdrop-filter: none; border-color: hsl(var(--border)); }
+  /* Pill-shaped group tabs */
+  .chip {
+    display: inline-flex; align-items: center; gap: 0.5rem; white-space: nowrap;
+    border-radius: 999px; border: 1px solid hsl(var(--border)); padding: 0.4rem 0.9rem;
+    font-size: 0.8125rem; font-weight: 500; color: hsl(var(--text-2));
+    transition: background-color .15s, color .15s, border-color .15s;
+  }
+  .chip:hover { color: hsl(var(--foreground)); border-color: hsl(var(--foreground) / 0.25); }
+  .chip[data-active='true'] { background: hsl(var(--foreground)); color: hsl(var(--background)); border-color: transparent; }
   .eyebrow {
     font-family: var(--app-font-mono);
     font-size: 0.68rem;
@@ -312,6 +394,13 @@
 }
 .pop-in { animation: pop-in 0.42s cubic-bezier(.2,.9,.3,1.2); }
 
+/* Theme switches cross-fade (View Transitions API, where supported). */
+::view-transition-old(root),
+::view-transition-new(root) { animation-duration: 0.35s; animation-timing-function: cubic-bezier(.2,.8,.2,1); }
+@media (prefers-reduced-motion: reduce) {
+  .drift { animation: none; }
+}
+
 /* Clerk pseudo-states */
 .cl-formFieldInput::placeholder { color: hsl(var(--muted-foreground)); opacity: 1; }
 .cl-formButtonPrimary:hover { filter: brightness(1.06); }
@@ -356,3 +445,6 @@
   .dial-grid.is-compact { gap: 0.65rem; }
   .dial-list { display: flex; flex-direction: column; gap: 0.35rem; }
 }
+ 
+/* Spotlight tile style: hovering one tile dims the others. */ 
+.dial-grid:has(.dial-spotlight:hover) .dial-cell:not(:hover) { opacity: .4; filter: saturate(.6); transition: opacity .25s, filter .25s; }

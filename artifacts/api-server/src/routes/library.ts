@@ -1,10 +1,9 @@
 import { Router, type IRouter } from "express";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { activityTable, collectionItemsTable, collectionsTable, db, dialsTable, groupsTable, type Dial } from "@workspace/db";
-import { ListActivityQueryParams, RenameTagBody, SearchDialsQueryParams } from "@workspace/api-zod";
+import { ListActivityQueryParams, RenameTagBody } from "@workspace/api-zod";
 import { cleanTags, unlockTokenOf, validate } from "../lib/http";
 import { hiddenGroupIds, serializeDials, visibleDialFilter } from "../lib/library";
-import { parseQuery, rankDials } from "../lib/search";
 import { uid } from "../middlewares/auth";
 
 const router: IRouter = Router();
@@ -28,29 +27,6 @@ function countBy<T>(items: T[], key: (t: T) => string | string[] | null | undefi
   }
   return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([value, count]) => ({ value, count }));
 }
-
-router.get("/search", async (req, res) => {
-  const q = validate(SearchDialsQueryParams, req.query, res);
-  if (!q) return;
-  const userId = uid(req);
-  const { dials } = await loadVisibleDials(userId, unlockTokenOf(req));
-  const parsed = parseQuery(q.q);
-  let groupIds: number[] | null = null;
-  if (parsed.group) {
-    const groups = await db.select({ id: groupsTable.id, name: groupsTable.name }).from(groupsTable).where(eq(groupsTable.userId, userId));
-    const needle = parsed.group.toLowerCase();
-    const exact = groups.filter((g) => g.name.toLowerCase() === needle);
-    groupIds = (exact.length ? exact : groups.filter((g) => g.name.toLowerCase().includes(needle))).map((g) => g.id);
-  }
-  const ranked = rankDials(dials, parsed, groupIds).slice(0, q.limit ?? 20);
-  const serialized = await serializeDials(ranked.map((r) => r.dial));
-  res.json({
-    query: q.q,
-    text: parsed.text,
-    filters: parsed.filters,
-    results: ranked.map((r, i) => ({ dial: serialized[i]!, score: r.score, matchedOn: r.matchedOn })),
-  });
-});
 
 router.get("/library/facets", async (req, res) => {
   const userId = uid(req);

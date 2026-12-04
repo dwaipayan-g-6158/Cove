@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cove · Connect</title>
+  <style>
+    :root {
+      --ink: hsl(204 42% 14%);
+      --muted: hsl(204 16% 38%);
+      --line: hsl(204 24% 84%);
+      --bg: hsl(36 40% 97%);
+      --primary: hsl(184 62% 30%);
+      --primary-ink: hsl(36 40% 98%);
+      --warn: hsl(18 72% 48%);
+      --ok: hsl(150 50% 32%);
+      color-scheme: light dark;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --ink: hsl(190 30% 92%);
+        --muted: hsl(198 14% 66%);
+        --line: hsl(204 24% 26%);
+        --bg: hsl(206 36% 11%);
+        --primary: hsl(176 52% 56%);
+        --primary-ink: hsl(204 42% 10%);
+        --warn: hsl(18 80% 64%);
+        --ok: hsl(150 50% 60%);
+      }
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      font: 14px/1.5 "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      color: var(--ink); background: var(--bg);
+      display: flex; flex-direction: column; padding: 24px; gap: 12px;
+      user-select: none; -webkit-user-select: none;
+    }
+    .mark { width: 40px; height: 40px; }
+    h1 { font-size: 18px; margin: 0; }
+    p { margin: 0; color: var(--muted); }
+    .origin {
+      font: 600 15px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; color: var(--ink);
+      word-break: break-all; user-select: text; -webkit-user-select: text;
+    }
+    .note { font-size: 12px; }
+    .status { min-height: 20px; font-size: 13px; }
+    .status.error { color: var(--warn); }
+    .status.ok { color: var(--ok); }
+    .row { display: flex; gap: 8px; margin-top: auto; }
+    button {
+      flex: 1; height: 38px; border-radius: 10px; border: 1px solid var(--line);
+      background: transparent; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer;
+    }
+    button.primary { background: var(--primary); color: var(--primary-ink); border-color: transparent; }
+    button:disabled { opacity: .5; cursor: default; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <svg class="mark" viewBox="0 0 100 100" aria-hidden="true">
+    <defs>
+      <linearGradient id="g" x1="15" y1="0" x2="85" y2="100" gradientUnits="userSpaceOnUse"><stop stop-color="#1E8F93"/><stop offset="1" stop-color="#0B4A5A"/></linearGradient>
+      <clipPath id="c"><path d="M50 0C9.8 0 0 9.8 0 50s9.8 50 50 50 50-9.8 50-50S90.2 0 50 0Z"/></clipPath>
+    </defs>
+    <g clip-path="url(#c)"><rect width="100" height="100" fill="url(#g)"/></g>
+    <svg x="19" y="19" width="62" height="62" viewBox="0 0 100 100">
+      <path d="M71.2 31.4A28 28 0 1 0 71.2 68.6" fill="none" stroke="#FFFFFF" stroke-width="14.5" stroke-linecap="round"/>
+      <circle cx="55" cy="50" r="9.5" fill="#FFB088"/>
+    </svg>
+  </svg>
+
+  <section id="ask">
+    <h1>Connect the tray app?</h1>
+    <p style="margin: 4px 0 10px">Cove in your browser wants Search and Jump to use:</p>
+    <div class="origin" id="origin">…</div>
+    <p class="note" id="replace" hidden style="margin-top: 10px"></p>
+    <p class="note" style="margin-top: 10px">Only approve if you just clicked <b>Connect to tray app</b> in Cove.</p>
+  </section>
+
+  <section id="none" hidden>
+    <h1>Nothing to connect</h1>
+    <p>This request has expired. Click <b>Connect to tray app</b> in Cove's Settings again.</p>
+  </section>
+
+  <div id="status" class="status" role="status" aria-live="polite"></div>
+  <div class="row">
+    <button type="button" id="decline">Don't connect</button>
+    <button type="button" id="approve" class="primary">Connect</button>
+  </div>
+
+  <script>
+    // Not named `ipc`: Tauri's injected scripts already define a global `ipc`.
+    const bridge = window.__TAURI_INTERNALS__;
+    const $ = (id) => document.getElementById(id);
+    const host = (origin) => origin.replace(/^https?:\/\//, "");
+
+    function setStatus(text, kind) {
+      $("status").textContent = text || "";
+      $("status").className = "status" + (kind ? " " + kind : "");
+    }
+    const close = () => bridge.invoke("close_connect_window").catch(() => window.close());
+
+    async function resolve(approve) {
+      $("approve").disabled = true;
+      $("decline").disabled = true;
+      try {
+        const origin = await bridge.invoke("resolve_connect", { approve });
+        if (!origin) { close(); return; }
+        const cfg = await bridge.invoke("get_config").catch(() => null);
+        setStatus("Connected. Press " + (cfg ? cfg.shortcutLabel : "your shortcut") + " anywhere to search.", "ok");
+        setTimeout(close, 1400);
+      } catch (err) {
+        setStatus(typeof err === "string" ? err : "Couldn't connect.", "error");
+        hasRequest = false;
+        $("decline").disabled = false;
+        $("decline").textContent = "Close";
+      }
+    }
+
+    let hasRequest = false;
+    const decline = () => (hasRequest ? resolve(false) : close());
+    $("approve").addEventListener("click", () => resolve(true));
+    $("decline").addEventListener("click", decline);
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") decline(); });
+
+    (async () => {
+      if (!bridge) return;
+      const pending = await bridge.invoke("get_pending_connect").catch(() => null);
+      if (!pending) {
+        $("ask").hidden = true;
+        $("none").hidden = false;
+        $("approve").hidden = true;
+        $("decline").textContent = "Close";
+        return;
+      }
+      hasRequest = true;
+      $("origin").textContent = pending.origin;
+      if (pending.current && pending.current !== pending.origin) {
+        $("replace").textContent = "This replaces " + host(pending.current) + ".";
+        $("replace").hidden = false;
+      }
+      $("approve").focus();
+    })();
+  </script>
+</body>
+</html>

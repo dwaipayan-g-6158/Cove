@@ -8,7 +8,25 @@ import {
   index,
   uniqueIndex,
   primaryKey,
+  real,
+  jsonb,
 } from "drizzle-orm/pg-core";
+
+export type SiteBlockKind = "nav" | "side" | "hero" | "img" | "btn" | "head" | "text";
+/** One part of a page's first screen. x/y/w/h are percentages of the viewport (0-100). */
+export interface SiteBlock {
+  k: SiteBlockKind;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  c: string | null;
+}
+export interface SiteLayoutData {
+  v: 1;
+  bg: string | null;
+  blocks: SiteBlock[];
+}
 import { usersTable } from "./users";
 
 // Workspaces ("Work", "Personal") each hold their own groups and wallpaper.
@@ -22,6 +40,8 @@ export const workspacesTable = pgTable(
     name: text("name").notNull(),
     icon: text("icon"),
     color: text("color"),
+    // Optional theme override while this workspace is active (null = the user's main theme).
+    themeId: text("theme_id"),
     position: integer("position").notNull().default(0),
     backgroundLight: text("background_light"),
     backgroundDark: text("background_dark"),
@@ -79,6 +99,12 @@ export const dialsTable = pgTable(
     faviconUrl: text("favicon_url"),
     thumbnailUrl: text("thumbnail_url"),
     thumbnailSource: text("thumbnail_source").notNull().default("none"),
+    // The site's own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background.
+    siteColor: text("site_color"),
+    // Whether the page itself is dark, when known (from the rendered background or color-scheme).
+    siteDark: boolean("site_dark"),
+    // Where the main parts of the page sit (numbers and #rrggbb only), for minimal tile pictures.
+    siteLayout: jsonb("site_layout").$type<SiteLayoutData>(),
     category: text("category"),
     contentType: text("content_type"),
     tags: text("tags").array().notNull().default([]),
@@ -93,6 +119,8 @@ export const dialsTable = pgTable(
     healthNote: text("health_note"),
     enrichmentStatus: text("enrichment_status").notNull().default("pending"),
     pageText: text("page_text"),
+    // Detected page language (ISO 639-1, e.g. "en", "zh"), when known.
+    lang: text("lang"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
@@ -144,4 +172,69 @@ export const collectionItemsTable = pgTable(
     addedAt: timestamp("added_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.collectionId, t.dialId] }), index("collection_items_dial_idx").on(t.dialId)],
+);
+
+// Search index: each dial's text split into passages (ord 0 is a title/notes summary).
+// `embedding` is filled only when an embeddings provider is configured.
+export const dialPassagesTable = pgTable(
+  "dial_passages",
+  {
+    id: serial("id").primaryKey(),
+    dialId: integer("dial_id")
+      .notNull()
+      .references(() => dialsTable.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => usersTable.id, { onDelete: "cascade" }),
+    ord: integer("ord").notNull(),
+    heading: text("heading"),
+    text: text("text").notNull(),
+    charStart: integer("char_start").notNull().default(-1),
+    embedding: real("embedding").array(),
+  },
+  (t) => [index("dial_passages_dial_idx").on(t.dialId), index("dial_passages_user_idx").on(t.userId)],
+);
+
+export type DialPassage = typeof dialPassagesTable.$inferSelect;
+
+export const searchHistoryTable = pgTable(
+  "search_history",
+  {
+    id: serial("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => usersTable.id, { onDelete: "cascade" }),
+    query: text("query").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("search_history_user_idx").on(t.userId, t.createdAt)],
+);
+
+// "Pin this result" for a query (matched on the lower-cased, trimmed query).
+export const searchPinsTable = pgTable(
+  "search_pins",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => usersTable.id, { onDelete: "cascade" }),
+    queryNorm: text("query_norm").notNull(),
+    dialId: integer("dial_id")
+      .notNull()
+      .references(() => dialsTable.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.queryNorm, t.dialId] })],
+);
+
+// "Never show this domain" in search.
+export const searchBlockedDomainsTable = pgTable(
+  "search_blocked_domains",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => usersTable.id, { onDelete: "cascade" }),
+    domain: text("domain").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.domain] })],
 );

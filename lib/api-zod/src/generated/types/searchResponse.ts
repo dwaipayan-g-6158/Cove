@@ -7,6 +7,7 @@
  */
 import type { SearchFilter } from './searchFilter';
 import type { SearchResult } from './searchResult';
+import type { SearchWiden } from './searchWiden';
 
 export interface SearchResponse {
   query: string;
@@ -14,4 +15,8 @@ export interface SearchResponse {
   text: string;
   filters: SearchFilter[];
   results: SearchResult[];
+  /** Whether meaning-based matching took part */
+  semantic: boolean;
+  /** Looser versions of the query, offered when there are few results */
+  widen: SearchWiden[];
 }

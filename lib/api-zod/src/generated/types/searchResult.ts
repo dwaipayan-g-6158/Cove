@@ -6,9 +6,13 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { Dial } from './dial';
+import type { SearchPassage } from './searchPassage';
 
 export interface SearchResult {
   dial: Dial;
   score: number;
   matchedOn: string[];
+  passage: SearchPassage | null;
+  /** Pinned to the top for this query */
+  searchPinned: boolean;
 }

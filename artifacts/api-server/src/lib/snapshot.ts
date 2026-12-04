@@ -11,8 +11,10 @@ import {
   type RestorePointRow,
 } from "@workspace/db";
 import { getSettingsRow } from "./settings";
+import { cleanLayout } from "./layout";
 import { listWorkspaceRows } from "./workspaces";
 import { canonicalUrl } from "./urls";
+import { normalizeHex } from "./color";
 import { logger } from "./logger";
 
 export interface SnapshotWorkspace {
@@ -20,6 +22,7 @@ export interface SnapshotWorkspace {
   name: string;
   icon: string | null;
   color: string | null;
+  themeId?: string | null;
   position: number;
   backgroundLight: string | null;
   backgroundDark: string | null;
@@ -52,6 +55,9 @@ export interface SnapshotDial {
   faviconUrl: string | null;
   thumbnailUrl: string | null;
   thumbnailSource: string;
+  siteColor?: string | null;
+  siteDark?: boolean | null;
+  siteLayout?: unknown;
   category: string | null;
   contentType: string | null;
   tags: string[];
@@ -116,6 +122,7 @@ export async function buildSnapshot(userId: string, opts: { forExport?: boolean 
       name: w.name,
       icon: w.icon,
       color: w.color,
+      themeId: w.themeId,
       position: w.position,
       backgroundLight: w.backgroundLight,
       backgroundDark: w.backgroundDark,
@@ -144,6 +151,9 @@ export async function buildSnapshot(userId: string, opts: { forExport?: boolean 
       faviconUrl: d.faviconUrl,
       thumbnailUrl: d.thumbnailUrl,
       thumbnailSource: d.thumbnailSource,
+      siteColor: d.siteColor,
+      siteDark: d.siteDark,
+      siteLayout: d.siteLayout,
       category: d.category,
       contentType: d.contentType,
       tags: d.tags,
@@ -248,7 +258,7 @@ export async function applySnapshot(userId: string, snap: Snapshot): Promise<num
       : [{ ref: -1, name: "Personal", icon: "lucide:house", color: null, position: 0, backgroundLight: null, backgroundDark: null, autoStart: null, autoEnd: null, autoDays: [1, 2, 3, 4, 5] }];
     for (const w of wsList) {
       const { ref, ...vals } = w;
-      const [row] = await tx.insert(workspacesTable).values({ userId, ...vals }).returning({ id: workspacesTable.id });
+      const [row] = await tx.insert(workspacesTable).values({ userId, ...vals, themeId: vals.themeId ?? null }).returning({ id: workspacesTable.id });
       wsMap.set(ref, row!.id);
     }
     const firstWs = wsMap.values().next().value!;
@@ -299,6 +309,10 @@ export async function applySnapshot(userId: string, snap: Snapshot): Promise<num
             faviconUrl: d.faviconUrl,
             thumbnailUrl: d.thumbnailUrl,
             thumbnailSource: d.thumbnailSource,
+            // Restore points and exports are user-supplied JSON: only a plain #rrggbb / boolean survives.
+            siteColor: normalizeHex(d.siteColor),
+            siteDark: typeof d.siteDark === "boolean" ? d.siteDark : null,
+            siteLayout: cleanLayout(d.siteLayout),
             category: d.category,
             contentType: d.contentType,
             tags: d.tags,

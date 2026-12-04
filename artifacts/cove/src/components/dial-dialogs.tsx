@@ -122,6 +122,14 @@ export function AddDialDialog({ open, onOpenChange, groupId }: { open: boolean; 
     });
   }, [dUrl]);
 
+  // Show a busy cursor everywhere (including over the disabled button and dialog) while saving.
+  const saving = create.isPending || bulkM.isPending;
+  useEffect(() => {
+    if (!saving) return;
+    document.documentElement.classList.add("cove-busy");
+    return () => document.documentElement.classList.remove("cove-busy");
+  }, [saving]);
+
   const submit = () => {
     if (!url.trim()) return;
     create.mutate({ data: { url: normalize(url), title: title.trim() || undefined, groupId } }, {
@@ -147,7 +155,7 @@ export function AddDialDialog({ open, onOpenChange, groupId }: { open: boolean; 
           <DialogTitle className="font-display text-xl">Save a link</DialogTitle>
           <DialogDescription>Just the address. Cove fetches the picture, tags and category for you.</DialogDescription>
         </DialogHeader>
-        <Tabs defaultValue="one">
+        <Tabs defaultValue="one" className="min-w-0">
           <TabsList className="mb-3 rounded-xl">
             <TabsTrigger value="one" data-testid="tab-add-one">One link</TabsTrigger>
             <TabsTrigger value="many" data-testid="tab-add-many">Paste many</TabsTrigger>
@@ -165,9 +173,9 @@ export function AddDialDialog({ open, onOpenChange, groupId }: { open: boolean; 
             {preview && !previewM.isPending && (
               <div className="flex gap-3 rounded-2xl border bg-card/70 p-3">
                 <Thumb thumbnailUrl={preview.imageUrl} faviconUrl={preview.faviconUrl} title={preview.title ?? preview.domain} domain={preview.domain} className="h-16 w-24 shrink-0 rounded-xl" />
-                <div className="min-w-0 text-sm">
+                <div className="min-w-0 flex-1 text-sm">
                   <div className="truncate font-medium">{preview.title ?? preview.domain}</div>
-                  <div className="line-clamp-2 text-xs text-muted-foreground">{preview.description ?? preview.finalUrl}</div>
+                  <div className="line-clamp-2 break-words text-xs text-muted-foreground">{preview.description ?? preview.finalUrl}</div>
                   {!preview.reachable && <div className="mt-1 text-xs text-dawn">We couldn't reach it right now, you can still save it.</div>}
                 </div>
               </div>
@@ -178,7 +186,7 @@ export function AddDialDialog({ open, onOpenChange, groupId }: { open: boolean; 
               </div>
             )}
             <DialogFooter>
-              <Button onClick={submit} disabled={!url.trim() || create.isPending} data-testid="button-save-dial">
+              <Button onClick={submit} disabled={!url.trim() || create.isPending} aria-busy={create.isPending} className={create.isPending ? "disabled:pointer-events-auto cursor-wait" : undefined} data-testid="button-save-dial">
                 {create.isPending ? <Icon icon="lucide:loader-circle" className="animate-spin" /> : <Icon icon="lucide:plus" />}Save
               </Button>
             </DialogFooter>
@@ -187,7 +195,7 @@ export function AddDialDialog({ open, onOpenChange, groupId }: { open: boolean; 
             <Textarea value={bulk} onChange={(e) => setBulk(e.target.value)} rows={8} placeholder={"One per line, or separated by spaces\nnews.ycombinator.com\ngithub.com/trending"} className="font-mono text-xs" data-testid="input-bulk-urls" />
             <DialogFooter className="items-center">
               <span className="mr-auto text-xs text-muted-foreground">{urls.length} links detected</span>
-              <Button onClick={submitBulk} disabled={!urls.length || bulkM.isPending} data-testid="button-save-bulk">
+              <Button onClick={submitBulk} disabled={!urls.length || bulkM.isPending} aria-busy={bulkM.isPending} className={bulkM.isPending ? "disabled:pointer-events-auto cursor-wait" : undefined} data-testid="button-save-bulk">
                 {bulkM.isPending && <Icon icon="lucide:loader-circle" className="animate-spin" />}Save {urls.length || ""}
               </Button>
             </DialogFooter>
@@ -309,7 +317,7 @@ export function DialDrawer({ id, onOpenChange }: { id: number | null; onOpenChan
           <div className="space-y-3 p-6"><div className="shimmer aspect-[16/10] rounded-2xl bg-muted" /><div className="shimmer h-6 w-2/3 rounded bg-muted" /></div>
         ) : (
           <div>
-            <Thumb thumbnailUrl={dial.thumbnailUrl} faviconUrl={dial.faviconUrl} title={dial.title} domain={dial.domain} pending={dial.enrichmentStatus === "pending" || dial.enrichmentStatus === "processing"} className="aspect-[16/10] w-full" />
+            <Thumb thumbnailUrl={dial.thumbnailUrl} faviconUrl={dial.faviconUrl} title={dial.title} domain={dial.domain} contentType={dial.contentType} source={dial.thumbnailSource} siteColor={dial.siteColor} siteDark={dial.siteDark} url={dial.url} siteLayout={dial.siteLayout} pending={dial.enrichmentStatus === "pending" || dial.enrichmentStatus === "processing"} className="aspect-[16/10] w-full" />
             <div className="space-y-5 p-6">
               <div>
                 <div className="flex items-center gap-2 text-xs text-muted-foreground"><Favicon url={dial.faviconUrl} domain={dial.domain} />{dial.domain}</div>

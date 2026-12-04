@@ -2,12 +2,14 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon } from "@iconify/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { useClerk, useUser } from "@clerk/react";
+import { useAccount, useSignOut } from "@/lib/auth";
 import {
   useUpdateSettings, getGetSettingsQueryKey, useSetAiKey, useDeleteAiKey, useTestAiKey, useListFocusCategories, useGetFocusBlocklist,
   getGetFocusBlocklistQueryKey, useListApiTokens, getListApiTokensQueryKey, useCreateApiToken, useRevokeApiToken, useListInvites,
   getListInvitesQueryKey, useCreateInvite, useRevokeInvite, useListGroups, useUpdateWorkspace, useDeleteWorkspace, getListWorkspacesQueryKey,
   type Settings, type SettingsUpdate, type Workspace, type WorkspaceList, type WorkspaceUpdate,
+  useGetSearchStatus, useListBlockedDomains, getListBlockedDomainsQueryKey, unblockSearchDomain, clearSearchHistory,
+  useRefreshDialLayouts,
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,16 +18,21 @@ import { Switch } from "@/components/ui/switch";
 import { Slider } from "@/components/ui/slider";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Confirm, Pill, RowSkeletons } from "@/components/common";
+import { Confirm, CoveMark, DIAL_STYLES, JobProgress, PageHeader, Pill, RowSkeletons, isJobActive, useJobPoll, type DialStyle } from "@/components/common";
+import { MODES, ThemeSwatch } from "@/components/theme-switcher";
 import { useAppearance, loadFont } from "@/lib/appearance";
+import { BRAND_ICON, THEMES, contrastRatio, getTheme, mix, themeFromSeed, type Mode, type Theme, type ThemeId } from "@/lib/themes";
 import { ACCENTS, BASE, BG_PRESETS, FONTS, ago, copyText, errMessage, useHiddenGroups } from "@/lib/cove";
-import { isDesktop, setSpotlightShortcut, getSpotlightShortcut } from "@/lib/desktop";
+import {
+  isDesktop, setSpotlightShortcut, getSpotlightShortcut, pauseSpotlightShortcut, prettyShortcut, shortcutFromEvent,
+  findTrayApp, connectTrayApp, disconnectTrayApp, type TrayApp,
+} from "@/lib/desktop";
 import { cn } from "@/lib/utils";
 import { WORKSPACE_ICONS, useWorkspaces } from "@/lib/workspaces";
 import { NewWorkspaceDialog } from "@/components/workspace-switcher";
 
 const SECTIONS = [
-  ["appearance", "Appearance", "lucide:palette"], ["layout", "Layout", "lucide:layout-grid"], ["workspaces", "Workspaces", "lucide:layers-2"], ["spotlight", "Spotlight & desktop", "lucide:command"],
+  ["appearance", "Appearance", "lucide:palette"], ["layout", "Layout", "lucide:layout-grid"], ["workspaces", "Workspaces", "lucide:layers-2"], ["spotlight", "Spotlight & desktop", "lucide:command"], ["search", "Search", "lucide:search"],
   ["device", "This device", "lucide:monitor-smartphone"], ["ai", "AI", "lucide:sparkles"], ["focus", "Focus mode", "lucide:target"],
   ["tokens", "Extension & tokens", "lucide:puzzle"], ["invites", "Invites", "lucide:mail-plus"], ["account", "Account", "lucide:user-round"],
 ] as const;
@@ -50,8 +57,135 @@ function Row({ label, hint, children }: { label: string; hint?: ReactNode; child
 }
 function Seg<T extends string>({ value, options, onChange, testid }: { value: T; options: [T, string][]; onChange: (v: T) => void; testid: string }) {
   return (
-    <div className="inline-flex rounded-xl bg-muted/70 p-1">
+    <div className="inline-flex max-w-full flex-wrap rounded-xl bg-muted/70 p-1">
       {options.map(([v, l]) => <button key={v} onClick={() => onChange(v)} className={cn("rounded-lg px-3 py-1.5 text-sm transition", value === v ? "bg-card font-medium shadow-sm" : "text-muted-foreground hover:text-foreground")} data-testid={`${testid}-${v}`}>{l}</button>)}
+    </div>
+  );
+}
+
+/** Miniature of the Cove layout drawn in a theme's colours. */
+function ThemePreview({ t, mode, active }: { t: Theme; mode: Mode; active: boolean }) {
+  const k = t[mode];
+  const line = mix(k.bg, k.text, t.id === "contrast" ? 0.6 : 0.12);
+  return (
+    <div className={cn("relative h-[112px] overflow-hidden rounded-2xl transition", active ? "ring-2 ring-primary ring-offset-2 ring-offset-card" : "ring-1 ring-border")} style={{ background: k.bg }}>
+      <div className="absolute inset-0" style={{ background: k.wash }} />
+      <div className="relative flex h-full">
+        <div className="flex w-[34%] flex-col gap-1.5 p-2.5" style={{ borderRight: `1px solid ${line}` }}>
+          <div className="mb-1 flex items-center gap-1"><CoveMark size={11} palette={t.icon} /><span className="h-1.5 w-7 rounded-full" style={{ background: k.text, opacity: 0.8 }} /></div>
+          <span className="h-2.5 rounded" style={{ background: k.primary, opacity: 0.18 }} />
+          {[1, 2, 3, 4].map((i) => <span key={i} className="h-1.5 rounded-full" style={{ background: k.muted, opacity: 0.35, width: `${85 - i * 9}%` }} />)}
+        </div>
+        <div className="flex-1 p-2.5">
+          <div className="h-2.5 w-3/5 rounded-full" style={{ background: k.text, opacity: 0.85 }} />
+          <div className="mt-2 grid grid-cols-3 gap-1.5">
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <div key={i} className="h-[26px] overflow-hidden" style={{ borderRadius: Math.max(3, t.radius / 4), background: k.surface, border: `1px solid ${line}` }}>
+                <div className="h-1/2" style={{ background: i === 1 ? k.primary : i === 4 ? k.accent : k.surface2, opacity: i === 1 || i === 4 ? 0.85 : 1 }} />
+              </div>
+            ))}
+          </div>
+          <div className="mt-2 flex justify-end"><span className="h-3 w-9 rounded-full" style={{ background: k.primary }} /></div>
+        </div>
+      </div>
+      {active && <span className="absolute right-2 top-2 grid h-5 w-5 place-items-center rounded-full bg-primary text-primary-foreground"><Icon icon="lucide:check" className="h-3 w-3" /></span>}
+    </div>
+  );
+}
+
+const SEEDS = [186, 18, 145, 215, 268, 340, 45, 0];
+
+function ThemesPanel({ s, save }: { s: Settings; save: (p: SettingsUpdate) => void }) {
+  const { mode, theme, overrideReason } = useAppearance();
+  const [seed, setSeed] = useState(s.themeSeed);
+  useEffect(() => setSeed(s.themeSeed), [s.themeSeed]);
+  const all = [...THEMES, themeFromSeed(seed)];
+  const ratio = contrastRatio(theme[mode].text, theme[mode].bg);
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="text-sm font-medium">Theme</div>
+        <div className="inline-flex gap-0.5 rounded-full bg-muted p-1" role="radiogroup" aria-label="Light or dark">
+          {MODES.map(([v, label, icon]) => (
+            <button key={v} role="radio" aria-checked={s.themeMode === v} onClick={() => save({ themeMode: v })} className={cn("flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[13px] font-medium transition", s.themeMode === v ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")} data-testid={`seg-theme-${v}`}>
+              <Icon icon={icon} className="h-3.5 w-3.5" />{label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {overrideReason && (
+        <p className="rounded-xl bg-primary/10 px-3 py-2 text-xs text-muted-foreground">
+          {overrideReason === "contrast" ? "You're seeing High Contrast because your system asks for more contrast. Turn off “Respect Increase contrast” below to use your pick." : "The active workspace has its own theme. Change it under Workspaces."}
+        </p>
+      )}
+      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+        {all.map((t) => (
+          <button key={t.id} onClick={() => save({ themeId: t.id })} className="text-left" aria-pressed={s.themeId === t.id} data-testid={`theme-${t.id}`}>
+            {t.id === "custom" ? (
+              <div className={cn("relative grid h-[112px] place-items-center overflow-hidden rounded-2xl", s.themeId === "custom" ? "ring-2 ring-primary ring-offset-2 ring-offset-card" : "ring-1 ring-border")} style={{ background: "conic-gradient(from 200deg, #FF6B6B, #FFD93D, #6BCB77, #4D96FF, #9B5DE5, #FF6B6B)" }}>
+                <div className="absolute inset-[3px] grid place-items-center rounded-[13px] bg-card/85 backdrop-blur">
+                  <div className="text-center"><Icon icon="lucide:wand-2" className="mx-auto h-5 w-5 text-primary" /><div className="mt-1.5 text-xs font-semibold">From one colour</div></div>
+                </div>
+              </div>
+            ) : (
+              <ThemePreview t={t} mode={mode} active={s.themeId === t.id} />
+            )}
+            <div className="mt-2 px-0.5 text-[13px] font-semibold">{t.name}</div>
+            <div className="truncate px-0.5 text-[11.5px] text-muted-foreground">{t.id === "custom" ? "Material-style dynamic colour" : t.tagline}</div>
+          </button>
+        ))}
+      </div>
+      {s.themeId === "custom" && (
+        <Row label="Seed colour" hint="Cove builds a full palette (surfaces, ink, accent) from this one hue.">
+          <div className="flex flex-wrap items-center gap-2">
+            {SEEDS.map((h) => <button key={h} onClick={() => { setSeed(h); save({ themeSeed: h }); }} aria-label={`Hue ${h}`} className={cn("h-7 w-7 rounded-full ring-offset-2 ring-offset-card", seed === h && "ring-2 ring-foreground")} style={{ background: `hsl(${h} 62% 50%)` }} />)}
+            <Slider className="ml-2 w-32" min={0} max={359} step={1} value={[seed]} onValueChange={([v]) => setSeed(v!)} onValueCommit={([v]) => save({ themeSeed: v })} data-testid="slider-theme-seed" />
+          </div>
+        </Row>
+      )}
+      <div className="divide-y rounded-2xl border bg-card/40 px-4">
+        <div className="py-4">
+          <Row label="Schedule dark" hint={s.themeMode === "auto" ? "In Auto, go dark at set times instead of following your system." : "Choose Auto above to use a schedule."}>
+            <Switch checked={s.themeSchedule} disabled={s.themeMode !== "auto"} onCheckedChange={(v) => save({ themeSchedule: v })} data-testid="switch-theme-schedule" />
+          </Row>
+          {s.themeSchedule && s.themeMode === "auto" && (
+            <div className="mt-3 flex items-center gap-2 text-sm">
+              <Icon icon="lucide:moon-star" className="h-4 w-4 text-muted-foreground" />
+              <Input type="time" className="w-32" defaultValue={s.darkStart} onBlur={(e) => e.target.value && e.target.value !== s.darkStart && save({ darkStart: e.target.value })} data-testid="input-dark-start" />
+              <span className="text-muted-foreground">to</span>
+              <Input type="time" className="w-32" defaultValue={s.darkEnd} onBlur={(e) => e.target.value && e.target.value !== s.darkEnd && save({ darkEnd: e.target.value })} data-testid="input-dark-end" />
+            </div>
+          )}
+        </div>
+        <div className="py-4">
+          <Row label="Match app icon to theme" hint="The browser tab icon and the logo in Cove use the theme's colours.">
+            <div className="flex items-center gap-3"><CoveMark size={28} palette={s.matchIcon ? theme.icon : BRAND_ICON} /><Switch checked={s.matchIcon} onCheckedChange={(v) => save({ matchIcon: v })} data-testid="switch-match-icon" /></div>
+          </Row>
+        </div>
+        <div className="py-4">
+          <Row label="Respect “Increase contrast”" hint="When your system asks for more contrast, switch to High Contrast automatically.">
+            <Switch checked={s.autoContrast} onCheckedChange={(v) => save({ autoContrast: v })} data-testid="switch-auto-contrast" />
+          </Row>
+        </div>
+      </div>
+      <p className="flex items-center gap-2 text-xs text-muted-foreground" data-testid="text-contrast">
+        <Icon icon="lucide:check" className="h-3.5 w-3.5 text-primary" />
+        Text contrast {ratio >= 7 ? "AAA" : ratio >= 4.5 ? "AA" : "low"} · {ratio.toFixed(1)}:1 on {theme.name}, {mode}
+      </p>
+    </div>
+  );
+}
+
+/** Per-workspace theme: "Main theme" or any of the eight. */
+function WorkspaceThemePicker({ value, onChange }: { value: string | null; onChange: (v: ThemeId | null) => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <button onClick={() => onChange(null)} className={cn("rounded-full border px-3 py-1.5 text-xs font-medium transition", !value && "border-primary bg-primary/10 text-primary")}>Main theme</button>
+      {THEMES.map((t) => (
+        <button key={t.id} onClick={() => onChange(t.id)} title={t.name} aria-label={t.name} aria-pressed={value === t.id}>
+          <ThemeSwatch t={getTheme(t.id)} size={28} active={value === t.id} />
+        </button>
+      ))}
     </div>
   );
 }
@@ -114,6 +248,10 @@ function WorkspaceCard({ w, canDelete, isActive }: { w: Workspace; canDelete: bo
             ))}
             <span className="mx-1 w-px bg-border" />
             {ACCENTS.map((a) => <button key={a.id} onClick={() => save({ color: a.hex })} title={a.label} aria-label={a.label} className={cn("h-8 w-8 rounded-full ring-offset-2 ring-offset-card", w.color === a.hex && "ring-2 ring-foreground/60")} style={{ background: a.hex }} />)}
+          </div>
+          <div className="space-y-2">
+            <div className="text-sm font-medium">Theme <span className="font-normal text-muted-foreground">(switching to this workspace switches the look)</span></div>
+            <WorkspaceThemePicker value={w.themeId} onChange={(v) => save({ themeId: v })} />
           </div>
           <div className="space-y-2">
             <div className="text-sm font-medium">Wallpaper <span className="font-normal text-muted-foreground">(light theme; leave Plain to use your main wallpaper)</span></div>
@@ -351,43 +489,396 @@ function DeviceSection() {
   );
 }
 
-function SpotlightSection({ s, save }: { s: Settings; save: (p: SettingsUpdate) => void }) {
-  const [sc, setSc] = useState(s.spotlightShortcut);
-  const [registered, setRegistered] = useState<string | null>(null);
-  const desktop = isDesktop();
-  useEffect(() => { if (desktop) getSpotlightShortcut().then((r) => { setRegistered(r); if (r) setSc(r); }).catch(() => undefined); }, [desktop]);
-  const apply = async () => {
-    save({ spotlightShortcut: sc.trim() });
-    if (desktop) {
-      try { await setSpotlightShortcut(sc.trim()); setRegistered(sc.trim()); toast.success("Shortcut registered"); } catch { toast.error("That shortcut couldn't be registered"); }
+/** Press-to-record control: focus it and press the key combination you want. */
+function ShortcutRecorder({ value, onSave, disabled }: { value: string; onSave: (shortcut: string) => Promise<void>; disabled?: boolean }) {
+  const [recording, setRecording] = useState(false);
+  const [preview, setPreview] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const ref = useRef<HTMLButtonElement>(null);
+
+  const stop = () => { setRecording(false); setPreview(""); void pauseSpotlightShortcut(false); };
+  useEffect(() => () => { void pauseSpotlightShortcut(false); }, []);
+
+  const onKeyDown = async (e: React.KeyboardEvent) => {
+    if (!recording) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.code === "Escape" && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) { stop(); return; }
+    const r = shortcutFromEvent(e.nativeEvent);
+    if (r.kind === "partial") { setPreview(r.label); return; }
+    if (r.kind === "invalid") { setPreview(r.label); setError(r.reason); return; }
+    setPreview(r.label);
+    setError("");
+    setBusy(true);
+    try {
+      await onSave(r.shortcut);
+      stop();
+      ref.current?.blur();
+    } catch (err) {
+      setError(typeof err === "string" ? err : errMessage(err));
+    } finally {
+      setBusy(false);
     }
+  };
+
+  return (
+    <div className="flex flex-col items-start gap-1.5 sm:items-end">
+      <button
+        ref={ref}
+        type="button"
+        disabled={disabled || busy}
+        onClick={() => { setError(""); setRecording(true); void pauseSpotlightShortcut(true); }}
+        onKeyDown={onKeyDown}
+        onBlur={() => { if (recording) stop(); }}
+        className={cn(
+          "inline-flex h-10 min-w-56 items-center justify-center gap-2 rounded-xl border px-4 font-mono text-sm transition",
+          recording ? "border-primary bg-primary/10 text-primary ring-2 ring-primary/30" : "border-border bg-card hover:border-primary/40",
+          (disabled || busy) && "opacity-60",
+        )}
+        aria-label={recording ? "Press the new shortcut" : `Shortcut ${prettyShortcut(value)}. Click to change`}
+        data-testid="button-record-shortcut"
+      >
+        <Icon icon={recording ? "lucide:keyboard" : "lucide:command"} className="h-4 w-4" />
+        {recording ? (preview || <span className="font-sans text-xs">Press keys… (Esc to cancel)</span>) : prettyShortcut(value)}
+      </button>
+      {error && <p className="max-w-72 text-xs text-destructive sm:text-right" role="alert" data-testid="text-shortcut-error">{error}</p>}
+    </div>
+  );
+}
+
+type DesktopDownload = { name: string; platform: "windows" | "mac"; label: string; size: number; updatedAt: string };
+const THIS_PLATFORM: "windows" | "mac" | "other" =
+  typeof navigator === "undefined" ? "other" : /mac/i.test(navigator.platform) ? "mac" : /win/i.test(navigator.platform) ? "windows" : "other";
+const mb = (bytes: number) => `${(bytes / 1_048_576).toFixed(1)} MB`;
+
+/** Step 1: one download button per platform (newest installer from this Cove server). */
+function DesktopDownloads() {
+  const [data, setData] = useState<{ files: DesktopDownload[]; releasesUrl: string | null } | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    fetch(`${BASE}/api/desktop/downloads`, { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+      .then(setData)
+      .catch(() => setFailed(true));
+  }, []);
+  if (failed) return <p className="text-sm text-muted-foreground">Couldn't load the downloads. Refresh to try again.</p>;
+  if (!data) return <RowSkeletons n={1} />;
+  // Server lists .exe before .msi, so the first match per platform is the preferred installer.
+  const pick = (p: "windows" | "mac") => data.files.find((f) => f.platform === p);
+  const platforms: ["windows" | "mac", string][] = [["windows", "Download for Windows"], ["mac", "Download for Mac"]];
+  const primary: "windows" | "mac" = THIS_PLATFORM === "mac" ? "mac" : "windows";
+  const any = data.files.length > 0;
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-2">
+        {platforms.map(([p, label]) => {
+          const f = pick(p);
+          const variant = p === primary ? "default" : "outline";
+          if (!f) {
+            return (
+              <Button key={p} size="sm" variant={variant} disabled title="No installer on this server yet" data-testid={`button-download-${p}`}>
+                <Icon icon="lucide:download" />{label}
+              </Button>
+            );
+          }
+          return (
+            <Button key={p} size="sm" variant={variant} asChild data-testid={`button-download-${p}`}>
+              <a href={`${BASE}/api/desktop/downloads/${encodeURIComponent(f.name)}`} download={f.name} title={`${f.name} · ${mb(f.size)}`}>
+                <Icon icon="lucide:download" />{label}
+              </a>
+            </Button>
+          );
+        })}
+      </div>
+      {!any && !data.releasesUrl && (
+        <p className="text-xs text-muted-foreground" data-testid="text-no-desktop-downloads">
+          No installers on this server yet. Whoever runs your Cove can add them (see “Desktop app downloads” in the README).
+        </p>
+      )}
+      {data.releasesUrl && (
+        <a href={data.releasesUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-primary underline-offset-4 hover:underline" data-testid="link-desktop-releases">
+          All releases <Icon icon="lucide:external-link" className="h-3 w-3" />
+        </a>
+      )}
+      {any && (
+        <p className="text-xs text-muted-foreground">
+          Not code-signed yet. Windows: choose “More info → Run anyway”. macOS: right-click Cove in Applications and choose Open the first time.
+        </p>
+      )}
+    </div>
+  );
+}
+
+const TRAY_BLURB = "The Cove tray app lives in your system tray (menu bar on Mac). Press the global shortcut over any app to search your links, without a browser tab open.";
+
+function Step({ n, title, children }: { n: number; title: string; children: ReactNode }) {
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center gap-2 text-sm font-medium"><span className="font-mono text-xs text-muted-foreground">{n}</span>{title}</div>
+      {children}
+    </div>
+  );
+}
+
+type TrayState =
+  | { kind: "checking" }
+  | { kind: "missing" }
+  | { kind: "found"; tray: TrayApp };
+
+/** Finds the tray app on this computer and connects it to this Cove, so nobody types the address. */
+function TrayConnection() {
+  const desktop = isDesktop();
+  const [state, setState] = useState<TrayState>({ kind: "checking" });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  /** Set when the user clicked Connect, so we can confirm once the app approves. */
+  const requested = useRef(false);
+  /** Bumped on Connect, so a status check that started earlier can't overwrite the newer state. */
+  const generation = useRef(0);
+
+  const check = async () => {
+    const started = generation.current;
+    const tray = await findTrayApp();
+    if (started !== generation.current) return;
+    setState(tray ? { kind: "found", tray } : { kind: "missing" });
+    if (!requested.current) return;
+    if (tray?.status.connected) {
+      requested.current = false;
+      setBusy(false);
+      setError("");
+      toast.success(`Tray app connected. Press ${tray.status.shortcutLabel} anywhere to search.`);
+    } else if (tray && !tray.status.pending) {
+      // The approval window was closed or declined.
+      requested.current = false;
+      setBusy(false);
+      setError("The connection wasn't approved in the Cove app.");
+    }
+  };
+
+  const waiting = state.kind === "found" && state.tray.status.pending;
+  useEffect(() => {
+    if (desktop) return;
+    void check();
+    // Poll faster while the app is waiting for the user to approve.
+    const timer = setInterval(() => { if (document.visibilityState === "visible") void check(); }, waiting || busy ? 1500 : 5000);
+    window.addEventListener("focus", check);
+    return () => { clearInterval(timer); window.removeEventListener("focus", check); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [desktop, waiting, busy]);
+
+  if (desktop) {
+    return (
+      <div className="space-y-1 rounded-2xl border p-5" data-testid="card-tray-app">
+        <div className="flex items-center gap-2 font-medium">
+          <span className="h-2 w-2 rounded-full bg-kelp" />Tray app · <span data-testid="status-tray">Connected</span>
+        </div>
+        <p className="text-sm text-muted-foreground">You're in the Cove desktop app, so it's using this Cove.</p>
+      </div>
+    );
+  }
+
+  const connect = async () => {
+    if (state.kind !== "found") return;
+    generation.current += 1;
+    setBusy(true);
+    setError("");
+    try {
+      const status = await connectTrayApp(state.tray.port);
+      setState({ kind: "found", tray: { ...state.tray, status } });
+      if (status.connected) {
+        setBusy(false);
+        toast.success(`Tray app connected. Press ${status.shortcutLabel} anywhere to search.`);
+      } else {
+        requested.current = true;
+      }
+    } catch (err) {
+      requested.current = false;
+      setError(errMessage(err));
+      setBusy(false);
+    }
+  };
+
+  const disconnect = async () => {
+    if (state.kind !== "found") return;
+    generation.current += 1;
+    setBusy(true);
+    setError("");
+    try {
+      const status = await disconnectTrayApp(state.tray.port);
+      setState({ kind: "found", tray: { ...state.tray, status } });
+      toast.success("Tray app disconnected.");
+    } catch (err) {
+      setError(errMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const status = state.kind === "found" ? state.tray.status : null;
+  const connected = !!status?.connected;
+  const label = connected ? "Connected" : state.kind === "checking" ? "Checking…" : waiting ? "Waiting for approval" : "Not connected";
+  const hint =
+    state.kind === "checking" ? "Looking for the Cove tray app on this computer…"
+    : state.kind === "missing" ? "The tray app isn't running on this computer. Install it, start it, then click Connect tray app."
+    : connected ? `Search and Jump is using this Cove. Press ${status!.shortcutLabel} anywhere to search.`
+    : waiting ? "Check the Cove window that just opened and click Connect."
+    : status?.configured ? "The tray app is running but connected to a different Cove."
+    : "The tray app is running. Connect it to this Cove so you don't have to type the address.";
+
+  const connectClick = () => {
+    if (state.kind === "found") void connect();
+    else { setState({ kind: "checking" }); void check(); }
+  };
+
+  return (
+    <div className="space-y-4 rounded-2xl border p-5" data-testid="card-tray-app">
+      <div className="space-y-1">
+        <div className="flex items-center gap-2 font-medium">
+          <span className={cn("h-2 w-2 rounded-full", connected ? "bg-kelp" : waiting ? "bg-dawn" : "bg-muted-foreground/60")} />
+          Tray app · <span data-testid="status-tray">{label}</span>
+        </div>
+        <p className="text-sm text-muted-foreground">{TRAY_BLURB}</p>
+      </div>
+      <Step n={1} title="Get the app"><DesktopDownloads /></Step>
+      <Step n={2} title="Connect">
+        <Button size="sm" variant="outline" onClick={connectClick} disabled={busy || waiting || connected || state.kind === "checking"} data-testid="button-connect-tray">
+          <Icon icon={busy || waiting ? "lucide:loader" : connected ? "lucide:circle-check" : "lucide:plug"} className={cn((busy || waiting) && "animate-spin")} />
+          {connected ? "Tray app connected" : "Connect tray app"}
+        </Button>
+        <p className="text-xs text-muted-foreground">{hint}</p>
+        {error && <p className="text-xs text-destructive" role="alert" data-testid="text-tray-error">{error}</p>}
+        {state.kind === "missing" && (
+          <p className="text-xs text-muted-foreground">
+            Running but not found? Safari and some privacy settings block websites from reaching apps on your computer. Use Chrome, Edge or Firefox for this step,
+            or connect from the tray app's own window.
+          </p>
+        )}
+      </Step>
+      {connected && (
+        <div className="border-t pt-3">
+          <button
+            type="button"
+            onClick={() => void disconnect()}
+            disabled={busy}
+            className="text-xs text-muted-foreground underline-offset-4 hover:text-destructive hover:underline disabled:opacity-50"
+            data-testid="button-disconnect-tray"
+          >
+            Disconnect tray app
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function SearchSection() {
+  const qc = useQueryClient();
+  const status = useGetSearchStatus();
+  const blocked = useListBlockedDomains();
+  const st = status.data;
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: getListBlockedDomainsQueryKey() });
+    void qc.invalidateQueries({ queryKey: ["/api/search"] });
+  };
+  return (
+    <Section id="search" title="Search" sub="How Spotlight finds your links. Try “quoted phrases”, a OR b, -exclude, has:note and lang:de.">
+      <Row
+        label="Meaning-based search"
+        hint={st?.semanticEnabled
+          ? `On. ${st.embeddedDials} of ${st.totalDials} links understood so far.`
+          : "Off. Set EMBEDDINGS_API_KEY on the server to find links by meaning, not just matching words."}
+      >
+        <Pill className={st?.semanticEnabled ? "bg-kelp/12 text-kelp" : ""} data-testid="pill-semantic">{st?.semanticEnabled ? "On" : "Off"}</Pill>
+      </Row>
+      <Row label="Search index" hint={st ? `${st.indexedDials} of ${st.totalDials} links indexed, including page text.` : "Checking…"}>
+        <span />
+      </Row>
+      <div>
+        <div className="text-sm font-medium">Hidden sites</div>
+        <div className="text-xs text-muted-foreground">Sites you chose to never show in search. Hide one from a Spotlight result.</div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {(blocked.data ?? []).length === 0 && <span className="text-xs text-muted-foreground">None</span>}
+          {(blocked.data ?? []).map((d) => (
+            <span key={d} className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs" data-testid={`blocked-domain-${d}`}>
+              {d}
+              <button onClick={() => void unblockSearchDomain(d).then(refresh)} className="text-muted-foreground hover:text-foreground" aria-label={`Show ${d} again`}>
+                <Icon icon="lucide:x" className="h-3 w-3" />
+              </button>
+            </span>
+          ))}
+        </div>
+      </div>
+      <Row label="Recent searches" hint="Shown when you open Spotlight.">
+        <Button variant="outline" size="sm" onClick={() => void clearSearchHistory().then(() => { toast.success("Search history cleared"); void qc.invalidateQueries({ queryKey: ["/api/search/history"] }); })} data-testid="button-clear-search-history">
+          Clear history
+        </Button>
+      </Row>
+    </Section>
+  );
+}
+
+function SpotlightSection({ s, save }: { s: Settings; save: (p: SettingsUpdate) => void }) {
+  const desktop = isDesktop();
+  const [registered, setRegistered] = useState<string>(s.spotlightShortcut);
+  useEffect(() => { if (desktop) getSpotlightShortcut().then((r) => { if (r) setRegistered(r); }).catch(() => undefined); }, [desktop]);
+  const apply = async (shortcut: string) => {
+    if (desktop) await setSpotlightShortcut(shortcut); // throws a readable message if it's taken
+    save({ spotlightShortcut: shortcut });
+    setRegistered(shortcut);
+    toast.success(desktop ? `Search and Jump is now ${prettyShortcut(shortcut)}` : "Shortcut saved");
   };
   return (
     <Section id="spotlight" title="Spotlight & desktop" sub="Find any link from anywhere. In the app, press Ctrl/Cmd + K.">
-      <div className="rounded-2xl bg-gradient-to-br from-primary/10 to-dawn/10 p-5">
-        <div className="flex items-center gap-2 font-medium"><Icon icon="lucide:monitor" className="h-4 w-4" />{desktop ? "You're in the Cove desktop app" : "Get the Cove desktop app"}</div>
-        <p className="mt-1 text-sm text-muted-foreground">The desktop app for Windows and macOS adds a floating Spotlight you can summon over any window with a global shortcut. Links open as a new tab in the browser you already have open.</p>
-        {desktop && registered && <p className="mt-2 font-mono text-xs">Registered: {registered}</p>}
-      </div>
-      <Row label="Global shortcut" hint="e.g. Control+Space (Windows) or Alt+Space (Option+Space on Mac)">
-        <div className="flex gap-2"><Input value={sc} onChange={(e) => setSc(e.target.value)} className="w-56 font-mono text-xs" data-testid="input-shortcut" /><Button variant="outline" onClick={apply} disabled={!sc.trim()} data-testid="button-save-shortcut">Save</Button></div>
+      <TrayConnection />
+      <Row label="Global shortcut" hint={desktop ? "Click, then press the keys you want. You can also change it from the tray icon." : "Used by the desktop app. Click, then press the keys you want."}>
+        <ShortcutRecorder value={registered} onSave={apply} />
       </Row>
     </Section>
   );
 }
 
 function AccountSection() {
-  const { user } = useUser();
-  const { signOut } = useClerk();
-  const name = user?.fullName || user?.primaryEmailAddress?.emailAddress || "You";
+  const user = useAccount();
+  const signOut = useSignOut();
+  const name = user.name || "You";
   return (
     <Section id="account" title="Account">
       <div className="flex items-center gap-4">
-        <Avatar className="h-14 w-14"><AvatarImage src={user?.imageUrl} /><AvatarFallback>{name.slice(0, 2).toUpperCase()}</AvatarFallback></Avatar>
-        <div className="flex-1"><div className="font-medium" data-testid="text-account-name">{name}</div><div className="text-sm text-muted-foreground">{user?.primaryEmailAddress?.emailAddress}</div><div className="text-xs text-muted-foreground">Member since {user?.createdAt ? new Date(user.createdAt).toLocaleDateString() : "…"}</div></div>
+        <Avatar className="h-14 w-14"><AvatarImage src={user.imageUrl} /><AvatarFallback>{name.slice(0, 2).toUpperCase()}</AvatarFallback></Avatar>
+        <div className="flex-1"><div className="font-medium" data-testid="text-account-name">{name}</div><div className="text-sm text-muted-foreground">{user.email}</div><div className="text-xs text-muted-foreground">Member since {user.createdAt ? new Date(user.createdAt).toLocaleDateString() : "…"}</div></div>
         <Button variant="outline" onClick={() => signOut({ redirectUrl: BASE || "/" })} data-testid="button-signout"><Icon icon="lucide:log-out" />Sign out</Button>
       </div>
     </Section>
+  );
+}
+
+function RefreshTilesRow() {
+  const qc = useQueryClient();
+  const start = useRefreshDialLayouts();
+  const [jobId, setJobId] = useState<number | null>(null);
+  const job = useJobPoll(jobId, (j) => {
+    void qc.invalidateQueries({ queryKey: ["/api/dials"] });
+    void qc.invalidateQueries({ queryKey: ["/api/groups"] });
+    toast.success(j.total ? `Tile pictures refreshed for ${j.processed - j.failed} of ${j.total} links` : "Every tile already has its page layout");
+    setJobId(null);
+  });
+  const run = (all: boolean) =>
+    start.mutate({ data: { all } }, {
+      onSuccess: (j) => (isJobActive(j) ? setJobId(j.id) : toast.success("Every tile already has its page layout")),
+      onError: (e) => toast.error(errMessage(e)),
+    });
+  const busy = start.isPending || isJobActive(job);
+  return (
+    <Row label="Refresh tile pictures" hint="Re-reads each saved page in the background so its minimal tile matches the site's layout. Runs one link at a time and keeps your other details as they are.">
+      <div className="flex flex-col items-end gap-2">
+        <div className="flex gap-2">
+          <Button variant="outline" size="sm" disabled={busy} onClick={() => run(false)} data-testid="button-refresh-tiles"><Icon icon="lucide:refresh-cw" className={cn(busy && "animate-spin")} />Missing only</Button>
+          <Button variant="ghost" size="sm" disabled={busy} onClick={() => run(true)} data-testid="button-refresh-tiles-all">Redo all</Button>
+        </div>
+        {job && isJobActive(job) && <div className="w-56"><JobProgress job={job} /></div>}
+      </div>
+    </Row>
   );
 }
 
@@ -414,12 +905,16 @@ export default function SettingsPage() {
     });
   };
 
-  if (!s) return <div className="mx-auto max-w-3xl space-y-4">{[0, 1, 2].map((i) => <div key={i} className="shimmer h-64 rounded-3xl bg-muted" />)}</div>;
+  const header = <PageHeader eyebrow="Make it yours" title="Settings" />;
+
+  if (!s) return <div className="max-w-5xl">{header}<div className="space-y-4">{[0, 1, 2].map((i) => <div key={i} className="shimmer h-64 rounded-3xl bg-muted" />)}</div></div>;
 
   return (
-    <div className="mx-auto flex max-w-5xl gap-10">
+    <div className="max-w-5xl">
+    {header}
+    <div className="flex gap-10">
       <nav className="sticky top-10 hidden h-fit w-48 shrink-0 space-y-0.5 md:block">
-        <div className="eyebrow mb-3 px-3">Settings</div>
+        <div className="eyebrow mb-3 px-3">Sections</div>
         {SECTIONS.map(([id, l, i]) => (
           <a key={id} href={`#${id}`} onClick={(e) => { e.preventDefault(); setActive(id); document.getElementById(id)?.scrollIntoView({ behavior: "smooth" }); }} className={cn("flex items-center gap-2.5 rounded-xl px-3 py-1.5 text-sm transition", active === id ? "bg-card font-medium shadow-sm" : "text-muted-foreground hover:text-foreground")} data-testid={`link-settings-${id}`}>
             <Icon icon={i} className="h-4 w-4" />{l}
@@ -427,15 +922,32 @@ export default function SettingsPage() {
         ))}
       </nav>
       <div className="min-w-0 flex-1 space-y-6">
-        <h1 className="font-display text-3xl font-semibold md:hidden">Settings</h1>
-        <Section id="appearance" title="Appearance" sub="Changes apply instantly.">
-          <Row label="Theme"><Seg value={s.themeMode} options={[["light", "Light"], ["dark", "Dark"], ["auto", "Auto"]]} onChange={(v) => save({ themeMode: v })} testid="seg-theme" /></Row>
-          <Row label="Accent">
-            <div className="flex gap-2">{ACCENTS.map((a) => <button key={a.id} onClick={() => save({ accent: a.id })} title={a.label} className={cn("h-8 w-8 rounded-full ring-offset-2 ring-offset-card transition hover:scale-110", s.accent === a.id && "ring-2 ring-foreground/60")} style={{ background: a.hex }} data-testid={`accent-${a.id}`} />)}</div>
+        <Section id="appearance" title="Appearance" sub="Pick a theme. Cove re-tints everything (wallpaper, tiles, icon) instantly, on every device you use.">
+          <ThemesPanel s={s} save={save} />
+          <Row label="Tile pictures" hint="Minimal draws each page as a calm, text-free preview in the site's colour. Pictures you upload always show as they are.">
+            <Seg value={s.thumbStyle} options={[["minimal", "Minimal"], ["soft", "Soft"], ["picture", "Page picture"]]} onChange={(v) => save({ thumbStyle: v })} testid="seg-thumbs" />
           </Row>
-          <div><div className="mb-2 text-sm font-medium">Light background</div><BgPicker value={s.backgroundLight} onChange={(v) => save({ backgroundLight: v })} dark={false} /></div>
-          <div><div className="mb-2 text-sm font-medium">Dark background</div><BgPicker value={s.backgroundDark} onChange={(v) => save({ backgroundDark: v })} dark /></div>
-          <Row label="Background strength" hint={`${Math.round(s.backgroundOpacity * 100)}%`}><Slider className="w-56" min={0} max={1} step={0.05} value={[s.backgroundOpacity]} onValueChange={([v]) => qc.setQueryData(getGetSettingsQueryKey(), { ...s, backgroundOpacity: v })} onValueCommit={([v]) => save({ backgroundOpacity: v })} data-testid="slider-bg-opacity" /></Row>
+          <Row label="Tile style" hint={DIAL_STYLES.find((x) => x.id === (s.dialStyle ?? "flip"))?.hint ?? ""}>
+            <Seg value={s.dialStyle ?? "flip"} options={DIAL_STYLES.map((x) => [x.id, x.label] as [DialStyle, string])} onChange={(v) => save({ dialStyle: v })} testid="seg-dial-style" />
+          </Row>
+          <RefreshTilesRow />
+          <Row label="Accent colour" hint="Use the theme's own colour, or pick one to override it.">
+            <div className="flex flex-wrap items-center gap-2">
+              <button onClick={() => save({ accent: "theme" })} className={cn("rounded-full border px-3 py-1.5 text-xs font-medium transition", (s.accent === "theme" || !s.accent) && "border-primary bg-primary/10 text-primary")} data-testid="accent-theme">Theme</button>
+              {ACCENTS.map((a) => <button key={a.id} onClick={() => save({ accent: a.id })} title={a.label} aria-label={a.label} className={cn("h-7 w-7 rounded-full ring-offset-2 ring-offset-card transition hover:scale-110", s.accent === a.id && "ring-2 ring-foreground/60")} style={{ background: a.hex }} data-testid={`accent-${a.id}`} />)}
+            </div>
+          </Row>
+          <details className="group rounded-2xl border bg-card/40 p-4">
+            <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-medium">
+              <span>Wallpaper <span className="font-normal text-muted-foreground">(Plain uses the theme's own wash)</span></span>
+              <Icon icon="lucide:chevron-down" className="h-4 w-4 text-muted-foreground transition group-open:rotate-180" />
+            </summary>
+            <div className="mt-4 space-y-5">
+              <div><div className="mb-2 text-sm font-medium">Light</div><BgPicker value={s.backgroundLight} onChange={(v) => save({ backgroundLight: v })} dark={false} /></div>
+              <div><div className="mb-2 text-sm font-medium">Dark</div><BgPicker value={s.backgroundDark} onChange={(v) => save({ backgroundDark: v })} dark /></div>
+            </div>
+          </details>
+          <Row label="Wallpaper strength" hint={`${Math.round(s.backgroundOpacity * 100)}%`}><Slider className="w-56" min={0} max={1} step={0.05} value={[s.backgroundOpacity]} onValueChange={([v]) => qc.setQueryData(getGetSettingsQueryKey(), { ...s, backgroundOpacity: v })} onValueCommit={([v]) => save({ backgroundOpacity: v })} data-testid="slider-bg-opacity" /></Row>
           <div>
             <div className="mb-2 text-sm font-medium">Typeface</div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
@@ -454,6 +966,7 @@ export default function SettingsPage() {
         </Section>
         <WorkspacesSection />
         <SpotlightSection s={s} save={save} />
+        <SearchSection />
         <DeviceSection />
         <AiSection s={s} />
         <FocusSection s={s} save={save} />
@@ -461,6 +974,7 @@ export default function SettingsPage() {
         <InvitesSection />
         <AccountSection />
       </div>
+    </div>
     </div>
   );
 }

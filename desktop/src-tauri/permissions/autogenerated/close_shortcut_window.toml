@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-close-shortcut-window"
+description = "Enables the close_shortcut_window command without any pre-configured scope."
+commands.allow = ["close_shortcut_window"]
+
+[[permission]]
+identifier = "deny-close-shortcut-window"
+description = "Denies the close_shortcut_window command without any pre-configured scope."
+commands.deny = ["close_shortcut_window"]

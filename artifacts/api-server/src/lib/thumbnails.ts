@@ -1,26 +1,23 @@
 import { execSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import type { Browser } from "puppeteer-core";
-import { objectStorageClient } from "./objectStorage";
+import { existsSync } from "node:fs";
+import path from "node:path";
+import type { Browser, HTTPRequest } from "puppeteer-core";
+import { deleteObject, readObject, saveObject } from "./localStorage";
 import { isPublicHttpUrl } from "./urls";
+import { fetchPublic } from "./safeFetch";
+import { allowBrowserRequest, judgeLoadedPage, type CaptureFailure } from "./pageCheck";
+import type { PageStyleInput, ThemeColorEntry } from "./color";
+import { cleanLayout, PROBE_LAYOUT, type SiteLayoutData } from "./layout";
 import { logger } from "./logger";
 
-// Thumbnails live in App Storage under <PRIVATE_OBJECT_DIR>/thumbs/<uuid>.<ext>
+// Thumbnails live in local storage under <STORAGE_DIR>/thumbs/<uuid>.<ext>
 // and are served by GET /api/thumbnails/:key. Keys are unguessable UUIDs.
 
 const MAX_IMAGE_BYTES = 6_000_000;
 
-function bucketAndPrefix(): { bucket: string; prefix: string } {
-  const dir = process.env.PRIVATE_OBJECT_DIR;
-  if (!dir) throw new Error("PRIVATE_OBJECT_DIR is not set; object storage is not provisioned");
-  const parts = dir.replace(/^\/+/, "").split("/");
-  const bucket = parts.shift()!;
-  return { bucket, prefix: parts.join("/") };
-}
-
-function objectName(key: string): { bucket: string; name: string } {
-  const { bucket, prefix } = bucketAndPrefix();
-  return { bucket, name: `${prefix ? `${prefix}/` : ""}thumbs/${key}` };
+function objectName(key: string): string {
+  return `thumbs/${key}`;
 }
 
 export function thumbnailPublicUrl(key: string): string {
@@ -45,19 +42,14 @@ const EXT_BY_TYPE: Record<string, string> = {
 export async function storeImage(buf: Buffer, contentType: string): Promise<string> {
   const ext = EXT_BY_TYPE[contentType.split(";")[0]!.trim().toLowerCase()] ?? "jpg";
   const key = `${randomUUID()}.${ext}`;
-  const { bucket, name } = objectName(key);
-  await objectStorageClient
-    .bucket(bucket)
-    .file(name)
-    .save(buf, { contentType, resumable: false, metadata: { cacheControl: "public, max-age=31536000, immutable" } });
+  await saveObject(objectName(key), buf);
   return key;
 }
 
 export async function deleteImage(key: string | null): Promise<void> {
   if (!key) return;
   try {
-    const { bucket, name } = objectName(key);
-    await objectStorageClient.bucket(bucket).file(name).delete({ ignoreNotFound: true });
+    await deleteObject(objectName(key));
   } catch (err) {
     logger.warn({ err, key }, "Failed to delete thumbnail");
   }
@@ -94,15 +86,10 @@ export async function readImage(key: string): Promise<{ buf: Buffer; contentType
   const contentType = TYPE_BY_EXT[m[1]!]!;
   const cached = cacheGet(key);
   if (cached) return { buf: cached, contentType };
-  const { bucket, name } = objectName(key);
-  try {
-    const [buf] = await objectStorageClient.bucket(bucket).file(name).download();
-    cachePut(key, buf);
-    return { buf, contentType };
-  } catch (err) {
-    if ((err as { code?: number }).code === 404) return null;
-    throw err;
-  }
+  const buf = await readObject(objectName(key));
+  if (!buf) return null;
+  cachePut(key, buf);
+  return { buf, contentType };
 }
 
 /** Download a remote preview image (og:image). Returns null when it isn't a usable image. */
@@ -111,7 +98,8 @@ export async function downloadImage(url: string, opts: { minBytes?: number } = {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 10000);
   try {
-    const res = await fetch(url, {
+    // Redirects are followed hop by hop and each hop must be a public address.
+    const { res } = await fetchPublic(url, {
       signal: controller.signal,
       headers: {
         "user-agent":
@@ -141,12 +129,23 @@ function findChromium(): string | null {
   if (chromiumPath !== undefined) return chromiumPath;
   const fromEnv = process.env.CHROMIUM_PATH;
   if (fromEnv) return (chromiumPath = fromEnv);
-  for (const bin of ["chromium", "chromium-browser", "google-chrome"]) {
-    try {
-      const p = execSync(`command -v ${bin}`, { stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
-      if (p) return (chromiumPath = p);
-    } catch {
-      /* not found */
+  if (process.platform === "win32") {
+    const roots = [process.env["PROGRAMFILES"], process.env["PROGRAMFILES(X86)"], process.env["LOCALAPPDATA"]].filter(Boolean) as string[];
+    const rel = ["Google\\Chrome\\Application\\chrome.exe", "Microsoft\\Edge\\Application\\msedge.exe", "Chromium\\Application\\chrome.exe"];
+    for (const root of roots) {
+      for (const r of rel) {
+        const p = path.join(root, r);
+        if (existsSync(p)) return (chromiumPath = p);
+      }
+    }
+  } else {
+    for (const bin of ["chromium", "chromium-browser", "google-chrome"]) {
+      try {
+        const p = execSync(`command -v ${bin}`, { stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
+        if (p) return (chromiumPath = p);
+      } catch {
+        /* not found */
+      }
     }
   }
   logger.warn("No Chromium found; screenshots disabled (thumbnails fall back to preview images and favicons)");
@@ -196,31 +195,201 @@ function release(): void {
   waiters.shift()?.();
 }
 
-/** Real screenshot of the page (1280x800 viewport, saved at 640x400). */
-export async function screenshot(url: string): Promise<Buffer | null> {
-  if (!isPublicHttpUrl(url)) return null;
+export type ScreenshotResult =
+  | { ok: true; buf: Buffer; style: PageStyleInput; layout: SiteLayoutData | null }
+  | { ok: false; reason: CaptureFailure; status?: number };
+
+interface PageProbe {
+  html: string;
+  textLength: number;
+  mediaCount: number;
+  background: string[];
+  themeColors: ThemeColorEntry[];
+  colorScheme: string | null;
+}
+
+/**
+ * Runs inside the page. Kept as a plain-JS string because the server has no DOM types and the
+ * bundler must not rewrite it. Everything it returns comes from the site, so cleanProbe re-checks
+ * types and sizes before anything is used.
+ */
+const PROBE_PAGE = `(() => {
+  const isClear = (c) => !c || c === "transparent" || (c.startsWith("rgba(") && c.endsWith(", 0)"));
+  const bgAt = (x, y) => {
+    let el = document.elementFromPoint(x, y);
+    while (el) {
+      const c = getComputedStyle(el).backgroundColor;
+      if (!isClear(c)) return c;
+      el = el.parentElement;
+    }
+    return "rgb(255, 255, 255)";
+  };
+  const w = window.innerWidth, h = window.innerHeight, background = [];
+  for (const fy of [0.15, 0.5, 0.85]) for (const fx of [0.15, 0.5, 0.85]) background.push(bgAt(w * fx, h * fy));
+  const themeColors = Array.from(document.querySelectorAll('meta[name="theme-color"]')).slice(0, 8)
+    .map((m) => ({ content: (m.getAttribute("content") || "").slice(0, 64), media: (m.getAttribute("media") || "").slice(0, 120) || null }));
+  const scheme = document.querySelector('meta[name="color-scheme"]');
+  return {
+    html: document.documentElement.outerHTML.slice(0, 200000),
+    textLength: ((document.body && document.body.innerText) || "").trim().length,
+    mediaCount: document.querySelectorAll("img, svg, canvas, video, iframe, picture, object, embed").length,
+    background,
+    themeColors,
+    colorScheme: scheme ? (scheme.getAttribute("content") || "").slice(0, 40) || null : null,
+  };
+})()`;
+
+/** Same background sampling as PROBE_PAGE, run again after forcing light or dark mode. */
+const SAMPLE_BACKGROUND = `(() => {
+  const isClear = (c) => !c || c === "transparent" || (c.startsWith("rgba(") && c.endsWith(", 0)"));
+  const bgAt = (x, y) => {
+    let el = document.elementFromPoint(x, y);
+    while (el) {
+      const c = getComputedStyle(el).backgroundColor;
+      if (!isClear(c)) return c;
+      el = el.parentElement;
+    }
+    return "rgb(255, 255, 255)";
+  };
+  const w = window.innerWidth, h = window.innerHeight, out = [];
+  for (const fy of [0.15, 0.5, 0.85]) for (const fx of [0.15, 0.5, 0.85]) out.push(bgAt(w * fx, h * fy));
+  return out;
+})()`;
+
+const cleanSamples = (raw: unknown): string[] =>
+  Array.isArray(raw) ? raw.slice(0, 16).map((v) => (typeof v === "string" ? v.slice(0, 64) : "")) : [];
+
+type ColorSchemeValue = "light" | "dark";
+
+/**
+ * Samples the page's background in forced light and forced dark mode, so a site that follows the
+ * viewer's theme isn't recorded as "a dark site" just because the server's OS is in dark mode.
+ * Runs after the screenshot, which keeps the browser's normal mode. Best effort: null on failure.
+ */
+async function sampleSchemes(page: import("puppeteer-core").Page): Promise<{ light: string[]; dark: string[] } | null> {
+  try {
+    const at = async (value: ColorSchemeValue) => {
+      await page.emulateMediaFeatures([{ name: "prefers-color-scheme", value }]);
+      await new Promise((r) => setTimeout(r, 250));
+      return cleanSamples(await page.evaluate(SAMPLE_BACKGROUND));
+    };
+    const light = await at("light");
+    const dark = await at("dark");
+    return light.length && dark.length ? { light, dark } : null;
+  } catch {
+    return null;
+  }
+}
+
+function cleanProbe(raw: unknown): PageProbe {
+  const p = (raw ?? {}) as Partial<Record<keyof PageProbe, unknown>>;
+  const str = (v: unknown, max: number) => (typeof v === "string" ? v.slice(0, max) : "");
+  const num = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+  return {
+    html: str(p.html, 200_000),
+    textLength: num(p.textLength),
+    mediaCount: num(p.mediaCount),
+    background: Array.isArray(p.background) ? p.background.slice(0, 16).map((v) => str(v, 64)) : [],
+    themeColors: Array.isArray(p.themeColors)
+      ? p.themeColors.slice(0, 8).map((e) => {
+          const o = (e ?? {}) as { content?: unknown; media?: unknown };
+          return { content: str(o.content, 64), media: typeof o.media === "string" ? o.media.slice(0, 120) : null };
+        })
+      : [],
+    colorScheme: typeof p.colorScheme === "string" ? p.colorScheme.slice(0, 40) : null,
+  };
+}
+
+/**
+ * Real screenshot of the page (1280x800 viewport, saved at 640x400), plus what the rendered page
+ * says about its colours. Refuses to save error pages, bot checks, blank pages and anything that
+ * tries to reach a private address.
+ */
+export async function screenshot(url: string): Promise<ScreenshotResult> {
+  if (!isPublicHttpUrl(url)) return { ok: false, reason: "not_public" };
   await acquire();
   try {
     const browser = await getBrowser();
-    if (!browser) return null;
+    if (!browser) return { ok: false, reason: "no_browser" };
     const page = await browser.newPage();
+    let navBlocked = false;
     try {
       await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 0.5 });
       await page.setUserAgent(
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36",
       );
-      await page.goto(url, { waitUntil: "networkidle2", timeout: 20000 }).catch(() => undefined);
+      // Service workers would answer requests without passing through the check below.
+      await page.setBypassServiceWorker(true);
+      await page.setRequestInterception(true);
+      page.on("request", (req: HTTPRequest) => {
+        if (req.isInterceptResolutionHandled()) return;
+        if (allowBrowserRequest(req.url())) {
+          void req.continue().catch(() => undefined);
+          return;
+        }
+        if (req.isNavigationRequest() && req.frame() === page.mainFrame()) navBlocked = true;
+        void req.abort("blockedbyclient").catch(() => undefined);
+      });
+
+      let response;
+      try {
+        response = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 15000 });
+      } catch (err) {
+        if (navBlocked) return { ok: false, reason: "not_public" };
+        return { ok: false, reason: (err as Error).name === "TimeoutError" ? "timeout" : "unreachable" };
+      }
+      if (navBlocked) return { ok: false, reason: "not_public" };
+      if (!response) return { ok: false, reason: "unreachable" };
+      // Let late content settle; a page that never goes quiet is still worth a picture.
+      await page.waitForNetworkIdle({ idleTime: 500, concurrency: 2, timeout: 10000 }).catch(() => undefined);
       await new Promise((r) => setTimeout(r, 600));
+      if (navBlocked) return { ok: false, reason: "not_public" };
+      if (page.url().startsWith("chrome-error://")) return { ok: false, reason: "unreachable" };
+
+      const probe = cleanProbe(await page.evaluate(PROBE_PAGE));
+      const verdict = judgeLoadedPage({ status: response.status(), html: probe.html, textLength: probe.textLength, mediaCount: probe.mediaCount });
+      if (verdict) return { ok: false, ...verdict };
+
       const shot = await page.screenshot({ type: "jpeg", quality: 72 });
       const buf = Buffer.from(shot);
-      return buf.length > 3000 ? buf : null;
+      if (buf.length <= 3000) return { ok: false, reason: "blank" };
+      // Layout is read before the forced light/dark sampling, in the page's normal mode.
+      const layout = cleanLayout(await page.evaluate(PROBE_LAYOUT).catch(() => null));
+      const schemeBackgrounds = await sampleSchemes(page);
+      return {
+        ok: true,
+        buf,
+        layout,
+        style: { themeColors: probe.themeColors, colorScheme: probe.colorScheme, background: probe.background, schemeBackgrounds },
+      };
     } finally {
       await page.close().catch(() => undefined);
     }
   } catch (err) {
     logger.warn({ err: (err as Error).message, url }, "Screenshot failed");
-    return null;
+    return { ok: false, reason: "unreachable" };
   } finally {
     release();
+  }
+}
+
+/** Plain-language reason a capture didn't save, for the "Capture page" option. */
+export function captureFailureMessage(reason: CaptureFailure, status?: number): string {
+  switch (reason) {
+    case "not_public":
+      return "This page points to a private or local network address, so Cove won't capture it.";
+    case "no_browser":
+      return "Page capture needs Chrome, Edge or Chromium on the server. Install one or set CHROMIUM_PATH, then try again.";
+    case "timeout":
+      return "The page took too long to load, so nothing was saved. Try again later, or use an image link or upload.";
+    case "blocked":
+      return `The site blocked Cove or showed a "verify you are human" check${status ? ` (${status})` : ""}, so nothing was saved. Try an image link or upload instead.`;
+    case "http_error":
+      return `The site answered with an error${status ? ` (${status})` : ""}, so nothing was saved.`;
+    case "blank":
+      return "The page loaded blank, so nothing was saved. Try again later, or use an image link or upload.";
+    case "unreachable":
+    default:
+      return "Cove couldn't open this page. The site may be down or the address may be wrong.";
   }
 }

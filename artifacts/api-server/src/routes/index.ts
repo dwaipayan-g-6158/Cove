@@ -1,5 +1,6 @@
 import { Router, type IRouter, type NextFunction, type Request, type Response } from "express";
 import healthRouter from "./health";
+import desktopRouter from "./desktop";
 import publicRouter from "./public";
 import { invitesRouter, meRouter, publicInviteRouter } from "./me";
 import vaultRouter from "./vault";
@@ -7,6 +8,7 @@ import groupsRouter from "./groups";
 import workspacesRouter from "./workspaces";
 import dialsRouter from "./dials";
 import libraryRouter from "./library";
+import searchRouter from "./search";
 import collectionsRouter from "./collections";
 import linkHealthRouter from "./linkHealth";
 import restoreRouter from "./restore";
@@ -19,6 +21,8 @@ const router: IRouter = Router();
 
 // 1. Public
 router.use(healthRouter);
+// Installers are public so the download link works before signing in.
+router.use(desktopRouter);
 router.use(publicRouter);
 router.use(publicInviteRouter);
 
@@ -39,6 +43,7 @@ router.use(workspacesRouter);
 router.use(groupsRouter);
 router.use(dialsRouter);
 router.use(libraryRouter);
+router.use(searchRouter);
 router.use(collectionsRouter);
 router.use(linkHealthRouter);
 router.use(restoreRouter);

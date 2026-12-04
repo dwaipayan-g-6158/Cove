@@ -1,0 +1,13 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "connect",
+  "description": "Bundled approval window for \"Connect to tray app\" requests. Never granted to remote pages.",
+  "windows": ["connect"],
+  "permissions": [
+    "core:default",
+    "allow-get-config",
+    "allow-get-pending-connect",
+    "allow-resolve-connect",
+    "allow-close-connect-window"
+  ]
+}

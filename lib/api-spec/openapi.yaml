@@ -370,6 +370,22 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/BulkActionResult" }
+  /dials/refresh-layouts:
+    post:
+      operationId: refreshDialLayouts
+      tags: [dials]
+      summary: Re-read page layouts for minimal tile pictures in the background (only dials without one unless all is true)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RefreshLayoutsInput" }
+      responses:
+        "202":
+          description: Job started (or the one already running)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
   /dials/reorder:
     post:
       operationId: reorderDials
@@ -564,7 +580,7 @@ paths:
     get:
       operationId: searchDials
       tags: [search]
-      summary: Spotlight search. Natural language ("saved this week", "most visited", "older than a year") plus filters group:, site:, tag:, year:. Typo tolerant.
+      summary: Spotlight search. Natural language ("saved this week", "most visited", "older than a year") plus filters group:, site:, tag:, year:, has:, lang:, quoted phrases, OR and -exclusions. Typo tolerant; meaning-based when embeddings are configured.
       parameters:
         - { name: q, in: query, required: true, schema: { type: string } }
         - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 50 } }
@@ -574,6 +590,122 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/SearchResponse" }
+  /search/history:
+    get:
+      operationId: listSearchHistory
+      tags: [search]
+      summary: Recent distinct searches, newest first
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 50 } }
+      responses:
+        "200":
+          description: Recent searches
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/SearchHistoryItem" }
+    post:
+      operationId: addSearchHistory
+      tags: [search]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SearchHistoryInput" }
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OkResponse" }
+    delete:
+      operationId: clearSearchHistory
+      tags: [search]
+      responses:
+        "200":
+          description: Cleared
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OkResponse" }
+  /search/pins:
+    post:
+      operationId: pinSearchResult
+      tags: [search]
+      summary: Always show this link first for this query
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SearchPinInput" }
+      responses:
+        "200":
+          description: Pinned
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OkResponse" }
+    delete:
+      operationId: unpinSearchResult
+      tags: [search]
+      parameters:
+        - { name: query, in: query, required: true, schema: { type: string } }
+        - { name: dialId, in: query, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: Unpinned
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OkResponse" }
+  /search/blocked-domains:
+    get:
+      operationId: listBlockedDomains
+      tags: [search]
+      responses:
+        "200":
+          description: Domains hidden from search
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { type: string }
+    post:
+      operationId: blockSearchDomain
+      tags: [search]
+      summary: Never show this domain in search
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/BlockDomainInput" }
+      responses:
+        "200":
+          description: Blocked
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OkResponse" }
+  /search/blocked-domains/{domain}:
+    delete:
+      operationId: unblockSearchDomain
+      tags: [search]
+      parameters:
+        - { name: domain, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Unblocked
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OkResponse" }
+  /search/status:
+    get:
+      operationId: getSearchStatus
+      tags: [search]
+      summary: Search index coverage and whether meaning-based search is on
+      responses:
+        "200":
+          description: Status
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SearchStatus" }
 
   # ---------------------------------------------------------------- library
   /library/facets:
@@ -1336,6 +1468,33 @@ components:
     DialSort:
       type: string
       enum: [manual, recent, oldest, title, most_visited, last_visited, least_recent_visit]
+    SiteBlock:
+      type: object
+      required: [k, x, y, w, h, c]
+      properties:
+        k:
+          type: string
+          enum: [nav, side, hero, img, btn, head, text]
+          description: What the part of the page is
+        x: { type: number, description: Left edge, percent of the viewport width }
+        y: { type: number, description: Top edge, percent of the viewport height }
+        w: { type: number, description: Width, percent of the viewport width }
+        h: { type: number, description: Height, percent of the viewport height }
+        c:
+          type: ["string", "null"]
+          pattern: "^#[0-9a-f]{6}$"
+    SiteLayout:
+      type: object
+      description: Where the main parts of the page's first screen sit, for minimal tile pictures
+      required: [v, bg, blocks]
+      properties:
+        v: { type: integer, enum: [1] }
+        bg:
+          type: ["string", "null"]
+          pattern: "^#[0-9a-f]{6}$"
+        blocks:
+          type: array
+          items: { $ref: "#/components/schemas/SiteBlock" }
     Dial:
       type: object
       required:
@@ -1351,6 +1510,9 @@ components:
         - faviconUrl
         - thumbnailUrl
         - thumbnailSource
+        - siteColor
+        - siteDark
+        - siteLayout
         - category
         - contentType
         - tags
@@ -1388,6 +1550,17 @@ components:
         thumbnailSource:
           type: string
           enum: [og, screenshot, favicon, custom, upload, none]
+        siteColor:
+          type: ["string", "null"]
+          pattern: "^#[0-9a-f]{6}$"
+          description: The site's own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background
+        siteDark:
+          type: ["boolean", "null"]
+          description: Whether the page itself is dark, when known
+        siteLayout:
+          oneOf:
+            - $ref: "#/components/schemas/SiteLayout"
+            - type: "null"
         category:
           type: ["string", "null"]
           description: Auto-generated broad category, e.g. "Development", "News"
@@ -1494,12 +1667,15 @@ components:
           minItems: 1
     Workspace:
       type: object
-      required: [id, name, icon, color, position, backgroundLight, backgroundDark, autoStart, autoEnd, autoDays, groupCount, createdAt]
+      required: [id, name, icon, color, themeId, position, backgroundLight, backgroundDark, autoStart, autoEnd, autoDays, groupCount, createdAt]
       properties:
         id: { type: integer }
         name: { type: string }
         icon: { type: ["string", "null"] }
         color: { type: ["string", "null"] }
+        themeId:
+          type: ["string", "null"]
+          description: Theme used while this workspace is active; null follows the main theme
         position: { type: integer }
         backgroundLight:
           type: ["string", "null"]
@@ -1536,6 +1712,9 @@ components:
         name: { type: string, minLength: 1, maxLength: 60 }
         icon: { type: ["string", "null"] }
         color: { type: ["string", "null"] }
+        themeId:
+          type: ["string", "null"]
+          pattern: "^(lagoon|paper|graphite|bloom|aurora|sakura|grove|contrast|custom)$"
         backgroundLight: { type: ["string", "null"] }
         backgroundDark: { type: ["string", "null"] }
         autoStart: { type: ["string", "null"], pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$" }
@@ -1605,6 +1784,10 @@ components:
         tags:
           type: array
           items: { type: string }
+    RefreshLayoutsInput:
+      type: object
+      properties:
+        all: { type: boolean, description: "Also redo dials that already have a layout" }
     BulkActionResult:
       type: object
       required: [affected, jobId]
@@ -1628,18 +1811,36 @@ components:
         key: { type: string }
         value: { type: string }
         label: { type: string }
+    SearchPassage:
+      type: object
+      required: [text, heading, charStart]
+      properties:
+        text: { type: string, description: Snippet of the best-matching paragraph }
+        heading: { type: ["string", "null"] }
+        charStart: { type: integer, description: Offset in the page text, or -1 when not from the page body }
     SearchResult:
       type: object
-      required: [dial, score, matchedOn]
+      required: [dial, score, matchedOn, passage, searchPinned]
       properties:
         dial: { $ref: "#/components/schemas/Dial" }
         score: { type: number }
         matchedOn:
           type: array
           items: { type: string }
+        passage:
+          oneOf:
+            - { $ref: "#/components/schemas/SearchPassage" }
+            - { type: "null" }
+        searchPinned: { type: boolean, description: Pinned to the top for this query }
+    SearchWiden:
+      type: object
+      required: [label, query]
+      properties:
+        label: { type: string }
+        query: { type: string }
     SearchResponse:
       type: object
-      required: [query, text, filters, results]
+      required: [query, text, filters, results, semantic, widen]
       properties:
         query: { type: string }
         text:
@@ -1651,6 +1852,41 @@ components:
         results:
           type: array
           items: { $ref: "#/components/schemas/SearchResult" }
+        semantic: { type: boolean, description: Whether meaning-based matching took part }
+        widen:
+          type: array
+          description: Looser versions of the query, offered when there are few results
+          items: { $ref: "#/components/schemas/SearchWiden" }
+    SearchHistoryItem:
+      type: object
+      required: [query, createdAt]
+      properties:
+        query: { type: string }
+        createdAt: { type: string, format: date-time }
+    SearchHistoryInput:
+      type: object
+      required: [query]
+      properties:
+        query: { type: string, minLength: 1, maxLength: 300 }
+    SearchPinInput:
+      type: object
+      required: [query, dialId]
+      properties:
+        query: { type: string, minLength: 1, maxLength: 300 }
+        dialId: { type: integer }
+    BlockDomainInput:
+      type: object
+      required: [domain]
+      properties:
+        domain: { type: string, minLength: 1, maxLength: 253 }
+    SearchStatus:
+      type: object
+      required: [semanticEnabled, indexedDials, embeddedDials, totalDials]
+      properties:
+        semanticEnabled: { type: boolean }
+        indexedDials: { type: integer }
+        embeddedDials: { type: integer }
+        totalDials: { type: integer }
 
     # ---------- library
     FacetCount:
@@ -2033,7 +2269,7 @@ components:
           description: Last 4 characters of the stored key
     Settings:
       type: object
-      required: [themeMode, accent, backgroundLight, backgroundDark, backgroundOpacity, fontFamily, columns, tileSize, density, compactLayout, sortMode, showTitles, openInNewTab, spotlightShortcut, timezone, onboarded, focus, ai]
+      required: [themeMode, themeId, themeSeed, themeSchedule, darkStart, darkEnd, autoContrast, matchIcon, thumbStyle, dialStyle, accent, backgroundLight, backgroundDark, backgroundOpacity, fontFamily, columns, tileSize, density, compactLayout, sortMode, showTitles, openInNewTab, spotlightShortcut, timezone, onboarded, focus, ai]
       properties:
         timezone:
           type: string
@@ -2041,7 +2277,34 @@ components:
         themeMode:
           type: string
           enum: [light, dark, auto]
-        accent: { type: string }
+        themeId: { $ref: "#/components/schemas/ThemeId" }
+        themeSeed:
+          type: integer
+          minimum: 0
+          maximum: 359
+          description: Hue the Custom theme is generated from
+        themeSchedule:
+          type: boolean
+          description: In Auto mode, go dark between darkStart and darkEnd instead of following the OS
+        darkStart: { type: string, description: "HH:MM" }
+        darkEnd: { type: string, description: "HH:MM" }
+        autoContrast:
+          type: boolean
+          description: Switch to High Contrast when the OS asks for more contrast
+        matchIcon:
+          type: boolean
+          description: Tint the tab favicon / app icon with the current theme
+        thumbStyle:
+          type: string
+          enum: [minimal, soft, picture]
+          description: How tile pictures are drawn. minimal = text-free abstract preview, soft = blurred page picture, picture = the page picture as is
+        dialStyle:
+          type: string
+          enum: [classic, reveal, badge, logo, flip, spotlight]
+          description: How home tiles look. classic = picture only, reveal = logo on hover, badge = corner logo that grows, logo = logo on site colour with picture on hover, flip = logo card that flips to the picture, spotlight = logo tile that dims the others on hover
+        accent:
+          type: string
+          description: '"theme" uses the theme''s own colour; otherwise an accent id or #hex override'
         backgroundLight:
           type: ["string", "null"]
           description: Theme id or image URL used in light mode
@@ -2078,6 +2341,19 @@ components:
         themeMode:
           type: string
           enum: [light, dark, auto]
+        themeId: { $ref: "#/components/schemas/ThemeId" }
+        themeSeed: { type: integer, minimum: 0, maximum: 359 }
+        themeSchedule: { type: boolean }
+        darkStart: { type: string, pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$" }
+        darkEnd: { type: string, pattern: "^([01][0-9]|2[0-3]):[0-5][0-9]$" }
+        autoContrast: { type: boolean }
+        matchIcon: { type: boolean }
+        thumbStyle:
+          type: string
+          enum: [minimal, soft, picture]
+        dialStyle:
+          type: string
+          enum: [classic, reveal, badge, logo, flip, spotlight]
         accent: { type: string }
         backgroundLight: { type: ["string", "null"] }
         backgroundDark: { type: ["string", "null"] }
@@ -2099,6 +2375,9 @@ components:
         spotlightShortcut: { type: string }
         onboarded: { type: boolean }
         focus: { $ref: "#/components/schemas/FocusSettings" }
+    ThemeId:
+      type: string
+      enum: [lagoon, paper, graphite, bloom, aurora, sakura, grove, contrast, custom]
     AiKeyInput:
       type: object
       required: [provider, apiKey]

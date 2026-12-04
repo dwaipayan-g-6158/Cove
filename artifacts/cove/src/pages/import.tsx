@@ -57,7 +57,7 @@ export default function ImportPage() {
   };
 
   return (
-    <div className="mx-auto max-w-4xl">
+    <div className="max-w-4xl">
       <PageHeader eyebrow="Bring it all aboard" title={<>Import & <span className="font-serif-i font-normal text-primary">export</span></>} sub="Move in from Speed Dial 2, Chrome, Edge, Firefox or another Cove in one go. Your groups come along; pictures, tags and link checks follow in the background." actions={<Button variant="outline" className="glass" onClick={doExport} disabled={exp.isFetching} data-testid="button-export"><Icon icon={exp.isFetching ? "lucide:loader-circle" : "lucide:download"} className={exp.isFetching ? "animate-spin" : ""} />Export my library</Button>} />
 
       <motion.div

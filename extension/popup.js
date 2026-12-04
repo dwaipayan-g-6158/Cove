@@ -1,6 +1,13 @@
 import { getConfig, isConfigured, isSavable, request } from "./lib/api.js";
+import { applyTheme, iconUri } from "./lib/cove-ui.js";
 
 const $ = (id) => document.getElementById(id);
+
+// Same theme as the new tab page (settings are cached there).
+chrome.storage.local.get("settings").then(({ settings }) => {
+  applyTheme(settings);
+  document.querySelectorAll("img.mark").forEach((m) => { m.src = iconUri(settings); });
+});
 
 async function init() {
   const cfg = await getConfig();

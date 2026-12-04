@@ -1,0 +1,72 @@
+import { Router, type IRouter } from "express";
+import { readdir, stat } from "node:fs/promises";
+import path from "node:path";
+
+// Desktop app (tray) installers, offered as downloads in Settings → Spotlight & desktop.
+// Drop the files built by GitHub Actions (or `npm run build` in desktop/) into
+// DESKTOP_DOWNLOADS_DIR (default: <repo>/.data/downloads). The newest file of each
+// kind is offered. DESKTOP_RELEASES_URL (optional) links to a releases page as well.
+
+// Fallback when DESKTOP_RELEASES_URL is unset: latest published GitHub release.
+const DEFAULT_RELEASES_URL = "https://github.com/dwaipayan-g-6158/Cove/releases/latest";
+
+type Kind = { ext: string; platform: "windows" | "mac"; label: string };
+const KINDS: Kind[] = [
+  { ext: ".exe", platform: "windows", label: "Windows installer (.exe)" },
+  { ext: ".msi", platform: "windows", label: "Windows installer (.msi)" },
+  { ext: ".dmg", platform: "mac", label: "macOS, Apple Silicon and Intel (.dmg)" },
+];
+
+function downloadsDir(): string {
+  const configured = process.env.DESKTOP_DOWNLOADS_DIR;
+  if (configured) return path.resolve(configured);
+  return path.resolve(process.cwd(), "..", "..", ".data", "downloads");
+}
+
+function kindOf(name: string): Kind | undefined {
+  const ext = path.extname(name).toLowerCase();
+  return KINDS.find((k) => k.ext === ext);
+}
+
+async function installers() {
+  const dir = downloadsDir();
+  let names: string[];
+  try {
+    names = await readdir(dir);
+  } catch {
+    return [];
+  }
+  const newest = new Map<string, { name: string; size: number; updatedAt: Date; kind: Kind }>();
+  for (const name of names) {
+    const kind = kindOf(name);
+    if (!kind) continue;
+    const info = await stat(path.join(dir, name)).catch(() => null);
+    if (!info?.isFile()) continue;
+    const prev = newest.get(kind.ext);
+    if (!prev || info.mtime > prev.updatedAt) newest.set(kind.ext, { name, size: info.size, updatedAt: info.mtime, kind });
+  }
+  return KINDS.flatMap((k) => {
+    const f = newest.get(k.ext);
+    return f ? [{ name: f.name, platform: k.platform, label: k.label, size: f.size, updatedAt: f.updatedAt }] : [];
+  });
+}
+
+const router: IRouter = Router();
+
+router.get("/desktop/downloads", async (_req, res) => {
+  res.json({ files: await installers(), releasesUrl: process.env.DESKTOP_RELEASES_URL?.trim() || DEFAULT_RELEASES_URL });
+});
+
+router.get("/desktop/downloads/:name", async (req, res) => {
+  const name = String(req.params.name ?? "");
+  // Only files we list: no paths, no other file types.
+  const offered = (await installers()).some((f) => f.name === name);
+  if (!offered || path.basename(name) !== name) {
+    res.status(404).json({ error: "That download isn't available." });
+    return;
+  }
+  // `root` keeps the hidden-file check on the file name only; the default folder is `.data/…`.
+  res.download(name, name, { root: downloadsDir(), dotfiles: "deny" });
+});
+
+export default router;

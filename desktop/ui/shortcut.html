@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Cove · Spotlight shortcut</title>
+  <style>
+    :root {
+      --ink: hsl(204 42% 14%);
+      --muted: hsl(204 16% 38%);
+      --line: hsl(204 24% 84%);
+      --bg: hsl(36 40% 97%);
+      --primary: hsl(184 62% 30%);
+      --primary-ink: hsl(36 40% 98%);
+      --warn: hsl(18 72% 48%);
+      --ok: hsl(150 50% 32%);
+      color-scheme: light dark;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --ink: hsl(190 30% 92%);
+        --muted: hsl(198 14% 66%);
+        --line: hsl(204 24% 26%);
+        --bg: hsl(206 36% 11%);
+        --primary: hsl(176 52% 56%);
+        --primary-ink: hsl(204 42% 10%);
+        --warn: hsl(18 80% 64%);
+        --ok: hsl(150 50% 60%);
+      }
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; }
+    body {
+      font: 14px/1.5 "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+      color: var(--ink); background: var(--bg);
+      display: flex; flex-direction: column; padding: 24px; gap: 14px;
+      user-select: none; -webkit-user-select: none;
+    }
+    h1 { font-size: 18px; margin: 0; }
+    p { margin: 0; color: var(--muted); }
+    .capture {
+      height: 84px; border-radius: 16px; border: 2px dashed var(--line);
+      display: grid; place-items: center; cursor: pointer; outline: none;
+      font: 600 22px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .02em;
+      transition: border-color .15s, background .15s;
+    }
+    .capture:focus { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 8%, transparent); }
+    .capture.placeholder { font-family: inherit; font-size: 14px; font-weight: 500; letter-spacing: 0; color: var(--muted); }
+    .status { min-height: 20px; font-size: 13px; }
+    .status.error { color: var(--warn); }
+    .status.ok { color: var(--ok); }
+    .row { display: flex; gap: 8px; margin-top: auto; }
+    button {
+      flex: 1; height: 38px; border-radius: 10px; border: 1px solid var(--line);
+      background: transparent; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer;
+    }
+    button.primary { background: var(--primary); color: var(--primary-ink); border-color: transparent; }
+    button:disabled { opacity: .5; cursor: default; }
+    .current { font-size: 12px; }
+    kbd { font: 11px ui-monospace, Menlo, Consolas, monospace; border: 1px solid var(--line); border-radius: 6px; padding: 1px 5px; }
+  </style>
+</head>
+<body>
+  <h1>Spotlight shortcut</h1>
+  <p>Press the keys you want to use to open <b>Search and Jump</b> from anywhere.</p>
+  <div id="capture" class="capture placeholder" tabindex="0" role="textbox" aria-label="Press a shortcut">Press a key combination…</div>
+  <div id="status" class="status" role="status" aria-live="polite"></div>
+  <p class="current">Current: <kbd id="current">…</kbd> · Default: <kbd id="default">…</kbd></p>
+  <div class="row">
+    <button type="button" id="reset">Use default</button>
+    <button type="button" id="cancel">Close</button>
+    <button type="button" id="save" class="primary" disabled>Save</button>
+  </div>
+
+  <script>
+    // Not named `ipc`: Tauri's injected scripts already define a global `ipc`.
+const bridge = window.__TAURI_INTERNALS__;
+    const $ = (id) => document.getElementById(id);
+    const isMac = navigator.platform.toUpperCase().includes("MAC");
+    const MOD_CODES = /^(Control|Shift|Alt|Meta|OS)(Left|Right)?$/;
+    let recorded = null;
+    let cfg = null;
+
+    const pretty = (sc) => sc.split("+").map((t) => {
+      const k = t.toLowerCase();
+      if (k === "control" || k === "ctrl") return isMac ? "⌃" : "Ctrl";
+      if (k === "alt" || k === "option") return isMac ? "⌥" : "Alt";
+      if (k === "shift") return isMac ? "⇧" : "Shift";
+      if (k === "super" || k === "command" || k === "cmd") return isMac ? "⌘" : "Win";
+      return t;
+    }).join(isMac ? "" : "+");
+
+    // KeyboardEvent.code -> the key names the global shortcut parser understands.
+    function keyName(code) {
+      if (/^Key[A-Z]$/.test(code)) return code.slice(3);
+      if (/^Digit[0-9]$/.test(code)) return code.slice(5);
+      if (/^F([1-9]|1[0-9]|2[0-4])$/.test(code)) return code;
+      const ok = ["Space", "Enter", "Tab", "Backspace", "Delete", "Insert", "Home", "End", "PageUp", "PageDown",
+        "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Backquote", "Backslash", "BracketLeft", "BracketRight",
+        "Comma", "Period", "Slash", "Semicolon", "Quote", "Minus", "Equal", "Escape",
+        "Numpad0", "Numpad1", "Numpad2", "Numpad3", "Numpad4", "Numpad5", "Numpad6", "Numpad7", "Numpad8", "Numpad9",
+        "NumpadAdd", "NumpadSubtract", "NumpadMultiply", "NumpadDivide", "NumpadDecimal", "NumpadEnter"];
+      return ok.includes(code) ? code : null;
+    }
+
+    function setStatus(text, kind) {
+      $("status").textContent = text || "";
+      $("status").className = "status" + (kind ? " " + kind : "");
+    }
+
+    function showCapture(text, placeholder) {
+      $("capture").textContent = text;
+      $("capture").classList.toggle("placeholder", !!placeholder);
+    }
+
+    $("capture").addEventListener("keydown", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const mods = [];
+      if (e.ctrlKey) mods.push("Control");
+      if (e.altKey) mods.push("Alt");
+      if (e.shiftKey) mods.push("Shift");
+      if (e.metaKey) mods.push("Super");
+      if (MOD_CODES.test(e.code)) {
+        showCapture(mods.length ? pretty(mods.join("+")) + (isMac ? "…" : "+…") : "Press a key combination…", !mods.length);
+        return;
+      }
+      if (e.code === "Escape" && !mods.length) { close(); return; }
+      const key = keyName(e.code);
+      if (!key) { setStatus("That key can't be used in a shortcut.", "error"); return; }
+      const isFn = /^F\d+$/.test(key);
+      if (!isFn && (mods.length === 0 || (mods.length === 1 && mods[0] === "Shift"))) {
+        setStatus("Add Ctrl, Alt" + (isMac ? ", Option or Cmd" : "") + " so the shortcut doesn't clash with typing.", "error");
+        showCapture(pretty([...mods, key].join("+")), false);
+        recorded = null;
+        $("save").disabled = true;
+        return;
+      }
+      recorded = [...mods, key].join("+");
+      showCapture(pretty(recorded), false);
+      setStatus("Press Save to use this shortcut.", "");
+      $("save").disabled = false;
+    });
+
+    $("capture").addEventListener("keyup", (e) => {
+      if (!recorded && !e.ctrlKey && !e.altKey && !e.shiftKey && !e.metaKey) showCapture("Press a key combination…", true);
+    });
+
+    async function save(shortcut) {
+      $("save").disabled = true;
+      try {
+        await bridge.invoke("set_spotlight_shortcut", { shortcut });
+        cfg.shortcut = shortcut;
+        $("current").textContent = pretty(shortcut);
+        setStatus("Saved. Press " + pretty(shortcut) + " anywhere to search.", "ok");
+        recorded = null;
+      } catch (err) {
+        setStatus(typeof err === "string" ? err : "That shortcut couldn't be registered.", "error");
+        $("save").disabled = !recorded;
+      }
+      $("capture").focus();
+    }
+
+    function close() {
+      bridge.invoke("close_shortcut_window").catch(() => window.close());
+    }
+
+    $("save").addEventListener("click", () => recorded && save(recorded));
+    $("reset").addEventListener("click", () => {
+      recorded = cfg.defaultShortcut;
+      showCapture(pretty(recorded), false);
+      save(recorded);
+    });
+    $("cancel").addEventListener("click", close);
+    document.addEventListener("keydown", (e) => {
+      if (e.target !== $("capture") && e.key === "Escape") close();
+    });
+
+    // Release the global shortcut while this window is focused, so pressing the current
+    // shortcut records it here instead of opening Spotlight.
+    const pause = (paused) => bridge.invoke("pause_spotlight_shortcut", { paused }).catch(() => {});
+    window.addEventListener("focus", () => { pause(true); $("capture").focus(); });
+    window.addEventListener("blur", () => pause(false));
+
+    (async () => {
+      if (!bridge) return;
+      cfg = await bridge.invoke("get_config");
+      $("current").textContent = cfg.shortcutLabel;
+      $("default").textContent = pretty(cfg.defaultShortcut);
+      $("reset").disabled = cfg.shortcut === cfg.defaultShortcut;
+      if (document.hasFocus()) pause(true);
+      $("capture").focus();
+    })();
+  </script>
+</body>
+</html>

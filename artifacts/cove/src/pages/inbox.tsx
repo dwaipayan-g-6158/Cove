@@ -26,7 +26,7 @@ function InboxRow({ d, groups, onFile, onArchive, onDelete, onEdit }: {
   return (
     <motion.div layout initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: 40, transition: { duration: 0.18 } }} className="glass flex flex-col gap-3 rounded-2xl p-3 sm:flex-row sm:items-center" data-testid={`inbox-row-${d.id}`}>
       <button onClick={() => openDial(d)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-        <Thumb thumbnailUrl={d.thumbnailUrl} faviconUrl={d.faviconUrl} title={d.title} domain={d.domain} pending={pending} className="h-14 w-24 shrink-0 rounded-xl" />
+        <Thumb thumbnailUrl={d.thumbnailUrl} faviconUrl={d.faviconUrl} title={d.title} domain={d.domain} contentType={d.contentType} source={d.thumbnailSource} siteColor={d.siteColor} siteDark={d.siteDark} url={d.url} siteLayout={d.siteLayout} pending={pending} className="h-14 w-24 shrink-0 rounded-xl" />
         <span className="min-w-0">
           <span className="block truncate font-medium hover:text-primary">{d.title}</span>
           <span className="flex items-center gap-1.5 truncate text-xs text-muted-foreground"><Favicon url={d.faviconUrl} domain={d.domain} className="h-3 w-3" />{d.domain} · saved {ago(d.createdAt)}</span>
@@ -88,7 +88,7 @@ export default function InboxPage() {
   };
 
   return (
-    <div className="mx-auto max-w-4xl">
+    <div className="max-w-4xl">
       <PageHeader
         eyebrow="Read later"
         title={<>Your <span className="font-serif-i font-normal text-primary">Inbox</span></>}

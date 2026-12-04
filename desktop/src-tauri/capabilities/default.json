@@ -2,14 +2,20 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Bundled launcher page (local). The remote Cove server gets its own capability at runtime.",
-  "windows": ["main", "spotlight"],
+  "windows": ["main", "spotlight", "shortcut"],
   "permissions": [
     "core:default",
     "allow-get-config",
     "allow-set-server-url",
     "allow-open-in-browser",
     "allow-hide-spotlight",
+    "allow-resize-spotlight",
     "allow-set-spotlight-shortcut",
-    "allow-get-spotlight-shortcut"
+    "allow-get-spotlight-shortcut",
+    "allow-pause-spotlight-shortcut",
+    "allow-spotlight-ready",
+    "allow-show-main-window",
+    "allow-open-shortcut-window",
+    "allow-close-shortcut-window"
   ]
 }

@@ -97,6 +97,39 @@ async function userFromClerk(req: Request): Promise<User | null> {
   return user ?? null;
 }
 
+/**
+ * Local dev login (AUTH_MODE=dev): every non-token request is signed in as DEV_USER_EMAIL,
+ * an activated, verified local user. Refused when NODE_ENV=production.
+ */
+export const DEV_AUTH = process.env.AUTH_MODE === "dev";
+if (DEV_AUTH && process.env.NODE_ENV === "production") {
+  throw new Error("AUTH_MODE=dev must not be used with NODE_ENV=production");
+}
+if (DEV_AUTH) logger.warn("AUTH_MODE=dev: Clerk is bypassed and all requests use the local dev user");
+
+const DEV_USER_ID = "dev-local-user";
+let devUser: User | null = null;
+
+async function devLocalUser(): Promise<User | null> {
+  if (devUser) return devUser;
+  const email = (process.env.DEV_USER_EMAIL || "dev@localhost").trim().toLowerCase();
+  // DEV_USER_NAME (optional) is the display name; when set it is kept in sync on every start.
+  const configuredName = process.env.DEV_USER_NAME?.trim() || null;
+  const now = new Date();
+  [devUser] = await db
+    .insert(usersTable)
+    .values({ id: DEV_USER_ID, email, emailVerified: true, name: configuredName ?? "Dev User", activatedAt: now, lastSeenAt: now })
+    .onConflictDoUpdate({
+      target: usersTable.id,
+      set: { email, emailVerified: true, lastSeenAt: now, ...(configuredName ? { name: configuredName } : {}) },
+    })
+    .returning();
+  if (devUser && !devUser.activatedAt) {
+    [devUser] = await db.update(usersTable).set({ activatedAt: now }).where(eq(usersTable.id, DEV_USER_ID)).returning();
+  }
+  return devUser ?? null;
+}
+
 /** Accepts a Clerk session cookie (web) or a personal token "Bearer cove_..." (extension/desktop). */
 export async function requireUser(req: Request, res: Response, next: NextFunction): Promise<void> {
   const authz = req.headers.authorization;
@@ -104,6 +137,8 @@ export async function requireUser(req: Request, res: Response, next: NextFunctio
   if (authz?.startsWith("Bearer cove_")) {
     user = await userFromToken(authz.slice("Bearer ".length).trim());
     req.coveViaToken = true;
+  } else if (DEV_AUTH) {
+    user = await devLocalUser();
   } else {
     user = await userFromClerk(req);
   }
