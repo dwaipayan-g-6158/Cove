@@ -19,6 +19,7 @@
   "private": true,
   "devDependencies": {
     "@playwright/test": "^1.65.1",
+    "@types/node": "catalog:",
     "concurrently": "^9.2.1",
     "prettier": "^3.9.10",
     "typescript": "~5.9.3"
