@@ -108,7 +108,7 @@ jobs:
         with:
           draft: true
           name: Cove ${{ github.ref_name }}
-          files: out/*
+          files: out/**/*
           body: |
             Windows: download the `.exe` (recommended) or `.msi` installer.
             macOS: download the `.dmg` (works on Apple Silicon and Intel).
