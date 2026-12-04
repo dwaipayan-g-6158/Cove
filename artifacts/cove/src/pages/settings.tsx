@@ -397,7 +397,7 @@ function TokensSection() {
   return (
     <Section id="tokens" title="Browser extension & desktop" sub="Personal access tokens let the Cove extension and desktop app reach your library.">
       <ol className="space-y-2 rounded-2xl bg-muted/50 p-4 text-sm">
-        <li><span className="font-mono text-primary">1</span>  Load the Cove extension in your browser (chrome://extensions, Developer mode, Load unpacked).</li>
+        <li><span className="font-mono text-primary">1</span>  <a href="https://github.com/dwaipayan-g-6158/Cove/releases/latest/download/cove-extension-1.0.0.zip" className="font-medium text-primary underline" data-testid="link-download-extension">Download the extension</a>, unzip it, then load it in Chrome or Edge (chrome://extensions, Developer mode, Load unpacked → pick the unzipped folder).</li>
         <li><span className="font-mono text-primary">2</span>  Paste the server URL: <button onClick={() => { copyText(window.location.origin); toast.success("Copied"); }} className="rounded bg-card px-1.5 font-mono text-xs" data-testid="button-copy-server-url">{window.location.origin}</button></li>
         <li><span className="font-mono text-primary">3</span>  Create a token below and paste it in.</li>
       </ol>
