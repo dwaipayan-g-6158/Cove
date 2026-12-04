@@ -1354,6 +1354,59 @@ export const GetSearchStatusResponse = zod.object({
 
 
 /**
+ * @summary A slim copy of the library for instant, on-device Spotlight search. Honours locked groups and hidden sites. Sent with an ETag, so unchanged libraries cost nothing.
+ */
+export const getSearchIndexQueryLimitMax = 50000;
+
+
+
+export const GetSearchIndexQueryParams = zod.object({
+  "limit": zod.coerce.number().int().min(1).max(getSearchIndexQueryLimitMax).optional()
+})
+
+export const GetSearchIndexResponse = zod.object({
+  "version": zod.string().describe('Changes whenever the library'),
+  "total": zod.int().describe('All links you can see'),
+  "truncated": zod.boolean().describe('True when `items` holds only the most used part of a very large library'),
+  "items": zod.array(zod.object({
+  "id": zod.int(),
+  "title": zod.string(),
+  "url": zod.string(),
+  "domain": zod.string(),
+  "tags": zod.array(zod.string()),
+  "groupName": zod.string().nullable(),
+  "inbox": zod.boolean(),
+  "notes": zod.string().nullable().describe('First 200 characters'),
+  "description": zod.string().nullable().describe('First 200 characters'),
+  "category": zod.string().nullable(),
+  "contentType": zod.string().nullable(),
+  "faviconUrl": zod.string().nullable(),
+  "visitCount": zod.int(),
+  "lastVisitedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "pinned": zod.boolean()
+}).describe('Just enough of a link to search it on the device'))
+})
+
+
+/**
+ * @summary Remember that this link was opened from Spotlight for this query, so it ranks higher next time
+ */
+export const recordSearchSelectionBodyQueryMax = 300;
+
+
+
+export const RecordSearchSelectionBody = zod.object({
+  "query": zod.string().min(1).max(recordSearchSelectionBodyQueryMax),
+  "dialId": zod.int()
+})
+
+export const RecordSearchSelectionResponse = zod.object({
+  "ok": zod.boolean()
+})
+
+
+/**
  * @summary Counts for every filter dimension (tags, categories, content types, domains, health, groups, collections)
  */
 export const GetLibraryFacetsResponse = zod.object({

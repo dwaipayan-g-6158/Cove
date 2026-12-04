@@ -1,4 +1,5 @@
 // Pure Spotlight helpers (no React or DOM) so they can be unit tested with node:test.
+import { highlightRanges, words } from "@workspace/search-core";
 
 // ---------------------------------------------------------------- why a result matched
 
@@ -176,13 +177,21 @@ export function highlightParts(text: string, terms: string): { text: string; hit
     .toLowerCase()
     .replace(/"|\bor\b/g, " ")
     .split(/\s+/)
-    .filter((t) => t.length >= 2 && !t.startsWith("-") && !t.includes(":"));
-  if (!list.length || !text) return [{ text, hit: false }];
-  const re = new RegExp(`(${list.map(esc).join("|")})`, "gi");
-  return text
-    .split(re)
-    .map((part, i) => ({ text: part, hit: i % 2 === 1 }))
-    .filter((p) => p.text);
+    .filter((t) => t && !t.startsWith("-") && !t.includes(":"));
+  if (!text) return [];
+  // Word starts, initials ("gd" → Google Drive) and pieces inside words; one letter counts for the last word.
+  const ranges = highlightRanges(text, words(list.join(" ")));
+  if (!ranges.length) return [{ text, hit: false }];
+  const out: { text: string; hit: boolean }[] = [];
+  let at = 0;
+  for (const r of ranges) {
+    if (r.start < at) continue;
+    if (r.start > at) out.push({ text: text.slice(at, r.start), hit: false });
+    out.push({ text: text.slice(r.start, r.end), hit: true });
+    at = r.end;
+  }
+  if (at < text.length) out.push({ text: text.slice(at), hit: false });
+  return out;
 }
 
 /** A short, browser-safe text fragment (first few words of the passage, without ellipses). */

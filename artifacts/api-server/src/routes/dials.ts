@@ -14,7 +14,7 @@ import {
   UpdateDialBody,
 } from "@workspace/api-zod";
 import { cleanTags, idParam, notFound, queryBool, unlockTokenOf, validate } from "../lib/http";
-import { queueIndex } from "../lib/searchIndex";
+import { queueIndex, rankedForList } from "../lib/searchIndex";
 import {
   ensureDefaultGroup,
   hiddenGroupIds,
@@ -71,18 +71,6 @@ router.get("/dials", async (req, res) => {
   }
   const conds: SQL[] = [eq(dialsTable.userId, userId), visibleDialFilter(hidden)];
   if (q.groupId) conds.push(eq(dialsTable.groupId, q.groupId));
-  if (q.q?.trim()) {
-    const like = `%${q.q.trim().replace(/[%_]/g, "\\$&")}%`;
-    conds.push(
-      or(
-        ilike(dialsTable.title, like),
-        ilike(dialsTable.url, like),
-        ilike(dialsTable.description, like),
-        ilike(dialsTable.notes, like),
-        sql`array_to_string(${dialsTable.tags}, ' ') ILIKE ${like}`,
-      )!,
-    );
-  }
   if (q.tags) {
     const tags = q.tags
       .split(",")
@@ -116,6 +104,19 @@ router.get("/dials", async (req, res) => {
     last_visited: [sql`${dialsTable.lastVisitedAt} DESC NULLS LAST`, desc(dialsTable.id)],
     least_recent_visit: [sql`${dialsTable.lastVisitedAt} ASC NULLS FIRST`, asc(dialsTable.createdAt)],
   }[q.sort ?? "manual"];
+  // Text search uses the same engine as Spotlight (word starts, initials, typos, filters in the text).
+  // Without an explicit sort the best match comes first; with one, the matches are sorted that way.
+  const text = q.q?.trim();
+  if (text) {
+    const ranked = await rankedForList(userId, and(...conds), text);
+    if (!q.sort) {
+      const offset = q.offset ?? 0;
+      const page = ranked.slice(offset, offset + (q.limit ?? 200)).map((r) => r.dial);
+      res.json({ items: await serializeDials(page), total: ranked.length });
+      return;
+    }
+    conds.push(ranked.length ? inArray(dialsTable.id, ranked.map((r) => r.dial.id)) : sql`FALSE`);
+  }
   const where = and(...conds);
   const [{ total } = { total: 0 }] = await db.select({ total: sql<number>`count(*)::int` }).from(dialsTable).where(where);
   const rows = await db
