@@ -63,6 +63,44 @@ describe("rankDials", () => {
   });
 });
 
+describe("rankDials: short queries (the 'D' bug)", () => {
+  const NOW = new Date("2026-03-01");
+  const lib = [
+    dial({ title: "Docker compose reference", url: "https://docs.docker.com/compose", visitCount: 40, lastVisitedAt: new Date("2026-02-25") }),
+    dial({ title: "Dribbble design inspiration", url: "https://dribbble.com", visitCount: 3, lastVisitedAt: new Date("2026-02-20") }),
+    dial({ title: "Google Drive", url: "https://drive.google.com", visitCount: 90, lastVisitedAt: new Date("2026-02-28") }),
+    dial({ title: "Google Docs", url: "https://docs.google.com", visitCount: 20, lastVisitedAt: new Date("2026-02-27") }),
+    dial({ title: "Hacker News", url: "https://news.ycombinator.com", visitCount: 300, lastVisitedAt: new Date("2026-02-28") }),
+    dial({ title: "Rust by Example", url: "https://doc.rust-lang.org/rust-by-example" }),
+  ];
+  const titles = (q: string) => rankDials(lib, parseQuery(q, NOW), null, NOW).map((r) => r.dial.title);
+
+  it("a single letter finds words and domains that start with it", () => {
+    const t = titles("d");
+    for (const want of ["Docker compose reference", "Dribbble design inspiration", "Google Drive", "Google Docs", "Rust by Example"]) {
+      assert.ok(t.includes(want), `${want} should match "d"`);
+    }
+    assert.ok(!t.includes("Hacker News"));
+  });
+  it("orders one-letter matches by how much you use them", () => {
+    const t = titles("d");
+    assert.ok(t.indexOf("Google Drive") < t.indexOf("Dribbble design inspiration"));
+  });
+  it("upper case gives the same results", () => {
+    assert.deepEqual(titles("D"), titles("d"));
+  });
+  it("initials find the link", () => {
+    assert.equal(titles("gd")[0], "Google Drive");
+    assert.equal(titles("hn")[0], "Hacker News");
+  });
+  it("a stray single letter doesn't hide results", () => {
+    assert.ok(titles("a docker").includes("Docker compose reference"));
+  });
+  it("a single letter still obeys filters", () => {
+    assert.deepEqual(titles("d site:dribbble.com"), ["Dribbble design inspiration"]);
+  });
+});
+
 describe("helpers", () => {
   it("splits CJK text into words", () => {
     assert.ok(words("我喜欢编程语言").length > 1);

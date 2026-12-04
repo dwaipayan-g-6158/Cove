@@ -10,7 +10,15 @@ import {
   primaryKey,
   real,
   jsonb,
+  customType,
 } from "drizzle-orm/pg-core";
+
+// Postgres full-text search vector (never read back into the app; only matched in SQL).
+const tsvector = customType<{ data: string }>({
+  dataType() {
+    return "tsvector";
+  },
+});
 
 export type SiteBlockKind = "nav" | "side" | "hero" | "img" | "btn" | "head" | "text";
 /** One part of a page's first screen. x/y/w/h are percentages of the viewport (0-100). */
@@ -196,6 +204,39 @@ export const dialPassagesTable = pgTable(
 );
 
 export type DialPassage = typeof dialPassagesTable.$inferSelect;
+
+// Full-text index of each dial (weighted: title A, tags/domain B, notes/description/url C, page text D).
+// Kept in its own table so listing dials never drags the (large) vectors along.
+export const dialSearchTable = pgTable(
+  "dial_search",
+  {
+    dialId: integer("dial_id")
+      .primaryKey()
+      .references(() => dialsTable.id, { onDelete: "cascade" }),
+    doc: tsvector("doc").notNull(),
+    // First letters of the words in the title, domain and tags ("gd" for Google Drive), for initials search.
+    initials: text("initials").notNull().default(""),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("dial_search_doc_idx").using("gin", t.doc)],
+);
+
+// Which link you opened from Spotlight for a query, so "d" can come to mean "the D link I always open".
+export const searchSelectionsTable = pgTable(
+  "search_selections",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => usersTable.id, { onDelete: "cascade" }),
+    queryNorm: text("query_norm").notNull(),
+    dialId: integer("dial_id")
+      .notNull()
+      .references(() => dialsTable.id, { onDelete: "cascade" }),
+    count: integer("count").notNull().default(1),
+    lastAt: timestamp("last_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.queryNorm, t.dialId] }), index("search_selections_user_idx").on(t.userId, t.lastAt)],
+);
 
 export const searchHistoryTable = pgTable(
   "search_history",

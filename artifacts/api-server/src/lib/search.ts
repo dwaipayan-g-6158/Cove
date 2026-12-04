@@ -1,4 +1,7 @@
 import type { Dial } from "@workspace/db";
+import { fold, frecency, scoreToken, words, makeField, type PreparedField } from "@workspace/search-core";
+
+export { fold, words };
 
 // Spotlight search: natural-language phrases and key:value filters are pulled out of the query,
 // then the rest is read as a small query language:
@@ -266,56 +269,12 @@ function parseTerms(rest: string, out: ParsedQuery): void {
 
 // ---------------------------------------------------------------- text helpers
 
-const CJK = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uac00-\ud7af]/;
-let segmenter: Intl.Segmenter | null = null;
-
-export function fold(s: string | null | undefined): string {
-  return (s ?? "").toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "");
-}
-
-/** Lower-cased, accent-folded words. Chinese/Japanese/Korean text is split with Intl.Segmenter. */
-export function words(s: string | null | undefined): string[] {
-  const t = fold(s);
-  if (!t) return [];
-  if (CJK.test(t) && typeof Intl !== "undefined" && "Segmenter" in Intl) {
-    segmenter ??= new Intl.Segmenter("zh", { granularity: "word" });
-    const out: string[] = [];
-    for (const seg of segmenter.segment(t)) if (seg.isWordLike) out.push(seg.segment);
-    return out;
-  }
-  return t.split(/[^\p{L}\p{N}+#]+/u).filter((w) => w.length > 0);
-}
-
-function damerau(a: string, b: string, max: number): number {
-  if (Math.abs(a.length - b.length) > max) return max + 1;
-  const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) => [i, ...new Array(b.length).fill(0)]);
-  for (let j = 1; j <= b.length; j++) d[0]![j] = j;
-  for (let i = 1; i <= a.length; i++) {
-    let rowMin = Infinity;
-    for (let j = 1; j <= b.length; j++) {
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      let v = Math.min(d[i - 1]![j]! + 1, d[i]![j - 1]! + 1, d[i - 1]![j - 1]! + cost);
-      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, d[i - 2]![j - 2]! + 1);
-      d[i]![j] = v;
-      rowMin = Math.min(rowMin, v);
-    }
-    if (rowMin > max) return max + 1;
-  }
-  return d[a.length]![b.length]!;
-}
-
-export function tokenScore(token: string, fieldWords: string[], fieldText: string): number {
-  let best = 0;
-  for (const w of fieldWords) {
-    if (w === token) return 1;
-    if (token.length >= 2 && w.startsWith(token)) best = Math.max(best, 0.85);
-    else if (token.length >= 4) {
-      const max = token.length >= 7 ? 2 : 1;
-      if (damerau(token, w.slice(0, token.length + 1), max) <= max || damerau(token, w, max) <= max) best = Math.max(best, 0.5);
-    }
-  }
-  if (best < 0.6 && token.length >= 3 && fieldText.includes(token)) best = Math.max(best, 0.6);
-  return best;
+/**
+ * How well one query word matches a field. `isLast` marks the word still being typed, which may
+ * match from a single letter; `initials` enables "gd" → "Google Drive". See search-core.
+ */
+export function tokenScore(token: string, fieldWords: string[], fieldText: string, isLast = false, initials = ""): number {
+  return scoreToken(token, fieldWords, fieldText, isLast, initials);
 }
 
 // ---------------------------------------------------------------- passages
@@ -450,13 +409,13 @@ const FIELDS: Array<{ name: string; weight: number; get: (d: Dial) => string }> 
   { name: "content", weight: 0.5, get: (d) => (d.pageText ?? "").slice(0, 4000) },
 ];
 
-type FieldIndex = Array<{ name: string; weight: number; text: string; words: string[] }>;
+type FieldIndex = PreparedField[];
+
+// Initials ("gd" → Google Drive) only make sense for short, name-like fields.
+const INITIAL_FIELDS = new Set(["title", "domain", "tags"]);
 
 function indexDial(d: Dial): FieldIndex {
-  return FIELDS.map((f) => {
-    const text = fold(f.get(d));
-    return { name: f.name, weight: f.weight, text, words: words(text) };
-  });
+  return FIELDS.map((f) => makeField(f.name, f.weight, f.get(d), INITIAL_FIELDS.has(f.name)));
 }
 
 /** Structured filters that don't need text scoring (the API applies most of these in SQL too). */
@@ -485,7 +444,7 @@ export function applyFilters(dials: Dial[], parsed: ParsedQuery, groupIdsForName
   return pool;
 }
 
-function termScore(term: Term, idx: FieldIndex): { score: number; field: string } {
+function termScore(term: Term, idx: FieldIndex, isLast = false): { score: number; field: string } {
   if (term.phrase) {
     let best = 0;
     let field = "";
@@ -497,10 +456,11 @@ function termScore(term: Term, idx: FieldIndex): { score: number; field: string 
   if (!subs.length) return { score: 0, field: "" };
   let total = 0;
   let field = "";
-  for (const tok of subs) {
+  for (let si = 0; si < subs.length; si++) {
+    const tok = subs[si]!;
     let best = 0;
     for (const f of idx) {
-      const s = tokenScore(tok, f.words, f.text) * f.weight;
+      const s = tokenScore(tok, f.words, f.text, isLast && si === subs.length - 1, f.initials) * f.weight;
       if (s > best) { best = s; field = f.name; }
     }
     if (best === 0) return { score: 0, field: "" };
@@ -531,9 +491,30 @@ function scoringClauses(parsed: ParsedQuery): Term[][] {
   return out.slice(0, 8);
 }
 
+/** Ranking lift from how often and how recently a link is opened (shared with the instant search). */
 export function boost(d: Dial, now: Date): number {
-  const ageDays = (now.getTime() - (d.lastVisitedAt ?? d.createdAt).getTime()) / DAY;
-  return Math.log1p(d.visitCount) * 0.35 + (d.pinned ? 0.4 : 0) + Math.max(0, 0.3 - ageDays / 365);
+  return frecency(d, now.getTime());
+}
+
+/**
+ * Lift for a link you've opened from Spotlight for this query (or one that starts with it).
+ * Grows slowly with the number of times, fades with age, and counts less when the stored query
+ * only starts with what's typed ("d" → the link you open for "docker").
+ */
+export function learnedBoost(count: number, lastAt: Date, exact: boolean, now: Date): number {
+  const age = (now.getTime() - lastAt.getTime()) / DAY;
+  const decay = age <= 14 ? 1 : age <= 90 ? 0.6 : 0.3;
+  return Math.min(1.6, Math.log1p(count) * 0.7 * decay * (exact ? 1 : 0.6));
+}
+
+/** Words to look up in the full-text index: the plain (non-phrase and phrase) words, letters and digits only. */
+export function candidateTokens(parsed: ParsedQuery): string[] {
+  const out = new Set<string>();
+  for (const t of parsed.clauses.flat()) for (const w of words(t.value)) {
+    const clean = w.replace(/[^\p{L}\p{N}]/gu, "");
+    if (clean) out.add(clean);
+  }
+  return [...out].slice(0, 8);
 }
 
 export function sortResults(scored: ScoredDial[], sort: ParsedQuery["sort"]): ScoredDial[] {
@@ -564,14 +545,19 @@ export function rankDials(dials: Dial[], parsed: ParsedQuery, groupIdsForName: n
     if (hasExclusions && excluded(parsed, idx)) return null;
     let total = 0;
     const matched = new Set<string>();
-    for (const clause of clauses) {
+    for (let ci = 0; ci < clauses.length; ci++) {
+      const clause = clauses[ci]!;
+      // The word still being typed may match from a single letter ("d" → Docker).
+      const isLast = ci === clauses.length - 1;
       let best = 0;
       let bestField = "";
       for (const t of clause) {
-        const r = termScore(t, idx);
+        const r = termScore(t, idx, isLast);
         if (r.score > best) { best = r.score; bestField = r.field; }
       }
-      if (best === 0 && requireAll) return null;
+      // A stray one-letter word that isn't being typed ("a d") narrows nothing.
+      const optional = !isLast && clause.length === 1 && !clause[0]!.phrase && clause[0]!.value.length === 1;
+      if (best === 0 && requireAll && !optional) return null;
       if (best > 0) matched.add(bestField);
       total += best;
     }

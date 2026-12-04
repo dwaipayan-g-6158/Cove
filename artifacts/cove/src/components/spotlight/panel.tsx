@@ -2,7 +2,7 @@ import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type React
 import { Icon } from "@iconify/react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  useSearchDials, getSearchDialsQueryKey, useListDials, getListDialsQueryKey, useListSearchHistory, getListSearchHistoryQueryKey,
+  useListDials, getListDialsQueryKey, useListSearchHistory, getListSearchHistoryQueryKey,
   useGetLibraryFacets, getGetLibraryFacetsQueryKey, useListGroups, getListGroupsQueryKey,
   addSearchHistory, clearSearchHistory, pinSearchResult, unpinSearchResult, blockSearchDomain, createDial, type Dial,
 } from "@workspace/api-client-react";
@@ -10,9 +10,10 @@ import { CoveMark } from "@/components/common";
 import { GO_TO } from "@/components/shortcuts";
 import { useAppearance, useSaveSettings } from "@/lib/appearance";
 import { THEMES } from "@/lib/themes";
-import { invalidateLibrary, useDebounced, useOpenDial } from "@/lib/cove";
+import { invalidateLibrary, useOpenDial } from "@/lib/cove";
 import { isDesktop, openExternal } from "@/lib/desktop";
-import { searchLocal, useSpotlightIndex } from "@/lib/spotlight-cache";
+import { searchIndex } from "@/lib/search/index-store";
+import { rememberSelection, useIndexRevision, useLocalTop, useSearch } from "@/lib/search/use-search";
 import { useSwitchWorkspace, useWorkspaces } from "@/lib/workspaces";
 import { cn } from "@/lib/utils";
 import { ActionsMenu, type SpotlightAction } from "./actions";
@@ -102,50 +103,48 @@ export function SpotlightPanel({
 
   const cmdText = commandText(q);
   const commandMode = cmdText !== null;
-  const dq = useDebounced(commandMode ? "" : q.trim(), 160);
-  const serverQ = toServerQuery(dq);
-  const searching = dq.length > 0;
-  const settled = dq === q.trim();
+  const trimmedQ = q.trim();
+  const sq = toServerQuery(trimmedQ);
+  const searching = !commandMode && trimmedQ.length > 0;
 
   // ---------------------------------------------------------------- data
-  const searchParams = { q: serverQ, limit: SEARCH_LIMIT };
-  const search = useSearchDials(searchParams, {
-    query: { enabled: searching, queryKey: getSearchDialsQueryKey(searchParams), placeholderData: (p) => p },
-  });
+  // Two tiers: the on-device copy of the whole library answers on every keystroke (so one letter
+  // already finds links), and the server answers a moment later with filters, phrases and page text.
+  const res = useSearch({ query: sq, enabled: searching, limit: SEARCH_LIMIT, refreshSignal: focusSignal });
   const top = useListDials(TOP_PARAMS, { query: { enabled: !searching && !commandMode, queryKey: getListDialsQueryKey(TOP_PARAMS) } });
   const history = useListSearchHistory(HISTORY, { query: { enabled: !q.trim(), queryKey: getListSearchHistoryQueryKey(HISTORY) } });
-  const localIndex = useSpotlightIndex();
+  const indexRevision = useIndexRevision();
+  const localTop = useLocalTop(TOP_LIMIT, !searching && !commandMode);
 
   const needFacets = typingFilter(q) !== null;
   const facets = useGetLibraryFacets({ query: { enabled: needFacets, queryKey: getGetLibraryFacetsQueryKey(), staleTime: STALE } });
   const groups = useListGroups(undefined, { query: { enabled: needFacets, queryKey: getListGroupsQueryKey(), staleTime: STALE } });
 
-  // Server results when we have them; otherwise answer instantly from the local index
-  // (first keystrokes, slow network, or offline).
-  const offline = searching ? search.isError || (!search.data && search.isFetching) : top.isError || (!top.data && top.isLoading);
-  const usingLocal = offline && localIndex.length > 0;
+  const offline = searching ? res.offline : !commandMode && top.isError && localTop.length > 0;
   const links: DialItem[] = useMemo(() => {
     if (commandMode) return [];
-    if (usingLocal) return searchLocal(localIndex, dq, searching ? SEARCH_LIMIT : TOP_LIMIT).map((d) => ({ dial: d }));
-    return searching
-      ? (search.data?.results ?? []).map((r) => ({ dial: r.dial, matchedOn: r.matchedOn, passage: r.passage, searchPinned: r.searchPinned }))
-      : (top.data?.items ?? []).map((d) => ({ dial: d }));
-  }, [commandMode, usingLocal, localIndex, dq, searching, search.data, top.data]);
-  const noResults = searching && settled && !usingLocal && !!search.data && !search.isFetching && links.length === 0;
-  const terms = usingLocal ? dq : search.data?.text ?? "";
+    if (searching) return res.items;
+    return top.data ? top.data.items.map((d) => ({ dial: d })) : localTop;
+  }, [commandMode, searching, res.items, top.data, localTop]);
+  const noResults = searching && res.noResults;
+  const terms = res.text;
 
   const filterSource: FilterSource = useMemo(() => {
     const uniq = (xs: (string | null | undefined)[]) => [...new Set(xs.filter((x): x is string => !!x))];
     const year = new Date().getFullYear();
     const f = facets.data;
+    // Until the server's lists arrive, suggest values from the on-device copy of the library.
+    const mine = needFacets && !(f && groups.data) ? searchIndex.engine.items : [];
     return {
-      site: f ? f.domains.map((x) => x.value) : uniq(localIndex.map((d) => d.domain)),
-      tag: f ? f.tags.map((x) => x.value) : uniq(localIndex.flatMap((d) => d.tags)),
-      group: groups.data ? groups.data.map((g) => g.name) : uniq(localIndex.map((d) => d.groupName)),
-      type: f ? f.contentTypes.map((x) => x.value) : uniq(localIndex.map((d) => d.contentType)),
+      site: f ? f.domains.map((x) => x.value) : uniq(mine.map((d) => d.domain)),
+      tag: f ? f.tags.map((x) => x.value) : uniq(mine.flatMap((d) => d.tags)),
+      group: groups.data ? groups.data.map((g) => g.name) : uniq(mine.map((d) => d.groupName)),
+      type: f ? f.contentTypes.map((x) => x.value) : uniq(mine.map((d) => d.contentType)),
       year: Array.from({ length: 8 }, (_, i) => String(year - i)),
     };
-  }, [facets.data, groups.data, localIndex]);
+    // `indexRevision` changes when the on-device copy is (re)loaded.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [facets.data, groups.data, needFacets, indexRevision]);
   const suggestions = useMemo(() => (commandMode ? [] : filterSuggestions(q, filterSource)), [commandMode, q, filterSource]);
 
   // ---------------------------------------------------------------- feedback
@@ -158,8 +157,8 @@ export function SpotlightPanel({
 
   const refreshSearch = () => qc.invalidateQueries({ queryKey: ["/api/search"] });
   const remember = () => {
-    if (dq.length >= 2) {
-      void addSearchHistory({ query: dq }).then(() => qc.invalidateQueries({ queryKey: getListSearchHistoryQueryKey(HISTORY) })).catch(() => undefined);
+    if (searching && trimmedQ.length >= 2) {
+      void addSearchHistory({ query: trimmedQ }).then(() => qc.invalidateQueries({ queryKey: getListSearchHistoryQueryKey(HISTORY) })).catch(() => undefined);
     }
   };
   const finish = () => {
@@ -225,15 +224,21 @@ export function SpotlightPanel({
     }
     const main = commands.filter((c) => !c.fallback);
     const more = commands.filter((c) => c.fallback);
-    if (main.length) out.push({ id: "commands", title: "Commands", rows: main.map((c) => ({ kind: "command", key: `c-${c.id}`, c })) });
+    // With one or two letters you're almost always after a bookmark: links first, commands below.
+    const bookmarksFirst = q.trim().length <= 2;
+    const commandSection: Section | null = main.length
+      ? { id: "commands", title: "Commands", rows: main.map((c) => ({ kind: "command", key: `c-${c.id}`, c })) }
+      : null;
+    if (commandSection && !bookmarksFirst) out.push(commandSection);
     if (links.length) {
-      if (!main.length && !suggestions.length) {
+      if ((!main.length || bookmarksFirst) && !suggestions.length) {
         out.push({ id: "tophit", title: "Top hit", rows: linkRows(links.slice(0, 1)) });
         if (links.length > 1) out.push({ id: "links", title: `Links · ${links.length - 1}`, rows: linkRows(links.slice(1), 1) });
       } else {
         out.push({ id: "links", title: `Links · ${links.length}`, rows: linkRows(links) });
       }
     }
+    if (commandSection && bookmarksFirst) out.push(commandSection);
     if (more.length) out.push({ id: "more", title: "More", rows: more.map((c) => ({ kind: "command", key: `c-${c.id}`, c })) });
     return out;
   }, [suggestions, commandMode, commands, q, recent, links]);
@@ -282,6 +287,8 @@ export function SpotlightPanel({
   // ---------------------------------------------------------------- actions
   const openLink = (it: DialItem, atPassage = true) => {
     remember();
+    // Teach search which link you want for this query, so it ranks higher next time.
+    if (searching) rememberSelection(sq, it.dial.id);
     const p = it.passage;
     // Jump to the matching paragraph with a text fragment when we know it.
     const frag = atPassage && p && p.charStart >= 0 ? textFragment(p.text) : "";
@@ -292,8 +299,8 @@ export function SpotlightPanel({
     void navigator.clipboard.writeText(text).then(() => say(done)).catch(() => say("Couldn't copy to the clipboard"));
   };
   const togglePin = (d: Dial, pinned: boolean) => {
-    const p = pinned ? unpinSearchResult({ query: serverQ, dialId: d.id }) : pinSearchResult({ query: serverQ, dialId: d.id });
-    void p.then(() => { say(pinned ? "Unpinned from this search" : `Pinned to the top for “${dq}”`); return refreshSearch(); })
+    const p = pinned ? unpinSearchResult({ query: sq, dialId: d.id }) : pinSearchResult({ query: sq, dialId: d.id });
+    void p.then(() => { say(pinned ? "Unpinned from this search" : `Pinned to the top for “${trimmedQ}”`); return refreshSearch(); })
       .catch(() => say("Couldn't update the pin"));
   };
   const hideDomain = (d: Dial) => {
@@ -313,7 +320,7 @@ export function SpotlightPanel({
       { id: "copy-md", label: "Copy as Markdown", icon: "lucide:file-code", run: () => copy(`[${d.title || d.domain}](${d.url})`, "Markdown link copied") },
     );
     if (onEdit) list.push({ id: "edit", label: "Edit details", icon: "lucide:pencil", run: () => { const id = d.id; finish(); onEdit(id); } });
-    if (searching && !usingLocal) {
+    if (searching && res.fromServer) {
       list.push(
         {
           id: "pin", label: it.searchPinned ? "Unpin from this search" : "Pin to the top for this search", icon: it.searchPinned ? "lucide:pin-off" : "lucide:pin",
@@ -385,17 +392,19 @@ export function SpotlightPanel({
 
   // ---------------------------------------------------------------- render
   const hasQuery = q.trim().length > 0;
-  const loading = searching && search.isFetching && !usingLocal;
-  const firstLoad = !usingLocal && !rows.some((r) => r.kind === "link") && ((searching && !search.data) || (!searching && !commandMode && top.isLoading));
+  const loading = searching && res.fetching;
+  // A skeleton only while there is truly nothing to show yet (a one-letter search never waits on the server).
+  const firstLoad = !rows.some((r) => r.kind === "link") && ((searching && res.pending) || (!searching && !commandMode && top.isLoading && !localTop.length));
   const showPreview = hasQuery && rows.length > 0;
-  const filters = searching && !usingLocal && settled ? search.data?.filters ?? [] : [];
-  const widen = searching && !usingLocal && settled ? search.data?.widen ?? [] : [];
+  const filters = searching ? res.filters : [];
+  const widen = searching ? res.widen : [];
   const resultCount = linkList.length;
 
   const status = notice
-    ?? (usingLocal ? "Offline: showing saved copy" : null)
+    ?? (offline ? "Offline: showing saved copy" : null)
     ?? (commandMode ? `${rows.length} command${rows.length === 1 ? "" : "s"}` : null)
-    ?? (hasQuery && settled && !loading ? `${resultCount} result${resultCount === 1 ? "" : "s"}` : null)
+    ?? (searching && res.pending ? (resultCount ? "Searching…" : null) : null)
+    ?? (hasQuery && !commandMode && !res.pending ? `${resultCount} result${resultCount === 1 ? "" : "s"}` : null)
     ?? (standalone && shortcutLabel ? `${shortcutLabel} opens Cove anywhere` : "Search and jump");
 
   let idx = -1;
@@ -421,7 +430,7 @@ export function SpotlightPanel({
       />
       <FilterChips
         filters={filters}
-        text={search.data?.text ?? ""}
+        text={res.fromServer ? res.text : ""}
         removeQuery={(f) => withoutFilter(q, f, widen)}
         onSet={(next) => { setQ(next); inputRef.current?.focus(); }}
       />
@@ -497,7 +506,7 @@ export function SpotlightPanel({
           {firstLoad && (
             <div className="space-y-1 p-1">{[0, 1, 2, 3].map((i) => <div key={i} className="shimmer h-11 rounded-lg bg-muted/60" />)}</div>
           )}
-          {usingLocal && <span className="sr-only" data-testid="text-spotlight-offline">Offline: showing saved copy</span>}
+          {offline && <span className="sr-only" data-testid="text-spotlight-offline">Offline: showing saved copy</span>}
         </div>
 
         {showPreview && (
