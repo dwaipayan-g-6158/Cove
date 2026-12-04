@@ -1,6 +1,9 @@
 import { toast } from "sonner";
 import { isDesktop, openExternal } from "@/lib/desktop";
 
+/** Always the newest published extension build (the release workflow uploads this fixed name). */
+export const EXTENSION_DOWNLOAD_URL = "https://github.com/dwaipayan-g-6158/Cove/releases/latest/download/cove-extension.zip";
+
 /** True while the user is typing in a field, so global shortcuts and paste-to-save stay out of the way. */
 export function isTypingTarget(t: EventTarget | null): boolean {
   const el = t as HTMLElement | null;

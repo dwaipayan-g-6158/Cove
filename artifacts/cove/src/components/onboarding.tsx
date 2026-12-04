@@ -15,6 +15,7 @@ import { THEMES } from "@/lib/themes";
 import { ThemeSwatch } from "@/components/theme-switcher";
 import { IMPORT_ACCEPT, readImportFile, type ImportPayload } from "@/lib/import-file";
 import { cn } from "@/lib/utils";
+import { EXTENSION_DOWNLOAD_URL } from "@/lib/links";
 
 const STEPS = ["Bring your links", "Save from any tab", "Make it yours"];
 
@@ -78,10 +79,15 @@ function ImportStep() {
 function ExtensionStep() {
   return (
     <div className="space-y-3 text-sm">
+      <Button asChild variant="outline" className="w-full">
+        <a href={EXTENSION_DOWNLOAD_URL} data-testid="link-onboarding-download-extension">
+          <Icon icon="lucide:download" />Download the Cove extension
+        </a>
+      </Button>
       <ol className="space-y-2">
         {[
-          "Open chrome://extensions (or edge://extensions) and turn on Developer mode.",
-          "Choose Load unpacked and pick the Cove extension folder.",
+          "Unzip it, open chrome://extensions (or edge://extensions) and turn on Developer mode.",
+          "Choose Load unpacked and pick the unzipped Cove extension folder.",
           "Click the Cove icon, paste this site's address and a token from Settings → Extension & tokens.",
         ].map((t, i) => (
           <li key={i} className="flex gap-3 rounded-xl border bg-card/60 p-3">

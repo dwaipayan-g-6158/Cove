@@ -85,11 +85,14 @@ jobs:
           version=$(node -p "require('./extension/manifest.json').version")
           cd extension
           zip -r "../cove-extension-${version}.zip" . -x ".*" "README.md"
+          # Fixed-name copy so the web app can always link to
+          # releases/latest/download/cove-extension.zip, whatever the version.
+          cp "../cove-extension-${version}.zip" ../cove-extension.zip
 
       - uses: actions/upload-artifact@v4
         with:
           name: cove-extension
-          path: cove-extension-*.zip
+          path: cove-extension*.zip
           if-no-files-found: error
 
   release:
@@ -114,7 +117,7 @@ jobs:
           body: |
             Windows: download the `.exe` (recommended) or `.msi` installer.
             macOS: download the `.dmg` (works on Apple Silicon and Intel).
-            Browser extension: unzip `cove-extension-*.zip`, open chrome://extensions, turn on Developer mode and choose Load unpacked.
+            Browser extension: unzip `cove-extension.zip` (the versioned zip is the same file), open chrome://extensions, turn on Developer mode and choose Load unpacked.
 
             These builds are not code-signed yet. On Windows choose "More info → Run anyway";
             on macOS right-click Cove in Applications and choose Open the first time.
