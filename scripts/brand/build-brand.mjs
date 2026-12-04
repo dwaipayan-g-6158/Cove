@@ -7,8 +7,8 @@
  *   - artifacts/cove/public/apple-touch-icon.png, icon-512.png
  *
  * Usage:  node scripts/brand/build-brand.mjs
- * Needs esbuild (already in the API server) and Playwright (`npm i -D playwright` anywhere, or set
- * PLAYWRIGHT_DIR to a folder whose node_modules contains it). Chromium renders the SVGs to PNG.
+ * Needs esbuild (already in the API server) and Playwright. The repo's own `@playwright/test` is used
+ * by default; set PLAYWRIGHT_DIR to use another install. Chromium renders the SVGs to PNG.
  */
 import { createRequire } from "node:module";
 import fs from "node:fs";
@@ -24,7 +24,16 @@ function load(name, dirs) {
   throw new Error(`Cannot find "${name}". Install it or set PLAYWRIGHT_DIR.`);
 }
 const esbuild = load("esbuild", [root, path.join(root, "artifacts", "api-server")]);
-const { chromium } = load("playwright", [process.env.PLAYWRIGHT_DIR, root, path.join(root, "scripts")]);
+// `playwright` if it is installed, otherwise the `@playwright/test` package the repo already
+// uses for e2e tests (it exports the same `chromium` launcher).
+function loadChromium() {
+  const dirs = [process.env.PLAYWRIGHT_DIR, root, path.join(root, "scripts")];
+  for (const name of ["playwright", "@playwright/test"]) {
+    try { return load(name, dirs).chromium; } catch { /* next */ }
+  }
+  throw new Error('Cannot find Playwright. Run `pnpm install`, or set PLAYWRIGHT_DIR to a folder with "playwright" installed.');
+}
+const chromium = loadChromium();
 
 // 1. Bundle the shared TypeScript into a classic ES module for the extension.
 const entry = path.join(root, "scripts", "brand", "extension-entry.ts");

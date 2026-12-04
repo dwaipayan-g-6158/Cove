@@ -1,6 +1,6 @@
 [package]
 name = "cove-desktop"
-version = "1.0.0"
+version = "1.2.0"
 description = "Cove for Windows and macOS: speed dial, library and a global Spotlight launcher"
 authors = ["Cove"]
 edition = "2021"

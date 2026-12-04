@@ -1,7 +1,10 @@
 # Builds the Cove desktop installers (Windows + macOS) and the browser extension.
 #
-# Run it from the Actions tab ("Run workflow"), or push a tag like `desktop-v1.0.0`
+# Run it from the Actions tab ("Run workflow"), or push a tag like `desktop-v1.2.0`
 # to also create a draft GitHub Release with every installer attached.
+# Before tagging, set the same version in desktop/src-tauri/tauri.conf.json,
+# desktop/src-tauri/Cargo.toml (+ Cargo.lock), desktop/package.json and
+# extension/manifest.json. The "Check versions" job fails the run otherwise.
 #
 # Repository variable (Settings → Secrets and variables → Actions → Variables):
 #   COVE_APP_URL  The address of your hosted Cove, e.g. https://cove.example.com
@@ -20,8 +23,39 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  versions:
+    name: Check versions
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # A `desktop-vX.Y.Z` tag must match every version number that ends up in the
+      # release, so installers and the extension zip are never named after an old version.
+      - name: Versions match the tag
+        run: |
+          node - <<'EOF'
+          const fs = require("fs");
+          const ref = process.env.GITHUB_REF || "";
+          const versions = {
+            "desktop/src-tauri/tauri.conf.json": JSON.parse(fs.readFileSync("desktop/src-tauri/tauri.conf.json", "utf8")).version,
+            "desktop/package.json": JSON.parse(fs.readFileSync("desktop/package.json", "utf8")).version,
+            "desktop/src-tauri/Cargo.toml": (fs.readFileSync("desktop/src-tauri/Cargo.toml", "utf8").match(/^version\s*=\s*"([^"]+)"/m) || [])[1],
+            "extension/manifest.json": JSON.parse(fs.readFileSync("extension/manifest.json", "utf8")).version,
+          };
+          for (const [file, v] of Object.entries(versions)) console.log(`${file}: ${v}`);
+          const tag = ref.startsWith("refs/tags/desktop-v") ? ref.slice("refs/tags/desktop-v".length) : null;
+          const expected = tag ?? versions["desktop/src-tauri/tauri.conf.json"];
+          const bad = Object.entries(versions).filter(([, v]) => v !== expected);
+          if (bad.length) {
+            for (const [file, v] of bad) console.log(`::error file=${file}::version is ${v}, expected ${expected}${tag ? ` (from tag desktop-v${tag})` : ""}`);
+            process.exit(1);
+          }
+          console.log(`All versions are ${expected}.`);
+          EOF
+
   desktop:
     name: Desktop (${{ matrix.name }})
+    needs: versions
     strategy:
       fail-fast: false
       matrix:
@@ -76,6 +110,7 @@ jobs:
 
   extension:
     name: Browser extension
+    needs: versions
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
