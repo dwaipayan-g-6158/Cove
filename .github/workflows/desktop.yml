@@ -27,7 +27,7 @@ jobs:
       matrix:
         include:
           - name: macOS
-            os: macos-latest
+            os: macos-14
             rust-targets: aarch64-apple-darwin,x86_64-apple-darwin
             build-args: --target universal-apple-darwin
             bundle-dir: desktop/src-tauri/target/universal-apple-darwin/release/bundle
