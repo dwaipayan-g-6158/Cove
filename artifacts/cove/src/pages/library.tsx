@@ -102,7 +102,8 @@ function TagInputDialog({ title, open, onOpenChange, onSubmit }: { title: string
 export default function LibraryPage() {
   const qc = useQueryClient();
   const [q, setQ] = useState("");
-  const dq = useDebounced(q, 300);
+  // The server now ranks with the same engine as Spotlight (word starts, initials, typos), so a short pause is enough.
+  const dq = useDebounced(q, 150);
   const [f, setF] = useState<Filters>({ tags: [] });
   const [sort, setSort] = useState<DialSort>("recent");
   const [view, setView] = useState<View>(() => (localStorage.getItem("cove.libraryView") as View) || "grid");
@@ -190,7 +191,7 @@ export default function LibraryPage() {
           <div className="glass sticky top-2 z-10 mb-4 flex flex-wrap items-center gap-2 rounded-2xl p-2 lg:top-4">
             <div className="flex min-w-[200px] flex-1 items-center gap-2 px-2">
               <Icon icon="lucide:search" className="h-4 w-4 text-muted-foreground" />
-              <input id="page-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search titles, sites, notes, tags" className="w-full bg-transparent py-1.5 text-sm outline-none" data-testid="input-library-search" />
+              <input id="page-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search titles, sites, notes, tags (try tag:design or site:github.com)" className="w-full bg-transparent py-1.5 text-sm outline-none" data-testid="input-library-search" />
             </div>
             <Button variant="ghost" size="sm" className="lg:hidden" onClick={() => setShowFacets((x) => !x)} data-testid="button-toggle-facets"><Icon icon="lucide:sliders-horizontal" />Filters</Button>
             <Select value={sort} onValueChange={(v) => setSort(v as DialSort)}>

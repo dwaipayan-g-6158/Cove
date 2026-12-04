@@ -66,6 +66,10 @@ export default defineConfig({
     fs: {
       strict: true,
     },
+    // Vite's own CORS layer answers preflights with a localhost-only allowlist, which
+    // rejects the browser extension (chrome-extension://…) before the /api proxy runs.
+    // Disable it so preflights reach the API server, which handles CORS itself.
+    cors: false,
     // Forward API calls to the local API server so the UI and API share an origin.
     proxy: {
       '/api': `http://localhost:${process.env.API_PORT ?? '8080'}`,

@@ -651,6 +651,60 @@ export interface SearchStatus {
   totalDials: number;
 }
 
+/**
+ * Just enough of a link to search it on the device
+ */
+export interface SearchIndexItem {
+  id: number;
+  title: string;
+  url: string;
+  domain: string;
+  tags: string[];
+  /** @nullable */
+  groupName: string | null;
+  inbox: boolean;
+  /**
+     * First 200 characters
+     * @nullable
+     */
+  notes: string | null;
+  /**
+     * First 200 characters
+     * @nullable
+     */
+  description: string | null;
+  /** @nullable */
+  category: string | null;
+  /** @nullable */
+  contentType: string | null;
+  /** @nullable */
+  faviconUrl: string | null;
+  visitCount: number;
+  /** @nullable */
+  lastVisitedAt: string | null;
+  createdAt: string;
+  pinned: boolean;
+}
+
+export interface SearchIndex {
+  /** Changes whenever the library */
+  version: string;
+  /** All links you can see */
+  total: number;
+  /** True when `items` holds only the most used part of a very large library */
+  truncated: boolean;
+  items: SearchIndexItem[];
+}
+
+export interface SearchSelectionInput {
+  /**
+     * @minLength 1
+     * @maxLength 300
+     */
+  query: string;
+  dialId: number;
+}
+
 export interface FacetCount {
   value: string;
   label?: string;
@@ -1478,6 +1532,14 @@ limit?: number;
 export type UnpinSearchResultParams = {
 query: string;
 dialId: number;
+};
+
+export type GetSearchIndexParams = {
+/**
+ * @minimum 1
+ * @maximum 50000
+ */
+limit?: number;
 };
 
 export type ListActivityParams = {

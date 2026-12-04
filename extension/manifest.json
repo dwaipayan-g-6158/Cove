@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Cove",
   "short_name": "Cove",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "description": "Your Cove speed dial on every new tab. Save pages in one click, switch to tabs you already have open, and keep Focus Mode on.",
   "minimum_chrome_version": "116",
   "icons": {

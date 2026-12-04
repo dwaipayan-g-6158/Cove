@@ -1,18 +1,20 @@
+import { createHash } from "node:crypto";
 import { Router, type IRouter } from "express";
 import { and, desc, eq, sql } from "drizzle-orm";
-import { db, groupsTable, searchBlockedDomainsTable, searchHistoryTable, searchPinsTable } from "@workspace/db";
+import { db, dialsTable, groupsTable, searchBlockedDomainsTable, searchHistoryTable, searchPinsTable, searchSelectionsTable } from "@workspace/db";
 import {
-  AddSearchHistoryBody, BlockSearchDomainBody, ListSearchHistoryQueryParams, PinSearchResultBody, SearchDialsQueryParams,
-  UnpinSearchResultQueryParams,
+  AddSearchHistoryBody, BlockSearchDomainBody, GetSearchIndexQueryParams, ListSearchHistoryQueryParams, PinSearchResultBody,
+  RecordSearchSelectionBody, SearchDialsQueryParams, UnpinSearchResultQueryParams,
 } from "@workspace/api-zod";
 import { unlockTokenOf, validate } from "../lib/http";
-import { hiddenGroupIds, ownedDialIds, serializeDials } from "../lib/library";
+import { hiddenGroupIds, ownedDialIds, serializeDials, visibleDialFilter } from "../lib/library";
 import { normalizeQuery, parseQuery } from "../lib/search";
 import { indexStatus, runSearch } from "../lib/searchIndex";
 import { uid } from "../middlewares/auth";
 
 const router: IRouter = Router();
 const HISTORY_CAP = 200;
+const SELECTIONS_CAP = 2000;
 
 router.get("/search", async (req, res) => {
   const q = validate(SearchDialsQueryParams, req.query, res);
@@ -47,6 +49,81 @@ router.get("/search", async (req, res) => {
 
 router.get("/search/status", async (req, res) => {
   res.json(await indexStatus(uid(req)));
+});
+
+// ---------------------------------------------------------------- on-device index
+
+const INDEX_DEFAULT = 20_000;
+
+/**
+ * A slim copy of the library for instant search on the device. Locked groups stay out (unless
+ * unlocked with the usual token) and so do sites hidden from search. Sent with an ETag.
+ */
+router.get("/search/index", async (req, res) => {
+  const q = validate(GetSearchIndexQueryParams, req.query, res);
+  if (!q) return;
+  const userId = uid(req);
+  const limit = q.limit ?? INDEX_DEFAULT;
+  const hidden = await hiddenGroupIds(userId, unlockTokenOf(req));
+  const [blocked, stamp] = await Promise.all([
+    db.select({ domain: searchBlockedDomainsTable.domain }).from(searchBlockedDomainsTable).where(eq(searchBlockedDomainsTable.userId, userId)),
+    db.execute<{ n: number; last: Date | null; visits: number }>(sql`
+      SELECT count(*)::int AS n, max(updated_at) AS last, coalesce(sum(visit_count), 0)::int AS visits
+      FROM dials WHERE user_id = ${userId} AND ${visibleDialFilter(hidden)}
+    `),
+  ]);
+  const s = stamp.rows[0];
+  const blockedDomains = blocked.map((b) => b.domain).sort();
+  const version = createHash("sha1").update(JSON.stringify([s?.n, s?.last, s?.visits, limit, hidden, blockedDomains])).digest("hex").slice(0, 20);
+  const etag = `W/"${version}"`;
+  res.setHeader("ETag", etag);
+  res.setHeader("Cache-Control", "private, no-cache");
+  if (req.headers["if-none-match"] === etag) {
+    res.status(304).end();
+    return;
+  }
+  const rows = await db
+    .select({
+      id: dialsTable.id, title: dialsTable.title, url: dialsTable.url, domain: dialsTable.domain, tags: dialsTable.tags,
+      groupName: groupsTable.name, inbox: dialsTable.inbox, notes: sql<string | null>`left(${dialsTable.notes}, 200)`,
+      description: sql<string | null>`left(${dialsTable.description}, 200)`, category: dialsTable.category, contentType: dialsTable.contentType,
+      faviconUrl: dialsTable.faviconUrl, visitCount: dialsTable.visitCount, lastVisitedAt: dialsTable.lastVisitedAt,
+      createdAt: dialsTable.createdAt, pinned: dialsTable.pinned,
+    })
+    .from(dialsTable)
+    .leftJoin(groupsTable, eq(groupsTable.id, dialsTable.groupId))
+    .where(and(eq(dialsTable.userId, userId), visibleDialFilter(hidden)))
+    .orderBy(desc(dialsTable.visitCount), sql`${dialsTable.lastVisitedAt} DESC NULLS LAST`, desc(dialsTable.id))
+    .limit(limit + 1);
+  const isBlocked = (domain: string) => blockedDomains.some((b) => domain === b || domain.endsWith(`.${b}`));
+  const items = rows.filter((r) => !isBlocked(r.domain)).slice(0, limit);
+  res.json({ version, total: Number(s?.n ?? items.length), truncated: rows.length > limit, items });
+});
+
+/** Remember which link was opened for a query, so it ranks higher next time. */
+router.post("/search/selections", async (req, res) => {
+  const body = validate(RecordSearchSelectionBody, req.body, res);
+  if (!body) return;
+  const userId = uid(req);
+  const queryNorm = normalizeQuery(body.query).slice(0, 120);
+  if (queryNorm.length < 1 || !(await ownedDialIds(userId, [body.dialId])).length) {
+    res.json({ ok: true });
+    return;
+  }
+  await db
+    .insert(searchSelectionsTable)
+    .values({ userId, queryNorm, dialId: body.dialId })
+    .onConflictDoUpdate({
+      target: [searchSelectionsTable.userId, searchSelectionsTable.queryNorm, searchSelectionsTable.dialId],
+      set: { count: sql`${searchSelectionsTable.count} + 1`, lastAt: new Date() },
+    });
+  // Keep the newest entries only.
+  await db.execute(sql`
+    DELETE FROM ${searchSelectionsTable} WHERE user_id = ${userId} AND (query_norm, dial_id) NOT IN (
+      SELECT query_norm, dial_id FROM ${searchSelectionsTable} WHERE user_id = ${userId} ORDER BY last_at DESC LIMIT ${SELECTIONS_CAP}
+    )
+  `);
+  res.json({ ok: true });
 });
 
 // ---------------------------------------------------------------- history

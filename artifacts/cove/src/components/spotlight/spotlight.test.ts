@@ -45,6 +45,11 @@ describe("buildCommands", () => {
     assert.ok(!ids(ctx("hello")).includes("web"));
     assert.ok(ids(ctx("hello", { noResults: true })).includes("web"));
   });
+  it("never leaves a short search with nothing to click", () => {
+    assert.ok(ids(ctx("d", { noResults: true })).includes("web"));
+    assert.ok(ids(ctx("zq", { noResults: true })).includes("web"));
+    assert.ok(ids(ctx("se")).includes("go-/settings"), "two letters can reach a page");
+  });
   it("only shows desktop commands when the desktop actions are passed in", () => {
     assert.ok(!ids(ctx("open cove")).includes("open-main"));
     const desktop = ctx("open cove");
@@ -113,5 +118,11 @@ describe("match reasons and highlighting", () => {
   it("highlights search words, not filters", () => {
     const parts = highlightParts("React hooks guide", "react site:x.com");
     assert.deepEqual(parts, [{ text: "React", hit: true }, { text: " hooks guide", hit: false }]);
+  });
+  it("highlights word starts, one letter and initials", () => {
+    const hit = (text: string, q: string) => highlightParts(text, q).filter((p) => p.hit).map((p) => p.text);
+    assert.deepEqual(hit("Docker and Dribbble", "d"), ["D", "D"]);
+    assert.deepEqual(hit("Google Drive", "gd"), ["G", "D"]);
+    assert.deepEqual(highlightParts("Google Drive", "zz"), [{ text: "Google Drive", hit: false }]);
   });
 });

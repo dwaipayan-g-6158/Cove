@@ -4,29 +4,63 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Cove extension settings</title>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@500;600&display=swap" />
   <link rel="stylesheet" href="styles.css" />
   <style>
-    main { width: min(560px, 100% - 32px); margin: 8vh auto; }
-    .card { border-radius: 22px; padding: 28px; margin-bottom: 16px; }
-    h1 { font-size: 24px; margin: 12px 0 4px; }
-    h2 { font-size: 16px; margin: 0 0 4px; }
-    .row { display: flex; gap: 8px; margin-top: 16px; align-items: center; }
-    .check { display: flex; gap: 10px; align-items: flex-start; margin-top: 4px; }
-    .check input { margin-top: 4px; accent-color: var(--primary); }
-    ol { padding-left: 18px; margin: 10px 0 0; color: var(--muted); }
-    ol li { margin: 4px 0; }
-    .pill { display: inline-block; font: 600 11px var(--mono); padding: 3px 9px; border-radius: 999px; background: hsl(184 62% 30% / .12); color: var(--primary); }
+    main { width: min(600px, 100% - 32px); margin: 6vh auto; }
+    .page-head { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+    .page-head .mark { width: 36px; height: 36px; }
+    .page-head h1 { font-size: 22px; margin: 0; flex: 1; letter-spacing: -0.02em; }
+    .card { border-radius: 22px; padding: 22px 24px; margin-bottom: 14px; }
+    h2 { font-size: 15px; margin: 0 0 4px; display: flex; align-items: center; gap: 8px; }
+    .row { display: flex; gap: 8px; margin-top: 16px; align-items: center; flex-wrap: wrap; }
+    .account { display: flex; align-items: center; gap: 14px; }
+    .avatar { width: 44px; height: 44px; border-radius: 50%; background: var(--primary-soft); color: var(--primary); display: grid; place-items: center; font-weight: 600; font-size: 17px; overflow: hidden; flex-shrink: 0; }
+    .avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .who { flex: 1; min-width: 0; }
+    .who .name { font-weight: 600; }
+    .who .server { font: 12px var(--mono); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .steps { padding-left: 18px; margin: 10px 0 0; color: var(--muted); font-size: 13px; }
+    .steps li { margin: 3px 0; }
+    .pill { display: inline-block; font: 600 11px var(--mono); padding: 3px 9px; border-radius: 999px; background: var(--primary-soft); color: var(--primary); }
     .pill.off { background: hsl(204 16% 50% / .14); color: var(--muted); }
+    .pill.bad { background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+    .links { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 14px; }
+    .links a { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 12px 4px; border-radius: 12px; background: var(--glass-strong); border: 1px solid var(--line); color: var(--ink); text-decoration: none; font-size: 12px; font-weight: 500; }
+    .links a:hover { border-color: var(--primary); color: var(--primary); }
+    .links .ico { color: var(--primary); }
+    .setting { cursor: pointer; }
+    .shortcut { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; font-size: 13.5px; }
+    .shortcut + .shortcut { border-top: 1px solid var(--line); }
+    @media (max-width: 520px) { .links { grid-template-columns: repeat(2, 1fr); } }
   </style>
 </head>
 <body>
   <main>
-    <section class="card glass">
-      <img class="mark" src="icons/48.png" alt="" style="width:44px;height:44px" />
-      <h1>Connect Cove</h1>
-      <p class="hint">This browser talks to your Cove with a personal token. Nothing else in your browser is shared.</p>
-      <ol>
+    <header class="page-head">
+      <img class="mark" src="icons/48.png" alt="" />
+      <h1>Cove for your browser</h1>
+      <span class="pill off" id="conn-pill">not connected</span>
+    </header>
+
+    <!-- Connected account -->
+    <section class="card glass" id="account" hidden>
+      <div class="account">
+        <div class="avatar" id="avatar"></div>
+        <div class="who">
+          <div class="name" id="who-name"></div>
+          <div class="server" id="who-server"></div>
+        </div>
+        <button class="btn" id="reconnect">Change</button>
+        <button class="btn" id="disconnect">Disconnect</button>
+      </div>
+      <div class="links" id="links"></div>
+    </section>
+
+    <!-- Connect form -->
+    <section class="card glass" id="connect-card">
+      <h2>Connect Cove</h2>
+      <p class="hint" style="margin:0">This browser talks to your Cove with a personal token. Nothing else in your browser is shared.</p>
+      <ol class="steps">
         <li>In Cove, open Settings → Extension &amp; tokens.</li>
         <li>Copy the server address and create a token.</li>
         <li>Paste both here.</li>
@@ -39,7 +73,7 @@
         <div class="error" id="error" role="alert"></div>
         <div class="row">
           <button type="submit" class="btn primary" id="save">Connect</button>
-          <button type="button" class="btn" id="disconnect" hidden>Disconnect</button>
+          <button type="button" class="btn" id="cancel" hidden>Cancel</button>
           <span class="hint ok" id="status" role="status"></span>
         </div>
       </form>
@@ -47,21 +81,30 @@
 
     <section class="card glass">
       <h2>New tab</h2>
-      <label class="check">
-        <input type="checkbox" id="switch" />
-        <span>Switch to a tab if the link is already open<br /><span class="hint">Ctrl/Cmd-click a dial to open it in a new background tab instead.</span></span>
-      </label>
+      <p class="hint" style="margin:0 0 6px">Also available on the new tab itself: press <span class="kbd">,</span> or click the sliders icon.</p>
+      <label class="setting"><span class="s-text"><span class="s-title">Clock</span></span><span class="switch"><input type="checkbox" data-pref="showClock" /><span></span></span></label>
+      <label class="setting"><span class="s-text"><span class="s-title">Greeting &amp; date</span></span><span class="switch"><input type="checkbox" data-pref="showGreeting" /><span></span></span></label>
+      <label class="setting"><span class="s-text"><span class="s-title">Inbox reminder</span><span class="s-hint">A small note when links are waiting to be sorted</span></span><span class="switch"><input type="checkbox" data-pref="showInboxNudge" /><span></span></span></label>
+      <label class="setting"><span class="s-text"><span class="s-title">Jump back in</span><span class="s-hint">Recently added and most visited links</span></span><span class="switch"><input type="checkbox" data-pref="widgets.recent" /><span></span></span></label>
+      <label class="setting"><span class="s-text"><span class="s-title">Rediscover</span><span class="s-hint">A forgotten link, picked daily</span></span><span class="switch"><input type="checkbox" data-pref="widgets.rediscover" /><span></span></span></label>
+      <label class="setting"><span class="s-text"><span class="s-title">This week</span><span class="s-hint">Saves, visits, Inbox and broken links</span></span><span class="switch"><input type="checkbox" data-pref="widgets.week" /><span></span></span></label>
+      <label class="setting"><span class="s-text"><span class="s-title">Weather</span><span class="s-hint">For a city you type, from Open-Meteo</span></span><span class="switch"><input type="checkbox" data-pref="widgets.weather" /><span></span></span></label>
+      <label class="setting"><span class="s-text"><span class="s-title">Scratchpad</span><span class="s-hint">A quick note kept on this device</span></span><span class="switch"><input type="checkbox" data-pref="widgets.scratch" /><span></span></span></label>
+      <label class="setting"><span class="s-text"><span class="s-title">Quick links footer</span></span><span class="switch"><input type="checkbox" data-pref="showQuickLinks" /><span></span></span></label>
+      <label class="setting"><span class="s-text"><span class="s-title">Switch to an open tab</span><span class="s-hint">If a link is already open, go there. Ctrl/Cmd-click opens a background tab instead.</span></span><span class="switch"><input type="checkbox" id="switch" /><span></span></span></label>
     </section>
 
     <section class="card glass">
       <h2>Focus Mode <span class="pill off" id="focus-pill">off</span></h2>
-      <p class="hint" id="focus-text">Set up categories, sites and a schedule in Cove → Settings → Focus mode. This browser checks for changes every minute.</p>
+      <p class="hint" id="focus-text" style="margin:0">Set up categories, sites and a schedule in Cove → Settings → Focus mode. This browser checks for changes every minute.</p>
       <div class="row"><button class="btn" id="focus-sync">Check now</button></div>
     </section>
 
     <section class="card glass">
       <h2>Shortcuts</h2>
-      <p class="hint">Save the current page: <span class="pill">Alt+Shift+S</span> · Save window: <span class="pill">Alt+Shift+D</span></p>
+      <div class="shortcut"><span>Save the current page</span><span class="kbd" id="sc-save">Alt+Shift+S</span></div>
+      <div class="shortcut"><span>Open the save window</span><span class="kbd" id="sc-popup">Alt+Shift+D</span></div>
+      <div class="shortcut"><span>New tab: search · groups · zen · customize</span><span><span class="kbd">/</span> <span class="kbd">1–9</span> <span class="kbd">Z</span> <span class="kbd">,</span></span></div>
       <div class="row"><button class="btn" id="shortcuts">Change shortcuts</button></div>
     </section>
   </main>

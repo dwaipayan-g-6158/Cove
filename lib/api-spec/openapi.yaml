@@ -706,6 +706,35 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/SearchStatus" }
+  /search/index:
+    get:
+      operationId: getSearchIndex
+      tags: [search]
+      summary: A slim copy of the library for instant, on-device Spotlight search. Honours locked groups and hidden sites. Sent with an ETag, so unchanged libraries cost nothing.
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 50000 } }
+      responses:
+        "200":
+          description: Slim records, most used first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SearchIndex" }
+  /search/selections:
+    post:
+      operationId: recordSearchSelection
+      tags: [search]
+      summary: Remember that this link was opened from Spotlight for this query, so it ranks higher next time
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SearchSelectionInput" }
+      responses:
+        "200":
+          description: Recorded
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OkResponse" }
 
   # ---------------------------------------------------------------- library
   /library/facets:
@@ -1887,6 +1916,45 @@ components:
         indexedDials: { type: integer }
         embeddedDials: { type: integer }
         totalDials: { type: integer }
+    SearchIndexItem:
+      type: object
+      description: Just enough of a link to search it on the device
+      required: [id, title, url, domain, tags, groupName, inbox, notes, description, category, contentType, faviconUrl, visitCount, lastVisitedAt, createdAt, pinned]
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        url: { type: string }
+        domain: { type: string }
+        tags:
+          type: array
+          items: { type: string }
+        groupName: { type: ["string", "null"] }
+        inbox: { type: boolean }
+        notes: { type: ["string", "null"], description: First 200 characters }
+        description: { type: ["string", "null"], description: First 200 characters }
+        category: { type: ["string", "null"] }
+        contentType: { type: ["string", "null"] }
+        faviconUrl: { type: ["string", "null"] }
+        visitCount: { type: integer }
+        lastVisitedAt: { type: ["string", "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
+        pinned: { type: boolean }
+    SearchIndex:
+      type: object
+      required: [version, total, truncated, items]
+      properties:
+        version: { type: string, description: Changes whenever the library, its visit counts or the hidden-site list change. Send it back as If-None-Match (W/"<version>") to skip the download when nothing changed }
+        total: { type: integer, description: All links you can see }
+        truncated: { type: boolean, description: True when `items` holds only the most used part of a very large library }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/SearchIndexItem" }
+    SearchSelectionInput:
+      type: object
+      required: [query, dialId]
+      properties:
+        query: { type: string, minLength: 1, maxLength: 300 }
+        dialId: { type: integer }
 
     # ---------- library
     FacetCount:
