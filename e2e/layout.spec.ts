@@ -4,6 +4,14 @@ import { test, expect, type Page } from "@playwright/test";
 // and no page may scroll sideways. Runs on desktop and mobile/PWA projects.
 const TABS = ["/inbox", "/library", "/collections", "/rediscover", "/health", "/import", "/restore", "/settings"];
 
+// A fresh database (as in CI) shows the first-run onboarding dialog, which blocks clicks.
+// Skip it whenever it appears.
+test.beforeEach(async ({ page }) => {
+  await page.addLocatorHandler(page.getByTestId("dialog-onboarding"), async () => {
+    await page.getByTestId("button-onboarding-skip").click();
+  });
+});
+
 async function h1Box(page: Page, path: string) {
   await page.goto(path);
   const h1 = page.locator("main h1:visible").first();
