@@ -1,2 +1,2 @@
-- [Desktop & extension testing](desktop-and-extension-testing.md) — tauri CLI needs liblzma path; load the MV3 extension headless via --load-extension, never attach to its service worker.
+- [Desktop & extension testing](desktop-and-extension-testing.md) — tauri CLI needs liblzma path; load the MV3 extension headless via --load-extension, never attach to its service worker; "Can't reach your Cove" on :5173 = Vite CORS (fixed via `cors: false`).
 - [API testing with a temp token](api-testing-with-temp-token.md) — curl signed-in endpoints via a temporary Bearer token; dev DB is the real library, clean up.

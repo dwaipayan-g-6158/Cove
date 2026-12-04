@@ -27,7 +27,19 @@ export function isConfigured(cfg) {
 export function normalizeOrigin(input) {
   const raw = String(input || "").trim();
   if (!raw) return "";
-  const url = new URL(raw.includes("://") ? raw : `https://${raw}`);
+  // Local dev servers (localhost, 127.x, LAN IPs, *.local) speak plain HTTP, so
+  // default those to http://; everything else defaults to https://.
+  const host = raw.split(/[/:]/, 1)[0].toLowerCase();
+  const local =
+    host === "localhost" ||
+    host === "0.0.0.0" ||
+    raw.startsWith("[::1]") ||
+    host.endsWith(".local") ||
+    /^(127|10)\.\d+\.\d+\.\d+$/.test(host) ||
+    /^192\.168\.\d+\.\d+$/.test(host) ||
+    /^172\.(1[6-9]|2\d|3[01])\.\d+\.\d+$/.test(host);
+  const scheme = local ? "http" : "https";
+  const url = new URL(raw.includes("://") ? raw : `${scheme}://${raw}`);
   if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("Use an http:// or https:// address.");
   return url.origin;
 }
@@ -51,7 +63,7 @@ export async function request(cfg, path, init = {}) {
       },
     });
   } catch {
-    throw new CoveError("offline", "Can't reach your Cove right now.");
+    throw new CoveError("offline", `Can't reach your Cove at ${cfg.server} right now.`);
   }
   if (!res.ok) {
     let message = "";
@@ -80,6 +92,25 @@ export function saveUrl(url, title, groupId) {
   if (title && title.trim()) body.title = title.trim();
   if (groupId) body.groupId = Number(groupId);
   return api("/dials", { method: "POST", body: JSON.stringify(body) });
+}
+
+/**
+ * Looks for a URL among the links cached on this device (every group's tiles, the Inbox list
+ * and the library summary). Returns the saved dial or null. No network call.
+ */
+export async function findSavedByUrl(url) {
+  if (!isSavable(url)) return null;
+  const key = sameUrlKey(url);
+  const all = await chrome.storage.local.get(null);
+  for (const [k, v] of Object.entries(all)) {
+    let list = null;
+    if (k.startsWith("dials:") && Array.isArray(v)) list = v;
+    else if (k === "w:inbox") list = v?.data?.items;
+    else if (k === "w:summary") list = [...(v?.data?.recentlyAdded || []), ...(v?.data?.mostVisited || [])];
+    const hit = list?.find((d) => d?.url && sameUrlKey(d.url) === key);
+    if (hit) return hit;
+  }
+  return null;
 }
 
 /** Comparable form of a URL for "is this already open?" checks. */
