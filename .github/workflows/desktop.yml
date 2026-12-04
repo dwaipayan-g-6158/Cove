@@ -14,6 +14,11 @@ name: Desktop & extension
 
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Optional: attach the build to this existing release (e.g. desktop-v1.2.0). Versions must match it."
+        required: false
+        default: ""
   push:
     tags:
       - "desktop-v*"
@@ -32,10 +37,12 @@ jobs:
       # A `desktop-vX.Y.Z` tag must match every version number that ends up in the
       # release, so installers and the extension zip are never named after an old version.
       - name: Versions match the tag
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
         run: |
           node - <<'EOF'
           const fs = require("fs");
-          const ref = process.env.GITHUB_REF || "";
+          const ref = process.env.RELEASE_TAG ? `refs/tags/${process.env.RELEASE_TAG}` : (process.env.GITHUB_REF || "");
           const versions = {
             "desktop/src-tauri/tauri.conf.json": JSON.parse(fs.readFileSync("desktop/src-tauri/tauri.conf.json", "utf8")).version,
             "desktop/package.json": JSON.parse(fs.readFileSync("desktop/package.json", "utf8")).version,
@@ -133,7 +140,8 @@ jobs:
   release:
     name: Draft release
     # Draft even if one platform fails, so the other installers are still downloadable.
-    if: always() && startsWith(github.ref, 'refs/tags/desktop-v') && needs.extension.result == 'success'
+    # A manual run with `release_tag` updates that existing release in place (same-named files are replaced).
+    if: always() && (startsWith(github.ref, 'refs/tags/desktop-v') || inputs.release_tag != '') && needs.extension.result == 'success'
     needs: [desktop, extension]
     runs-on: ubuntu-latest
     permissions:
@@ -146,8 +154,10 @@ jobs:
 
       - uses: softprops/action-gh-release@v2
         with:
-          draft: true
-          name: Cove ${{ github.ref_name }}
+          tag_name: ${{ inputs.release_tag || github.ref_name }}
+          draft: ${{ inputs.release_tag == '' }}
+          overwrite_files: true
+          name: Cove ${{ inputs.release_tag || github.ref_name }}
           files: out/**/*
           body: |
             Windows: download the `.exe` (recommended) or `.msi` installer.
