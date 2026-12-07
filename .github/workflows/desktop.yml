@@ -32,7 +32,7 @@ jobs:
     name: Check versions
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # A `desktop-vX.Y.Z` tag must match every version number that ends up in the
       # release, so installers and the extension zip are never named after an old version.
@@ -87,9 +87,9 @@ jobs:
     env:
       COVE_APP_URL: ${{ vars.COVE_APP_URL }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 20
 
@@ -109,7 +109,7 @@ jobs:
         working-directory: desktop
         run: npm run tauri -- build ${{ matrix.build-args }}
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: cove-desktop-${{ matrix.name }}
           path: ${{ matrix.files }}
@@ -120,7 +120,7 @@ jobs:
     needs: versions
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Zip the extension
         run: |
@@ -131,7 +131,7 @@ jobs:
           # releases/latest/download/cove-extension.zip, whatever the version.
           cp "../cove-extension-${version}.zip" ../cove-extension.zip
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: cove-extension
           path: cove-extension*.zip
@@ -147,7 +147,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: out
           merge-multiple: true
