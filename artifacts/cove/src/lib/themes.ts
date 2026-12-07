@@ -54,13 +54,13 @@ export const BRAND_ICON: IconPalette = { from: "#1E8F93", to: "#0B4A5A", mark: "
 export const THEMES: Theme[] = [
   {
     id: "lagoon", name: "Lagoon", tagline: "The original Cove. Calm teal, apricot sun.", hero: "serif", heroItalic: true, display: "grotesk", radius: 18,
-    light: { bg: "#F2F6F6", surface: "#FFFFFF", surface2: "#E9F1F1", text: "#0D2930", text2: "#36545B", muted: "#5F787D", primary: "#126E76", onPrimary: "#FFFFFF", accent: "#E5764A", wash: "radial-gradient(900px 520px at 8% -8%, #FAD9C3 0%, transparent 62%), radial-gradient(900px 640px at 100% 0%, #C9ECEA 0%, transparent 60%), linear-gradient(180deg, #F7F5F0, #EEF4F4)" },
+    light: { bg: "#F2F6F6", surface: "#FFFFFF", surface2: "#E9F1F1", text: "#0D2930", text2: "#36545B", muted: "#526B70", primary: "#126E76", onPrimary: "#FFFFFF", accent: "#E5764A", wash: "radial-gradient(900px 520px at 8% -8%, #FAD9C3 0%, transparent 62%), radial-gradient(900px 640px at 100% 0%, #C9ECEA 0%, transparent 60%), linear-gradient(180deg, #F7F5F0, #EEF4F4)" },
     dark: { bg: "#071318", surface: "#0E1E24", surface2: "#14282F", text: "#E2F0F0", text2: "#A7C1C3", muted: "#7E979B", primary: "#5CD2C9", onPrimary: "#032120", accent: "#FF9C6E", wash: "radial-gradient(900px 600px at 85% -10%, rgba(32,150,150,.32) 0%, transparent 60%), radial-gradient(800px 700px at 0% 110%, rgba(30,80,140,.28) 0%, transparent 60%), linear-gradient(180deg, #081519, #060F13)" },
     icon: BRAND_ICON,
   },
   {
     id: "paper", name: "Paper", tagline: "Editorial and warm. Ink on cream.", hero: "serif", heroItalic: false, display: "grotesk", radius: 12,
-    light: { bg: "#F5F1E8", surface: "#FFFDF8", surface2: "#EEE8DB", text: "#1F1B16", text2: "#4A4238", muted: "#7D7263", primary: "#1F1B16", onPrimary: "#FFFDF8", accent: "#C2410C", wash: "radial-gradient(1000px 600px at 50% -20%, #FBF3E2 0%, transparent 70%), linear-gradient(180deg, #F6F2E9, #F1ECE1)" },
+    light: { bg: "#F5F1E8", surface: "#FFFDF8", surface2: "#EEE8DB", text: "#1F1B16", text2: "#4A4238", muted: "#665C4E", primary: "#1F1B16", onPrimary: "#FFFDF8", accent: "#C2410C", wash: "radial-gradient(1000px 600px at 50% -20%, #FBF3E2 0%, transparent 70%), linear-gradient(180deg, #F6F2E9, #F1ECE1)" },
     dark: { bg: "#161411", surface: "#201D19", surface2: "#2A2620", text: "#EFE8DC", text2: "#C8BEAE", muted: "#978D7E", primary: "#EFE8DC", onPrimary: "#161411", accent: "#F4A261", wash: "radial-gradient(900px 600px at 50% -20%, rgba(120,90,50,.22) 0%, transparent 65%), linear-gradient(180deg, #181612, #121110)" },
     icon: { from: "#FBF6EC", to: "#E9E0CF", mark: "#1F1B16", pearl: "#C2410C" },
   },

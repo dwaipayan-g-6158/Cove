@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Children, cloneElement, isValidElement, useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon } from "@iconify/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -49,6 +49,10 @@ function Section({ id, title, sub, children }: { id: string; title: string; sub?
   );
 }
 function Row({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
+  // Give a lone control (switch, slider, select trigger) the row's visible label as its accessible name.
+  children = Children.map(children, (c) =>
+    isValidElement<{ "aria-label"?: string; children?: ReactNode }>(c) && typeof c.type !== "string" && !c.props["aria-label"] && typeof c.props.children !== "string" ? cloneElement(c, { "aria-label": label }) : c,
+  );
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div><div className="text-sm font-medium">{label}</div>{hint && <div className="text-xs text-muted-foreground">{hint}</div>}</div>
@@ -160,7 +164,7 @@ function ThemesPanel({ s, save }: { s: Settings; save: (p: SettingsUpdate) => vo
         </div>
         <div className="py-4">
           <Row label="Match app icon to theme" hint="The browser tab icon and the logo in Cove use the theme's colours.">
-            <div className="flex items-center gap-3"><CoveMark size={28} palette={s.matchIcon ? theme.icon : BRAND_ICON} /><Switch checked={s.matchIcon} onCheckedChange={(v) => save({ matchIcon: v })} data-testid="switch-match-icon" /></div>
+            <div className="flex items-center gap-3"><CoveMark size={28} palette={s.matchIcon ? theme.icon : BRAND_ICON} /><Switch checked={s.matchIcon} onCheckedChange={(v) => save({ matchIcon: v })} aria-label="Match app icon to theme" data-testid="switch-match-icon" /></div>
           </Row>
         </div>
         <div className="py-4">
@@ -362,7 +366,7 @@ function FocusSection({ s, save }: { s: Settings; save: (p: SettingsUpdate) => v
           {cats.isLoading && <div className="shimmer h-8 w-64 rounded-full bg-muted" />}
           {cats.data?.map((c) => {
             const on = f.categories.includes(c.id);
-            return <button key={c.id} title={c.sites.slice(0, 6).join(", ")} onClick={() => set({ categories: on ? f.categories.filter((x) => x !== c.id) : [...f.categories, c.id] })} className={cn("rounded-full border px-3 py-1.5 text-sm transition", on ? "border-primary bg-primary/10 text-primary" : "hover:border-primary/40")} data-testid={`focus-cat-${c.id}`}>{c.label} <span className="text-xs opacity-50">{c.sites.length}</span></button>;
+            return <button key={c.id} title={c.sites.slice(0, 6).join(", ")} onClick={() => set({ categories: on ? f.categories.filter((x) => x !== c.id) : [...f.categories, c.id] })} className={cn("rounded-full border px-3 py-1.5 text-sm transition", on ? "border-primary bg-primary/10 font-medium text-foreground" : "hover:border-primary/40")} data-testid={`focus-cat-${c.id}`}>{c.label} <span className="text-xs text-muted-foreground">{c.sites.length}</span></button>;
           })}
         </div>
       </div>
@@ -445,7 +449,7 @@ function InvitesSection() {
       <div className="grid gap-2 sm:grid-cols-[1fr_1fr_120px_auto]">
         <Input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email (optional)" data-testid="input-invite-email" />
         <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note (optional)" data-testid="input-invite-note" />
-        <Select value={days} onValueChange={setDays}><SelectTrigger data-testid="select-invite-expiry"><SelectValue /></SelectTrigger><SelectContent>{["1", "7", "14", "30", "90", "365"].map((d) => <SelectItem key={d} value={d}>{d} day{d === "1" ? "" : "s"}</SelectItem>)}</SelectContent></Select>
+        <Select value={days} onValueChange={setDays}><SelectTrigger aria-label="Invite expiry" data-testid="select-invite-expiry"><SelectValue /></SelectTrigger><SelectContent>{["1", "7", "14", "30", "90", "365"].map((d) => <SelectItem key={d} value={d}>{d} day{d === "1" ? "" : "s"}</SelectItem>)}</SelectContent></Select>
         <Button onClick={() => create.mutate({ data: { email: email.trim() || undefined, note: note.trim() || undefined, expiresInDays: Number(days) } }, {
           onSuccess: (inv) => { copyText(link(inv.code)); toast.success("Invite created, link copied"); setEmail(""); setNote(""); qc.invalidateQueries({ queryKey: getListInvitesQueryKey() }); },
           onError: (e) => toast.error(errMessage(e)),

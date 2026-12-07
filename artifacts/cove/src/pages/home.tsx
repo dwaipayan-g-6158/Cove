@@ -49,7 +49,7 @@ function GroupTab({ g, active, onSelect, onMenu }: { g: Group; active: boolean; 
   const { attributes, listeners, setNodeRef, transform, transition, isDragging, isOver, active: dragging } = useSortable({ id: `g-${g.id}` });
   const tileOver = isOver && typeof dragging?.id === "number";
   return (
-    <div ref={setNodeRef} style={{ transform: tileOver ? undefined : CSS.Transform.toString(transform), transition }} className={cn("relative shrink-0 rounded-full transition", isDragging && "z-10 opacity-80", tileOver && "scale-105 ring-2 ring-primary ring-offset-2 ring-offset-background")}>
+    <div ref={setNodeRef} role="presentation" style={{ transform: tileOver ? undefined : CSS.Transform.toString(transform), transition }} className={cn("relative shrink-0 rounded-full transition", isDragging && "z-10 opacity-80", tileOver && "scale-105 ring-2 ring-primary ring-offset-2 ring-offset-background")}>
       <ContextMenu>
         <ContextMenuTrigger asChild>
           <button
@@ -580,10 +580,12 @@ export default function HomePage() {
         </div>
       ) : (
         <div className="mb-6 flex items-center gap-3">
-          <div className="scroll-thin -my-1 flex min-w-0 items-center gap-1.5 overflow-x-auto py-1" role="tablist" aria-label="Groups">
-            <SortableContext items={visibleGroups.map((g) => `g-${g.id}`)} strategy={dragKind === "tile" ? () => null : horizontalListSortingStrategy}>
-              {visibleGroups.map((g) => <GroupTab key={g.id} g={g} active={g.id === active?.id} onSelect={() => selectGroup(g.id)} onMenu={groupMenu(g)} />)}
-            </SortableContext>
+          <div className="scroll-thin -my-1 flex min-w-0 items-center gap-1.5 overflow-x-auto py-1">
+            <div role="tablist" aria-label="Groups" className="contents">
+              <SortableContext items={visibleGroups.map((g) => `g-${g.id}`)} strategy={dragKind === "tile" ? () => null : horizontalListSortingStrategy}>
+                {visibleGroups.map((g) => <GroupTab key={g.id} g={g} active={g.id === active?.id} onSelect={() => selectGroup(g.id)} onMenu={groupMenu(g)} />)}
+              </SortableContext>
+            </div>
             {active && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild><button className="grid h-8 w-8 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground" aria-label="Group options" data-testid="button-group-menu"><Icon icon="lucide:ellipsis" className="h-4 w-4" /></button></DropdownMenuTrigger>

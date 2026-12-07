@@ -195,12 +195,12 @@ export default function LibraryPage() {
             </div>
             <Button variant="ghost" size="sm" className="lg:hidden" onClick={() => setShowFacets((x) => !x)} data-testid="button-toggle-facets"><Icon icon="lucide:sliders-horizontal" />Filters</Button>
             <Select value={sort} onValueChange={(v) => setSort(v as DialSort)}>
-              <SelectTrigger className="h-8 w-44 border-0 bg-muted/60" data-testid="select-sort"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="h-8 w-44 border-0 bg-muted/60" aria-label="Sort by" data-testid="select-sort"><SelectValue /></SelectTrigger>
               <SelectContent>{Object.values(DialSort).map((v) => <SelectItem key={v} value={v}>{SORT_LABEL[v]}</SelectItem>)}</SelectContent>
             </Select>
-            <ToggleGroup type="single" value={view} onValueChange={setViewP} className="rounded-lg bg-muted/60 p-0.5">
+            <ToggleGroup type="single" value={view} onValueChange={setViewP} aria-label="View" className="rounded-lg bg-muted/60 p-0.5">
               {([["grid", "lucide:layout-grid"], ["gallery", "lucide:gallery-horizontal-end"], ["list", "lucide:list"], ["table", "lucide:table-2"]] as const).map(([v, i]) => (
-                <ToggleGroupItem key={v} value={v} size="sm" className="h-7 w-8 data-[state=on]:bg-card data-[state=on]:shadow-sm" data-testid={`view-${v}`}><Icon icon={i} className="h-4 w-4" /></ToggleGroupItem>
+                <ToggleGroupItem key={v} value={v} size="sm" className="h-7 w-8 data-[state=on]:bg-card data-[state=on]:shadow-sm" aria-label={`${v[0].toUpperCase()}${v.slice(1)} view`} data-testid={`view-${v}`}><Icon icon={i} className="h-4 w-4" /></ToggleGroupItem>
               ))}
             </ToggleGroup>
           </div>
@@ -287,7 +287,7 @@ export default function LibraryPage() {
 
 function LibraryView({ view, dials, sel, onToggle, onOpen, onDetail }: { view: View; dials: Dial[]; sel: Set<number>; onToggle: (id: number) => void; onOpen: (d: Dial) => void; onDetail: (id: number) => void }) {
   const check = (d: Dial, cls?: string) => (
-    <Checkbox checked={sel.has(d.id)} onCheckedChange={() => onToggle(d.id)} onClick={(e) => e.stopPropagation()} className={cn("bg-card/80", cls)} data-testid={`check-dial-${d.id}`} />
+    <Checkbox checked={sel.has(d.id)} onCheckedChange={() => onToggle(d.id)} onClick={(e) => e.stopPropagation()} className={cn("bg-card/80", cls)} aria-label={`Select ${d.title}`} data-testid={`check-dial-${d.id}`} />
   );
   if (view === "table") {
     return (
@@ -336,7 +336,7 @@ function LibraryView({ view, dials, sel, onToggle, onOpen, onDetail }: { view: V
       {dials.map((d, i) => (
         <motion.div key={d.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0, transition: { delay: Math.min(i * 0.02, 0.4) } }} className={cn("group relative", gallery && "mb-5 break-inside-avoid")}>
           <div className="absolute left-2 top-2 z-10 opacity-0 transition-opacity group-hover:opacity-100 data-[on=true]:opacity-100" data-on={sel.has(d.id)}>{check(d)}</div>
-          <button onClick={() => onOpen(d)} className="block w-full overflow-hidden rounded-2xl bg-card text-left shadow-sm ring-1 ring-border/60 transition duration-300 hover:-translate-y-1 hover:shadow-lg" data-testid={`card-dial-${d.id}`}>
+          <button onClick={() => onOpen(d)} className="block w-full overflow-hidden rounded-2xl bg-card text-left shadow-sm ring-1 ring-border/60 transition duration-300 hover:-translate-y-1 hover:shadow-lg" aria-label={`Open ${d.title}`} data-testid={`card-dial-${d.id}`}>
             <Thumb thumbnailUrl={d.thumbnailUrl} faviconUrl={d.faviconUrl} title={d.title} domain={d.domain} contentType={d.contentType} source={d.thumbnailSource} siteColor={d.siteColor} siteDark={d.siteDark} url={d.url} siteLayout={d.siteLayout} pending={d.enrichmentStatus === "pending"} className={gallery ? "aspect-[4/3] w-full" : "aspect-[16/10] w-full"} />
             {gallery && (
               <div className="p-4">
@@ -351,10 +351,10 @@ function LibraryView({ view, dials, sel, onToggle, onOpen, onDetail }: { view: V
               <Favicon url={d.faviconUrl} domain={d.domain} className="h-3.5 w-3.5" />
               <span className="min-w-0 flex-1 truncate text-[13px] font-medium">{d.title}</span>
               {d.contentType && <Pill className="shrink-0">{d.contentType}</Pill>}
-              <button onClick={() => onDetail(d.id)} className="rounded p-0.5 text-muted-foreground opacity-0 transition hover:text-foreground group-hover:opacity-100" data-testid={`button-detail-${d.id}`}><Icon icon="lucide:pencil" className="h-3.5 w-3.5" /></button>
+              <button onClick={() => onDetail(d.id)} className="rounded p-0.5 text-muted-foreground opacity-0 transition hover:text-foreground group-hover:opacity-100" aria-label={`Edit ${d.title}`} data-testid={`button-detail-${d.id}`}><Icon icon="lucide:pencil" className="h-3.5 w-3.5" /></button>
             </div>
           )}
-          {gallery && <button onClick={() => onDetail(d.id)} className="absolute right-2 top-2 rounded-full bg-black/40 p-1.5 text-white opacity-0 backdrop-blur transition group-hover:opacity-100" data-testid={`button-detail-${d.id}`}><Icon icon="lucide:pencil" className="h-3.5 w-3.5" /></button>}
+          {gallery && <button onClick={() => onDetail(d.id)} className="absolute right-2 top-2 rounded-full bg-black/40 p-1.5 text-white opacity-0 backdrop-blur transition group-hover:opacity-100" aria-label={`Edit ${d.title}`} data-testid={`button-detail-${d.id}`}><Icon icon="lucide:pencil" className="h-3.5 w-3.5" /></button>}
         </motion.div>
       ))}
     </div>
