@@ -75,7 +75,12 @@ export default defineConfig({
       '/api': `http://localhost:${process.env.API_PORT ?? '8080'}`,
     },
   },
+  // Same /api forwarding as dev so a production build can be tested locally (e2e PWA checks).
   preview: {
+    proxy: {
+      '/api': `http://localhost:${process.env.API_PORT ?? '8080'}`,
+    },
+    strictPort: true,
     port,
     host: '0.0.0.0',
     allowedHosts: true,

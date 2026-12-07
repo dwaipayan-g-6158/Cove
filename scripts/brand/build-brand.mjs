@@ -112,6 +112,18 @@ console.log("wrote desktop icons (png, ico, icns)");
 
 await write("artifacts/cove/public/apple-touch-icon.png", 180);
 await write("artifacts/cove/public/icon-512.png", 512);
+await write("artifacts/cove/public/icon-192.png", 192);
+
+// Maskable PWA icon: full-bleed square (the OS applies its own mask), mark inside the 80% safe zone.
+{
+  const size = 512;
+  const p = BRAND_ICON;
+  const markSvg = appIconSvg(p, { markScale: 0.5 }).match(/<svg x=[\s\S]*<\/svg><\/svg>$/)[0].replace(/<\/svg>$/, "");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="${size}" height="${size}"><defs><linearGradient id="g" x1="15" y1="0" x2="85" y2="100" gradientUnits="userSpaceOnUse"><stop stop-color="${p.from}"/><stop offset="1" stop-color="${p.to}"/></linearGradient></defs><rect width="100" height="100" fill="url(#g)"/>${markSvg}</svg>`;
+  await page.setViewportSize({ width: size, height: size });
+  await page.setContent(`<html><body style="margin:0">${svg}</body></html>`);
+  fs.writeFileSync(path.join(root, "artifacts/cove/public/icon-maskable-512.png"), await page.screenshot({ clip: { x: 0, y: 0, width: size, height: size } }));
+}
 console.log("wrote web icons");
 
 await browser.close();

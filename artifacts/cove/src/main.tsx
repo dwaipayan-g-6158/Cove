@@ -15,3 +15,15 @@ createRoot(document.getElementById('root')!, {
     <App />
   </ErrorBoundary>,
 );
+
+// Offline app shell + installability. Skipped inside the desktop (Tauri) shell, which is not a browser tab.
+if ('serviceWorker' in navigator && !('__TAURI_INTERNALS__' in window)) {
+  // Register now if `load` already fired (module scripts can run late on fast cached loads).
+  const onReady = (fn: () => void) =>
+    document.readyState === 'complete' ? fn() : window.addEventListener('load', fn, { once: true });
+  onReady(() => {
+    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch((err) => {
+      console.warn('Service worker registration failed', err);
+    });
+  });
+}

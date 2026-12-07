@@ -1,0 +1,93 @@
+import { expect, test } from "@playwright/test";
+
+// PWA checks: manifest, icons, service worker, offline shell.
+// Runs against the dev server like the other e2e specs (Chromium only: SW + CDP offline).
+
+test.describe("PWA", () => {
+  test("head has manifest and install meta", async ({ page }) => {
+    await page.goto("/");
+    await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", "/manifest.webmanifest");
+    await expect(page.locator('meta[name="theme-color"]')).toHaveCount(1);
+    await expect(page.locator('meta[name="apple-mobile-web-app-capable"]')).toHaveAttribute("content", "yes");
+    const viewport = await page.locator('meta[name="viewport"]').getAttribute("content");
+    expect(viewport).not.toContain("maximum-scale");
+  });
+
+  test("manifest is valid and its icons load", async ({ request }) => {
+    const res = await request.get("/manifest.webmanifest");
+    expect(res.ok()).toBeTruthy();
+    const m = await res.json();
+    expect(m.name).toBeTruthy();
+    expect(m.short_name).toBeTruthy();
+    expect(m.start_url).toBeTruthy();
+    expect(["standalone", "fullscreen", "minimal-ui"]).toContain(m.display);
+    const sizes = m.icons.map((i: { sizes: string }) => i.sizes);
+    expect(sizes).toContain("192x192");
+    expect(sizes).toContain("512x512");
+    expect(m.icons.some((i: { purpose?: string }) => i.purpose?.includes("maskable"))).toBe(true);
+    for (const icon of m.icons) {
+      const r = await request.get(icon.src);
+      expect(r.ok(), icon.src).toBeTruthy();
+      expect(r.headers()["content-type"]).toContain("image/png");
+    }
+  });
+
+  test("service worker activates, controls the page, and serves the shell offline", async ({ page, context, browserName }) => {
+    test.skip(browserName !== "chromium", "service worker + offline check is Chromium-only");
+    await page.goto("/");
+    const scope = await page.evaluate(async () => (await navigator.serviceWorker.ready).scope);
+    expect(new URL(scope).pathname).toBe("/");
+    // First load isn't controlled until clients.claim(); reload to be sure.
+    await page.reload();
+    await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+
+    await context.setOffline(true);
+    try {
+      await page.reload();
+      await expect(page.locator("#root")).toBeAttached();
+      expect(await page.title()).toBe("Cove");
+    } finally {
+      await context.setOffline(false);
+    }
+  });
+
+  // Only meaningful on a production build (`vite preview`), where JS/CSS are hashed /assets/* files.
+  test("production build: hashed assets are cached and load offline", async ({ page, context, browserName }) => {
+    test.skip(browserName !== "chromium", "Chromium-only");
+    test.skip(!process.env.COVE_PWA_PROD, "set COVE_PWA_PROD=1 and point COVE_URL at `vite preview`");
+    await page.goto("/");
+    await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+    await page.reload();
+    await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+
+    const scripts = await page.evaluate(() =>
+      [...document.querySelectorAll<HTMLScriptElement>("script[src]")].map((s) => new URL(s.src).pathname));
+    expect(scripts.some((p) => p.startsWith("/assets/"))).toBe(true);
+    await expect.poll(() => page.evaluate(async () => {
+      const urls: string[] = [];
+      for (const k of await caches.keys()) for (const r of await (await caches.open(k)).keys()) urls.push(new URL(r.url).pathname);
+      return urls.filter((p) => p.startsWith("/assets/")).length;
+    })).toBeGreaterThan(0);
+
+    await context.setOffline(true);
+    try {
+      await page.reload();
+      // The React app must actually boot from cached assets, not just the HTML shell.
+      await expect(page.locator("#root > *").first()).toBeAttached({ timeout: 10_000 });
+    } finally {
+      await context.setOffline(false);
+    }
+  });
+
+  test("API requests bypass the service worker cache", async ({ page }) => {
+    await page.goto("/");
+    await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+    const cached = await page.evaluate(async () => {
+      const keys = await caches.keys();
+      const urls: string[] = [];
+      for (const k of keys) for (const r of await (await caches.open(k)).keys()) urls.push(new URL(r.url).pathname);
+      return urls;
+    });
+    expect(cached.some((p) => p.startsWith("/api/"))).toBe(false);
+  });
+});
