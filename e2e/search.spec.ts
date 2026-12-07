@@ -6,10 +6,12 @@ import { test, expect, type Page } from "@playwright/test";
 async function openSpotlight(page: Page) {
   await page.goto("/");
   const input = page.getByTestId("input-spotlight");
-  if (!(await input.isVisible().catch(() => false))) {
-    await page.keyboard.press("Control+k");
-  }
-  await expect(input).toBeVisible();
+  // The shell attaches its Ctrl+K listener only after the app has loaded, so a single early
+  // key press can be lost. Keep pressing until Spotlight is open.
+  await expect(async () => {
+    if (!(await input.isVisible())) await page.keyboard.press("Control+k");
+    await expect(input).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
   return input;
 }
 

@@ -25,16 +25,29 @@ async function h1Box(page: Page, path: string) {
   });
   const box = await h1.boundingBox();
   const fontSize = await h1.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  // Right after load, the page can briefly measure exactly one scrollbar width (15px) too wide while the
+  // vertical scrollbar appears. Give layout up to 2s to settle; real overflow stays and still fails.
+  const measure = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  await expect.poll(measure, { timeout: 2_000 }).toBeLessThanOrEqual(0).catch(() => {});
+  const overflow = await measure();
   return { x: box!.x, y: box!.y, fontSize, overflow };
 }
 
 test("Health and Assistant render on client-side navigation (no blank page)", async ({ page, isMobile }) => {
   await page.goto("/");
   for (const name of ["health", "assistant", "health", "assistant"]) {
-    if (isMobile) await page.getByTestId("button-bottom-more").click();
-    await page.locator(`[data-testid="link-nav-${name}"]:visible`).first().click();
+    const link = page.locator(`[data-testid="link-nav-${name}"]:visible`).first();
+    if (isMobile) {
+      // The More sheet can miss a tap made while the previous page is still fading in. Retry until it opens.
+      await expect(async () => {
+        if (!(await link.isVisible())) await page.getByTestId("button-bottom-more").click();
+        await expect(link).toBeVisible({ timeout: 1_000 });
+      }).toPass({ timeout: 10_000 });
+    }
+    await link.click();
     await expect(page).toHaveURL(new RegExp(`/${name}$`));
+    // The sheet closes with a slide-out animation; its links stay "visible" until it's gone.
+    if (isMobile) await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect
       .poll(() => page.evaluate(() => getComputedStyle(document.querySelector("main > div")!).opacity), { timeout: 3_000 })
       .toBe("1");
@@ -42,6 +55,8 @@ test("Health and Assistant render on client-side navigation (no blank page)", as
 });
 
 test("page titles line up across tabs", async ({ page }) => {
+  // Nine full page loads against the dev server; 30s is too tight when other workers share it.
+  test.setTimeout(90_000);
   const home = await h1Box(page, "/");
   expect(home.overflow).toBeLessThanOrEqual(0);
   for (const path of TABS) {

@@ -9,7 +9,12 @@ const RESULT = '[data-testid^="spotlight-result-"]';
 async function openSpotlight(page: Page) {
   await page.goto("/");
   const input = page.getByTestId("input-spotlight");
-  if (!(await input.isVisible().catch(() => false))) await page.keyboard.press("Control+k");
+  // The shell attaches its Ctrl+K listener only after the app has loaded, so a single early
+  // key press can be lost. Keep pressing until Spotlight is open.
+  await expect(async () => {
+    if (!(await input.isVisible())) await page.keyboard.press("Control+k");
+    await expect(input).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 15_000 });
   await expect(input).toBeVisible();
   return input;
 }
@@ -33,7 +38,12 @@ test("one letter shows bookmarks right away", async ({ page }) => {
   const items = await library(page);
   test.skip(!items.length, "library is empty");
   const letter = startLetter(items)!;
+  // Each test starts with an empty browser, so the on-device copy has to download first.
+  // Time the search itself, not that one-off download.
+  const indexed = page.waitForResponse((r) => r.url().includes("/api/search/index") && r.ok(), { timeout: 15_000 });
   const input = await openSpotlight(page);
+  await indexed;
+  await page.waitForTimeout(200);
   const t0 = Date.now();
   await input.pressSequentially(letter);
   await expect(page.locator(RESULT).first()).toBeVisible({ timeout: 3_000 });
@@ -52,7 +62,12 @@ test("upper case gives the same results", async ({ page }) => {
   await input.fill(letter);
   await expect(page.locator(RESULT).first()).toBeVisible({ timeout: 5_000 });
   const lower = await page.locator(RESULT).evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")));
+  // Results arrive in two passes (on-device, then the server); re-read once the list settles.
+  await page.waitForTimeout(1_500);
+  const lowerSettled = await page.locator(RESULT).evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")));
+  lower.splice(0, lower.length, ...lowerSettled);
   await input.fill(letter.toUpperCase());
+  await page.waitForTimeout(1_500);
   await expect(page.locator(RESULT).first()).toBeVisible({ timeout: 5_000 });
   const upper = await page.locator(RESULT).evaluateAll((els) => els.map((e) => e.getAttribute("data-testid")));
   expect(upper).toEqual(lower);
@@ -99,11 +114,13 @@ test("the top result keeps its place when the deep answer arrives", async ({ pag
   const word = items[0]!.title.split(/\s+/).find((w) => /^[a-z0-9]{3,}$/i.test(w));
   test.skip(!word, "no plain word in the top title");
   const input = await openSpotlight(page);
+  // Listen before typing: the server answer can arrive before the first result is read.
+  const deep = page.waitForResponse((r) => r.url().includes("/api/search?") && r.ok(), { timeout: 10_000 });
   await input.fill(word!);
   const first = page.locator(RESULT).first();
   await expect(first).toBeVisible({ timeout: 3_000 });
   const before = await first.getAttribute("data-testid");
-  await page.waitForResponse((r) => r.url().includes("/api/search?") && r.ok(), { timeout: 10_000 });
+  await deep;
   await page.waitForTimeout(300);
   expect(await page.locator(RESULT).first().getAttribute("data-testid")).toBe(before);
 });
