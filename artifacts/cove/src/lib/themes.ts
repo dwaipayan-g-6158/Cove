@@ -66,7 +66,7 @@ export const THEMES: Theme[] = [
   },
   {
     id: "graphite", name: "Graphite", tagline: "Pro-grade neutral. Lets your links lead.", hero: "sans", heroItalic: false, display: "sans", radius: 14,
-    light: { bg: "#F5F5F7", surface: "#FFFFFF", surface2: "#ECECEF", text: "#1D1D1F", text2: "#424245", muted: "#6E6E73", primary: "#0A66E8", onPrimary: "#FFFFFF", accent: "#E08600", wash: "linear-gradient(180deg, #F7F7F9, #EFEFF2)" },
+    light: { bg: "#F5F5F7", surface: "#FFFFFF", surface2: "#ECECEF", text: "#1D1D1F", text2: "#424245", muted: "#616166", primary: "#0A66E8", onPrimary: "#FFFFFF", accent: "#E08600", wash: "linear-gradient(180deg, #F7F7F9, #EFEFF2)" },
     dark: { bg: "#0B0B0C", surface: "#161618", surface2: "#1F1F22", text: "#F5F5F7", text2: "#C7C7CC", muted: "#8E8E93", primary: "#3B8BFF", onPrimary: "#FFFFFF", accent: "#FFB340", wash: "radial-gradient(1000px 600px at 50% -20%, rgba(255,255,255,.06) 0%, transparent 70%), linear-gradient(180deg, #0E0E10, #09090A)" },
     icon: { from: "#3A3A3E", to: "#151517", mark: "#F5F5F7", pearl: "#3B8BFF" },
   },
@@ -78,19 +78,19 @@ export const THEMES: Theme[] = [
   },
   {
     id: "aurora", name: "Aurora", tagline: "Polar night with a living glow.", hero: "grotesk", heroItalic: false, display: "grotesk", radius: 20,
-    light: { bg: "#F4F3FB", surface: "#FFFFFF", surface2: "#ECEBF7", text: "#16153A", text2: "#43426B", muted: "#6C6B91", primary: "#5B4FE0", onPrimary: "#FFFFFF", accent: "#0E9F8A", wash: "radial-gradient(900px 600px at 10% -10%, #D9D4FF 0%, transparent 60%), radial-gradient(800px 600px at 100% 20%, #C7F5EA 0%, transparent 60%), linear-gradient(180deg, #F6F5FC, #EFEFF8)" },
+    light: { bg: "#F4F3FB", surface: "#FFFFFF", surface2: "#ECEBF7", text: "#16153A", text2: "#43426B", muted: "#5E5D84", primary: "#5B4FE0", onPrimary: "#FFFFFF", accent: "#0E9F8A", wash: "radial-gradient(900px 600px at 10% -10%, #D9D4FF 0%, transparent 60%), radial-gradient(800px 600px at 100% 20%, #C7F5EA 0%, transparent 60%), linear-gradient(180deg, #F6F5FC, #EFEFF8)" },
     dark: { bg: "#07071A", surface: "#11112A", surface2: "#1A1A3A", text: "#ECEBFF", text2: "#B9B7E0", muted: "#8987B8", primary: "#8B80FF", onPrimary: "#0A0830", accent: "#3FE0C0", wash: "radial-gradient(700px 420px at 25% -5%, rgba(63,224,192,.30) 0%, transparent 60%), radial-gradient(800px 600px at 90% 10%, rgba(139,128,255,.34) 0%, transparent 60%), radial-gradient(700px 500px at 60% 120%, rgba(255,80,160,.16) 0%, transparent 60%), linear-gradient(180deg, #08081E, #050514)" },
     icon: { from: "#5B4FE0", to: "#1A1A3A", mark: "#FFFFFF", pearl: "#3FE0C0" },
   },
   {
     id: "sakura", name: "Sakura", tagline: "Soft blossom pink, a little moss.", hero: "serif", heroItalic: true, display: "grotesk", radius: 20,
-    light: { bg: "#FBF4F4", surface: "#FFFCFC", surface2: "#F5E8E9", text: "#2A1B1E", text2: "#5C4247", muted: "#8A7075", primary: "#B83D63", onPrimary: "#FFFFFF", accent: "#4F8560", wash: "radial-gradient(900px 600px at 0% -10%, #FBD9E2 0%, transparent 60%), radial-gradient(800px 600px at 100% 100%, #E3EFDF 0%, transparent 60%), linear-gradient(180deg, #FCF6F5, #F8EFEF)" },
+    light: { bg: "#FBF4F4", surface: "#FFFCFC", surface2: "#F5E8E9", text: "#2A1B1E", text2: "#5C4247", muted: "#715A5F", primary: "#B83D63", onPrimary: "#FFFFFF", accent: "#4F8560", wash: "radial-gradient(900px 600px at 0% -10%, #FBD9E2 0%, transparent 60%), radial-gradient(800px 600px at 100% 100%, #E3EFDF 0%, transparent 60%), linear-gradient(180deg, #FCF6F5, #F8EFEF)" },
     dark: { bg: "#170F12", surface: "#21171A", surface2: "#2C1F23", text: "#F6E9EC", text2: "#D3BCC2", muted: "#A28B91", primary: "#F08FAE", onPrimary: "#3A0E1C", accent: "#9CCBA6", wash: "radial-gradient(900px 600px at 0% -10%, rgba(194,69,107,.28) 0%, transparent 60%), radial-gradient(800px 600px at 100% 110%, rgba(95,148,112,.2) 0%, transparent 60%), linear-gradient(180deg, #191013, #130C0F)" },
     icon: { from: "#C2456B", to: "#2C1F23", mark: "#FFFFFF", pearl: "#9CCBA6" },
   },
   {
     id: "grove", name: "Grove", tagline: "Kelp forest greens and honey light.", hero: "grotesk", heroItalic: false, display: "grotesk", radius: 16,
-    light: { bg: "#F2F5EF", surface: "#FDFEFB", surface2: "#E6ECE0", text: "#18251B", text2: "#3F5142", muted: "#66786A", primary: "#2F6B3F", onPrimary: "#FFFFFF", accent: "#A8740F", wash: "radial-gradient(900px 600px at 100% -10%, #DCEBCF 0%, transparent 60%), radial-gradient(800px 600px at 0% 100%, #F6E6C0 0%, transparent 60%), linear-gradient(180deg, #F4F6F0, #EDF1E8)" },
+    light: { bg: "#F2F5EF", surface: "#FDFEFB", surface2: "#E6ECE0", text: "#18251B", text2: "#3F5142", muted: "#54665A", primary: "#2F6B3F", onPrimary: "#FFFFFF", accent: "#A8740F", wash: "radial-gradient(900px 600px at 100% -10%, #DCEBCF 0%, transparent 60%), radial-gradient(800px 600px at 0% 100%, #F6E6C0 0%, transparent 60%), linear-gradient(180deg, #F4F6F0, #EDF1E8)" },
     dark: { bg: "#0B120D", surface: "#141D16", surface2: "#1C281F", text: "#E4EEE4", text2: "#B6C8B8", muted: "#849987", primary: "#7FCB8F", onPrimary: "#0B2412", accent: "#E8C15E", wash: "radial-gradient(900px 600px at 100% -10%, rgba(80,160,100,.25) 0%, transparent 60%), radial-gradient(800px 600px at 0% 110%, rgba(232,193,94,.14) 0%, transparent 60%), linear-gradient(180deg, #0C140E, #090F0B)" },
     icon: { from: "#2F6B3F", to: "#1C281F", mark: "#FFFFFF", pearl: "#E8C15E" },
   },
