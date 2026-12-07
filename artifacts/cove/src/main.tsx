@@ -1,4 +1,5 @@
 import { createRoot } from 'react-dom/client';
+import { toast } from 'sonner';
 
 import App from './App';
 import { ErrorBoundary } from '@/components/error-boundary';
@@ -21,9 +22,41 @@ if ('serviceWorker' in navigator && !('__TAURI_INTERNALS__' in window)) {
   // Register now if `load` already fired (module scripts can run late on fast cached loads).
   const onReady = (fn: () => void) =>
     document.readyState === 'complete' ? fn() : window.addEventListener('load', fn, { once: true });
-  onReady(() => {
-    navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch((err) => {
-      console.warn('Service worker registration failed', err);
+
+  let reloading = false;
+  const promptUpdate = (worker: ServiceWorker) => {
+    toast('New version available', {
+      id: 'sw-update',
+      duration: Infinity,
+      action: {
+        label: 'Reload',
+        onClick: () => {
+          navigator.serviceWorker.addEventListener('controllerchange', () => {
+            if (reloading) return;
+            reloading = true;
+            window.location.reload();
+          });
+          worker.postMessage({ type: 'SKIP_WAITING' });
+        },
+      },
     });
+  };
+
+  onReady(() => {
+    navigator.serviceWorker
+      .register('/sw.js', { scope: '/' })
+      .then((reg) => {
+        // Only prompt when replacing an existing worker; a first install just activates.
+        if (reg.waiting && navigator.serviceWorker.controller) promptUpdate(reg.waiting);
+        reg.addEventListener('updatefound', () => {
+          const next = reg.installing;
+          next?.addEventListener('statechange', () => {
+            if (next.state === 'installed' && navigator.serviceWorker.controller) promptUpdate(next);
+          });
+        });
+      })
+      .catch((err) => {
+        console.warn('Service worker registration failed', err);
+      });
   });
 }

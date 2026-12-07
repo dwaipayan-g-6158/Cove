@@ -79,6 +79,35 @@ test.describe("PWA", () => {
     }
   });
 
+  test("a new service worker shows an update prompt and reloads onto it", async ({ page, context, browserName }) => {
+    test.skip(browserName !== "chromium", "service worker update check is Chromium-only");
+    await page.goto("/");
+    await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+    await page.reload();
+    await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+    // First install must not prompt.
+    await expect(page.getByText("New version available")).toHaveCount(0);
+
+    // Simulate a deploy: a new script URL at the same scope is a new worker version for the browser.
+    // (Playwright can't intercept the browser's own SW update fetch, so routing sw.js isn't an option.)
+    try {
+      await page.evaluate(async () => { await navigator.serviceWorker.register("/sw.js?e2e-update", { scope: "/" }); });
+      const toast = page.locator("[data-sonner-toast]", { hasText: "New version available" });
+      await expect(toast).toBeVisible({ timeout: 15_000 });
+
+      await Promise.all([page.waitForEvent("load"), toast.getByRole("button", { name: "Reload" }).click()]);
+      await expect
+        .poll(() => page.evaluate(() => navigator.serviceWorker.controller?.scriptURL ?? ""))
+        .toContain("e2e-update");
+    } finally {
+      // Leave no stale worker behind for later tests.
+      await page.evaluate(async () => {
+        for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+        for (const k of await caches.keys()) await caches.delete(k);
+      });
+    }
+  });
+
   test("API requests bypass the service worker cache", async ({ page }) => {
     await page.goto("/");
     await page.evaluate(async () => { await navigator.serviceWorker.ready; });
