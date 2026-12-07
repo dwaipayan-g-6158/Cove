@@ -134,7 +134,6 @@ const DOMAIN_RULES: Record<string, Rule> = {
   "tripadvisor.com": { category: "Travel", contentType: "Reference" },
   "makemytrip.com": { category: "Travel", contentType: "Tool" },
   "allrecipes.com": { category: "Food", contentType: "Reference", tags: ["recipes"] },
-  "replit.com": { category: "Development", contentType: "Tool", tags: ["replit"] },
   "vercel.com": { category: "Development", contentType: "Tool" },
   "aws.amazon.com": { category: "Development", contentType: "Docs", tags: ["aws", "cloud"] },
   "cloud.google.com": { category: "Development", contentType: "Docs", tags: ["gcp", "cloud"] },
