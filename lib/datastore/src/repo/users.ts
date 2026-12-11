@@ -136,6 +136,10 @@ export const invites = {
     const r = await st.first(T.invites, `code = ${q(code)}`);
     return r ? toInvite(r) : null;
   },
+  async byEmail(st: Store, email: string): Promise<Invite[]> {
+    const rows = await st.select(T.invites, `email = ${q(email.trim().toLowerCase())}`, "ROWID ASC");
+    return rows.map(toInvite);
+  },
   async byCreator(st: Store, userKey: string): Promise<Invite[]> {
     const rows = await st.select(T.invites, `created_by = ${q(userKey)}`, "ROWID DESC");
     return rows.map(toInvite);

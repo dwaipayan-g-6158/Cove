@@ -8,6 +8,7 @@ import { getSettingsRow } from "../lib/settings";
 import { catalystIdentity } from "../lib/catalyst-identity";
 import { CatalystUserError, deleteCatalystUser, inviteCatalystUser } from "../lib/catalyst-users";
 import { logger } from "../lib/logger";
+import { DOMAIN_REFUSAL, isAllowedEmail, normalizeEmail, pickActivationInvite } from "../lib/access";
 import { isAppUserIdentity, NO_ACCESS } from "../lib/catalyst-session-rule";
 import { endSession, isActivated, isSuperadmin, requireActive, startSession, store, uid } from "../middlewares/auth";
 
@@ -51,6 +52,22 @@ function normalizeCode(raw: string): string {
   return raw.trim().toUpperCase().replace(/\s+/g, "");
 }
 
+/**
+ * Uses up the pending invite addressed to this user's email and activates them. No code to type.
+ * No transactions in Data Store: claim, then re-read to detect a concurrent claim.
+ */
+async function activateFromEmailInvite(st: ReturnType<typeof store>, user: User): Promise<User> {
+  const inv = pickActivationInvite(await invites.byEmail(st, user.email), user.email);
+  if (!inv) return user;
+  await invites.update(st, inv.id, { usedAt: new Date(), usedBy: user.id });
+  const claimed = await invites.byCode(st, inv.code);
+  if (claimed?.usedBy !== user.id) return user;
+  const updated = await users.update(st, user, { activatedAt: new Date(), invitedBy: inv.createdBy });
+  await ensureDefaultGroup(user.id);
+  await getSettingsRow(user.id);
+  return updated;
+}
+
 /** Catalyst sign-in exchange + logout (no Cove session required). */
 export const authRouter: IRouter = Router();
 
@@ -64,8 +81,12 @@ authRouter.post("/auth/catalyst-session", async (req: Request, res: Response) =>
     res.status(403).json({ error: NO_ACCESS });
     return;
   }
-  const st = store(req);
   const email = identity.email.trim().toLowerCase();
+  if (!isAllowedEmail(email)) {
+    res.status(403).json({ error: DOMAIN_REFUSAL });
+    return;
+  }
+  const st = store(req);
   const name = [identity.firstName, identity.lastName].filter(Boolean).join(" ") || null;
   // Public signup is off in Catalyst, so only invited Catalyst users can reach here.
   let user = await users.byId(st, identity.userId);
@@ -79,6 +100,7 @@ authRouter.post("/auth/catalyst-session", async (req: Request, res: Response) =>
   } else if (user.email !== email || (name && user.name !== name)) {
     user = await users.update(st, user, { email, name: name ?? user.name, profileSyncedAt: new Date() });
   }
+  if (!user.activatedAt) user = await activateFromEmailInvite(st, user);
   await startSession(req, res, user);
   res.json(serializeMe(user));
 });
@@ -138,6 +160,10 @@ meRouter.post("/me/activate", async (req, res) => {
   if (!body) return;
   const st = store(req);
   const user = req.coveUser!;
+  if (!isAllowedEmail(user.email)) {
+    res.status(403).json({ error: DOMAIN_REFUSAL });
+    return;
+  }
   if (isActivated(user)) {
     res.json(serializeMe(user));
     return;
@@ -185,10 +211,18 @@ invitesRouter.post("/invites", async (req, res) => {
     }
   }
   const days = body.expiresInDays ?? 14;
-  const email = body.email?.trim().toLowerCase() || null;
-  // An emailed invite also creates the Catalyst App User (Catalyst mails the set-password link), so nobody
+  const email = normalizeEmail(body.email);
+  if (!email) {
+    res.status(400).json({ error: "Enter the email address of the person you're inviting." });
+    return;
+  }
+  if (!isAllowedEmail(email)) {
+    res.status(400).json({ error: DOMAIN_REFUSAL });
+    return;
+  }
+  // The invite also creates the Catalyst App User (Catalyst mails the set-password link), so nobody
   // has to add them in the Console. Done BEFORE the row is written so a refusal leaves no half-made invite.
-  if (email) {
+  {
     if (await users.byEmail(st, email)) {
       res.status(400).json({ error: "That person already has a Cove account." });
       return;

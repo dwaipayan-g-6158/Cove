@@ -447,13 +447,13 @@ function InvitesSection() {
   return (
     <Section id="invites" title="Invites" sub="Cove is invite-only. Bring someone into their own private harbor.">
       <div className="grid gap-2 sm:grid-cols-[1fr_1fr_120px_auto]">
-        <Input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email (optional)" data-testid="input-invite-email" />
+        <Input value={email} onChange={(e) => setEmail(e.target.value)} type="email" required placeholder="name@zohocorp.com" data-testid="input-invite-email" />
         <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note (optional)" data-testid="input-invite-note" />
         <Select value={days} onValueChange={setDays}><SelectTrigger aria-label="Invite expiry" data-testid="select-invite-expiry"><SelectValue /></SelectTrigger><SelectContent>{["1", "7", "14", "30", "90", "365"].map((d) => <SelectItem key={d} value={d}>{d} day{d === "1" ? "" : "s"}</SelectItem>)}</SelectContent></Select>
         <Button onClick={() => create.mutate({ data: { email: email.trim() || undefined, note: note.trim() || undefined, expiresInDays: Number(days) } }, {
-          onSuccess: (inv) => { copyText(link(inv.code)); toast.success("Invite created, link copied"); setEmail(""); setNote(""); qc.invalidateQueries({ queryKey: getListInvitesQueryKey() }); },
+          onSuccess: () => { toast.success("Invite sent. They'll get an email to set a password."); setEmail(""); setNote(""); qc.invalidateQueries({ queryKey: getListInvitesQueryKey() }); },
           onError: (e) => toast.error(errMessage(e)),
-        })} disabled={create.isPending} data-testid="button-create-invite"><Icon icon="lucide:mail-plus" />Invite</Button>
+        })} disabled={create.isPending || !/^[^\s@]+@(zohocorp|zohotest)\.com$/i.test(email.trim())} data-testid="button-create-invite"><Icon icon="lucide:mail-plus" />Invite</Button>
       </div>
       {list.isLoading ? <RowSkeletons n={2} /> : (
         <div className="divide-y rounded-2xl border">

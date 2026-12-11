@@ -24,7 +24,7 @@ import ImportPage from "@/pages/import";
 import SettingsPage from "@/pages/settings";
 import SpotlightPage from "@/pages/spotlight-page";
 import { VaultPage, VaultUserPage, VaultAuditPage, VaultBookmarksPage } from "@/pages/vault";
-import { LandingPage, WelcomePage, InvitePage, SharedGroupPage, AuthFrame } from "@/pages/public";
+import { LandingPage, WelcomePage, SharedGroupPage, AuthFrame } from "@/pages/public";
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } });
 
@@ -108,9 +108,9 @@ function Welcome() {
   return (
     <>
       <AuthShow when="signed-in">
-        <ActivatedGate>{(ok) => ok ? <Redirect to="/home" /> : <WelcomePage signedIn />}</ActivatedGate>
+        <ActivatedGate>{(ok) => ok ? <Redirect to="/home" /> : <WelcomePage />}</ActivatedGate>
       </AuthShow>
-      <AuthShow when="signed-out"><WelcomePage signedIn={false} /></AuthShow>
+      <AuthShow when="signed-out"><Redirect to="/sign-in" /></AuthShow>
     </>
   );
 }
@@ -132,11 +132,11 @@ function AppRoutes() {
           <Route path="/" component={HomeRedirect} />
           <Route path="/recover" component={RecoverPage} />
           <Route path="/sign-in/*?" component={SignInPage} />
-          <Route path="/sign-up/*?"><Redirect to="/welcome" /></Route>
+          <Route path="/sign-up/*?"><Redirect to="/sign-in" /></Route>
           <Route path="/__catalyst/*?">{(p) => <CatalystBounceRoute path={`/__catalyst/${p["*"] ?? ""}`} />}</Route>
           <Route path="/accounts/*?">{(p) => <CatalystBounceRoute path={`/accounts/${p["*"] ?? ""}`} />}</Route>
           <Route path="/welcome" component={Welcome} />
-          <Route path="/invite/:code" component={InvitePage} />
+          <Route path="/invite/:code"><Redirect to="/sign-in" /></Route>
           <Route path="/s/:slug" component={SharedGroupPage} />
           <Route path="/spotlight" component={SpotlightRoute} />
           <Route component={ProtectedApp} />

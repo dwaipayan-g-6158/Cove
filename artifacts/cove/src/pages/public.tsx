@@ -1,16 +1,10 @@
-import { useEffect, useRef, useState } from "react";
-import { Link, useLocation, useParams } from "wouter";
+import { Link, useParams } from "wouter";
 import { Icon } from "@iconify/react";
 import { motion } from "framer-motion";
-import { useQueryClient } from "@tanstack/react-query";
 import { useSignOut } from "@/lib/auth";
-import { useActivateMe, useCheckInvite, getCheckInviteQueryKey, useGetSharedGroup, getGetSharedGroupQueryKey, getGetMeQueryKey } from "@workspace/api-client-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { useGetSharedGroup, getGetSharedGroupQueryKey } from "@workspace/api-client-react";
 import { CoveMark, CoveWordmark, Favicon, Thumb } from "@/components/common";
-import { BASE, errMessage } from "@/lib/cove";
-
-export const INVITE_KEY = "cove.inviteCode";
+import { BASE } from "@/lib/cove";
 
 const FEATURES = [
   { icon: "lucide:layout-grid", title: "A speed dial worth looking at", body: "Every link as a real picture of the page. Groups as tabs, drag to arrange, lock the private ones." },
@@ -42,7 +36,6 @@ export function LandingPage() {
           <p className="mt-6 max-w-xl text-lg text-foreground/75">Cove is a speed dial you'll want to look at, a launcher that finds any link in a keystroke, and a library that tags, checks and resurfaces your links on its own.</p>
           <div className="mt-9 flex flex-wrap gap-3">
             <Link href="/sign-in" className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 text-sm font-medium text-primary-foreground shadow-lg transition hover:-translate-y-0.5" data-testid="link-signin-hero"><Icon icon="lucide:log-in" className="h-4 w-4" />Sign in</Link>
-            <Link href="/welcome" className="glass inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-medium transition hover:-translate-y-0.5" data-testid="link-have-invite"><Icon icon="lucide:ticket" className="h-4 w-4" />I have an invite</Link>
           </div>
         </motion.div>
         <motion.div initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3, duration: 0.9 }} className="glass-strong mt-20 max-w-2xl rounded-[22px] p-2">
@@ -74,7 +67,7 @@ export function LandingPage() {
             <h3 className="font-display text-2xl font-semibold">Moving from Speed Dial 2?</h3>
             <p className="mt-2 text-muted-foreground">Drop in your export. Groups come along, then Cove fetches pictures, tags everything and checks every link in the background.</p>
           </div>
-          <Link href="/welcome" className="inline-flex items-center gap-2 rounded-full bg-foreground px-6 py-3 text-sm font-medium text-background" data-testid="link-invite-bottom">Redeem an invite<Icon icon="lucide:arrow-right" className="h-4 w-4" /></Link>
+          <Link href="/sign-in" className="inline-flex items-center gap-2 rounded-full bg-foreground px-6 py-3 text-sm font-medium text-background" data-testid="link-signin-bottom">Sign in<Icon icon="lucide:arrow-right" className="h-4 w-4" /></Link>
         </div>
       </section>
       <footer className="relative z-10 mx-auto flex max-w-6xl items-center gap-2 px-6 pb-10 text-sm text-muted-foreground"><CoveMark size={18} />Cove · a personal harbor for the web</footer>
@@ -92,71 +85,16 @@ function AuthFrame({ children }: { children: React.ReactNode }) {
 }
 export { AuthFrame };
 
-export function WelcomePage({ signedIn }: { signedIn: boolean }) {
-  const qc = useQueryClient();
-  const [, setLoc] = useLocation();
+/** Signed in with Zoho but not let into Cove: no pending invite for this address, or not a company address. */
+export function WelcomePage() {
   const signOut = useSignOut();
-  const [code, setCode] = useState(() => localStorage.getItem(INVITE_KEY) ?? "");
-  const [err, setErr] = useState<string | null>(null);
-  const activate = useActivateMe();
-  const autoTried = useRef(false);
-  const submit = (c = code.trim()) => {
-    if (c.length < 4) return;
-    if (!signedIn) { localStorage.setItem(INVITE_KEY, c); setLoc("/sign-up"); return; }
-    setErr(null);
-    activate.mutate({ data: { code: c } }, {
-      onSuccess: (me) => { localStorage.removeItem(INVITE_KEY); qc.setQueryData(getGetMeQueryKey(), me); qc.invalidateQueries({ queryKey: getGetMeQueryKey() }); setLoc("/home"); },
-      onError: (e) => setErr(errMessage(e, "That code didn't work")),
-    });
-  };
-  const submitRef = useRef(submit);
-  submitRef.current = submit;
-  useEffect(() => {
-    const stored = localStorage.getItem(INVITE_KEY);
-    if (signedIn && stored && !autoTried.current) { autoTried.current = true; submitRef.current(stored); }
-  }, [signedIn]);
-
   return (
     <AuthFrame>
-      <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="glass-strong mx-auto w-[440px] max-w-full rounded-3xl p-8 text-center">
+      <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="glass-strong mx-auto w-[440px] max-w-full rounded-3xl p-8 text-center" data-testid="panel-no-access">
         <CoveMark size={48} className="mx-auto" />
-        <h1 className="mt-5 font-display text-2xl font-semibold">Your invite, please</h1>
-        <p className="mt-1.5 text-sm text-muted-foreground">Cove is invite-only. Enter the code from whoever brought you here.</p>
-        <Input value={code} onChange={(e) => setCode(e.target.value.trim())} onKeyDown={(e) => e.key === "Enter" && submit()} placeholder="INVITE-CODE" className="mt-6 h-12 text-center font-mono text-lg tracking-widest" autoFocus data-testid="input-invite-code" />
-        {err && <p className="mt-2 text-sm text-destructive" data-testid="text-invite-error">{err}</p>}
-        <Button className="mt-4 h-11 w-full" onClick={() => submit()} disabled={code.length < 4 || activate.isPending} data-testid="button-redeem">
-          {activate.isPending ? <Icon icon="lucide:loader-circle" className="animate-spin" /> : <Icon icon="lucide:anchor" />}{signedIn ? "Come aboard" : "Continue to sign up"}
-        </Button>
-        {signedIn ? (
-          <button onClick={() => signOut({ redirectUrl: BASE || "/" })} className="mt-5 text-xs text-muted-foreground hover:text-foreground" data-testid="button-welcome-signout">Wrong account? Sign out</button>
-        ) : (
-          <p className="mt-5 text-xs text-muted-foreground">Already a member? <Link href="/sign-in" className="text-primary">Sign in</Link></p>
-        )}
-      </motion.div>
-    </AuthFrame>
-  );
-}
-
-export function InvitePage() {
-  const { code } = useParams<{ code: string }>();
-  const { data, isLoading, isError } = useCheckInvite(code, { query: { enabled: !!code, queryKey: getCheckInviteQueryKey(code) } });
-  useEffect(() => { if (data?.valid) localStorage.setItem(INVITE_KEY, code); }, [data, code]);
-  return (
-    <AuthFrame>
-      <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="glass-strong mx-auto w-[440px] max-w-full rounded-3xl p-8 text-center">
-        <CoveMark size={48} className="mx-auto" />
-        {isLoading ? <div className="shimmer mx-auto mt-6 h-16 w-3/4 rounded-xl bg-muted" /> : data?.valid ? (<>
-          <div className="eyebrow mt-6">You're invited</div>
-          <h1 className="mt-2 font-display text-2xl font-semibold">{data.inviterName ? <>{data.inviterName} saved you a spot in <span className="font-serif-i font-normal text-primary">Cove</span></> : <>A spot in <span className="font-serif-i font-normal text-primary">Cove</span> is waiting</>}</h1>
-          <p className="mt-2 text-sm text-muted-foreground">A private harbor for everything you save on the web. Create your account and the invite is applied automatically.</p>
-          <div className="mt-4 inline-block rounded-lg bg-muted px-3 py-1 font-mono text-sm" data-testid="text-invite-code">{code}</div>
-          <Link href="/sign-up" className="mt-6 flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary text-sm font-medium text-primary-foreground" data-testid="link-accept-invite">Create my account<Icon icon="lucide:arrow-right" className="h-4 w-4" /></Link>
-          <p className="mt-4 text-xs text-muted-foreground">Have an account? <Link href="/sign-in" className="text-primary">Sign in</Link></p>
-        </>) : (<>
-          <h1 className="mt-6 font-display text-2xl font-semibold">This invite has drifted off</h1>
-          <p className="mt-2 text-sm text-muted-foreground">{isError ? "We couldn't check this code." : data?.reason ?? "It may have expired, been used, or revoked."} Ask for a fresh one.</p>
-          <Link href="/" className="mt-6 inline-block text-sm text-primary" data-testid="link-home">Back to Cove</Link>
-        </>)}
+        <h1 className="mt-5 font-display text-2xl font-semibold">You don't have access yet</h1>
+        <p className="mt-1.5 text-sm text-muted-foreground">Cove is invite-only and accepts @zohocorp.com and @zohotest.com addresses. Ask a Cove member to invite your email address, then sign in again.</p>
+        <button onClick={() => signOut({ redirectUrl: BASE || "/" })} className="mt-6 text-sm text-primary hover:underline" data-testid="button-welcome-signout">Sign out</button>
       </motion.div>
     </AuthFrame>
   );

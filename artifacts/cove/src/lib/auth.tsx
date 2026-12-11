@@ -158,8 +158,6 @@ export function CatalystSignIn() {
       <div id="cove-signin-slot" ref={slotRef} className="w-full [&_iframe]:block [&_iframe]:w-full [&_iframe]:border-0 [&_iframe]:bg-transparent" style={{ minHeight: 320 }} />
       {error && <p className="mt-3 text-center text-sm text-destructive">{error}</p>}
       <p className="mt-4 border-t border-border/60 pt-4 text-center text-xs text-muted-foreground">
-        New here? <a href="/welcome" className="text-primary hover:underline">Redeem an invite</a>
-        <span className="mx-2">·</span>
         <a href="/recover" className="text-primary hover:underline" data-testid="link-reset-password">Reset password</a>
       </p>
     </div>

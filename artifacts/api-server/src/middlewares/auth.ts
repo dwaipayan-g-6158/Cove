@@ -3,6 +3,7 @@ import { randomBytes } from "node:crypto";
 import { Store, appFor, apiTokens, sessions, users, type User } from "@workspace/datastore";
 import { sha256 } from "../lib/crypto";
 import { logger } from "../lib/logger";
+import { isAllowedEmail } from "../lib/access";
 
 export type { User };
 
@@ -40,7 +41,9 @@ export function isSuperadmin(user: User | undefined): boolean {
   return superadminEmails().includes(user.email.toLowerCase());
 }
 
+/** Activated = invite used (or superadmin) AND an allowed company address. Local dev mode skips the domain rule. */
 export function isActivated(user: User): boolean {
+  if (!DEV_AUTH && !isAllowedEmail(user.email)) return false;
   return !!user.activatedAt || isSuperadmin(user);
 }
 
@@ -153,7 +156,7 @@ export function sameOrigin(req: Request, res: Response, next: NextFunction): voi
 
 export function requireActive(req: Request, res: Response, next: NextFunction): void {
   if (!req.coveUser || !isActivated(req.coveUser)) {
-    res.status(403).json({ error: "Your account is not activated yet. Redeem an invite code to continue." });
+    res.status(403).json({ error: "You don't have access to Cove yet. Ask a Cove member to invite your email address." });
     return;
   }
   next();
