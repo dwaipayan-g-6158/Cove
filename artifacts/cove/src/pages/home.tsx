@@ -279,6 +279,7 @@ function HealthHint() {
 function usePillStrip<T extends HTMLElement>(activeKey: string | null | undefined, dragging: boolean) {
   const ref = useRef<T | null>(null);
   const [node, setNode] = useState<T | null>(null);
+  const animRef = useRef<((dx: number) => void) | null>(null);
   const setRef = useCallback((el: T | null) => { ref.current = el; setNode(el); }, []);
   const [edges, setEdges] = useState({ left: false, right: false });
 
@@ -294,25 +295,38 @@ function usePillStrip<T extends HTMLElement>(activeKey: string | null | undefine
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    let target = el.scrollLeft, raf = 0;
-    const glide = () => {
-      const d = target - el.scrollLeft;
-      if (Math.abs(d) < 0.5) { el.scrollLeft = target; raf = 0; return; }
-      el.scrollLeft += d * 0.22;
+    // One animator shared by the wheel, arrows and keep-in-view so they never
+    // fight. Fractional positions + time-based exponential easing (tau ~110ms)
+    // give a steady, frame-rate independent glide; new input retargets smoothly.
+    let target = el.scrollLeft, pos = el.scrollLeft, raf = 0, last = 0;
+    const TAU = 110;
+    const clamp = (v: number) => Math.max(0, Math.min(el.scrollWidth - el.clientWidth, v));
+    const glide = (now: number) => {
+      const dt = last ? Math.min(50, now - last) : 16.67;
+      last = now;
+      const d = target - pos;
+      if (Math.abs(d) < 0.3) { pos = target; el.scrollLeft = pos; raf = 0; last = 0; return; }
+      pos += d * (1 - Math.exp(-dt / TAU));
+      el.scrollLeft = pos;
       raf = requestAnimationFrame(glide);
     };
+    const animateTo = (x: number) => {
+      // Resync if something else moved the strip (drag autoscroll, touch).
+      if (!raf || Math.abs(el.scrollLeft - pos) > 2) pos = el.scrollLeft;
+      target = clamp(x);
+      if (!raf) { last = 0; raf = requestAnimationFrame(glide); }
+    };
+    animRef.current = (dx: number) => animateTo((raf ? target : el.scrollLeft) + dx);
     const onWheel = (e: WheelEvent) => {
       if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
       const max = el.scrollWidth - el.clientWidth;
       if (max <= 0) return;
-      const step = e.deltaMode === 1 ? e.deltaY * 32 : e.deltaY;
-      const cur = raf ? target : el.scrollLeft;
-      void cur; // At either end, stay put: the wheel never scrolls the page while over the pills.
+      // At either end, stay put: the wheel never scrolls the page while over the pills.
       e.preventDefault();
-      // Eased wheel scroll: accumulate a target and glide towards it each frame,
-      // instead of jumping ~100px per notch.
-      target = Math.max(0, Math.min(max, (raf ? target : el.scrollLeft) + step));
-      if (!raf) raf = requestAnimationFrame(glide);
+      const step = e.deltaMode === 1 ? e.deltaY * 32 : e.deltaMode === 2 ? e.deltaY * el.clientWidth : e.deltaY;
+      // Precision wheels / trackpads send many small pixel deltas: follow them 1:1.
+      if (e.deltaMode === 0 && Math.abs(step) < 40 && !raf) { el.scrollLeft = clamp(el.scrollLeft + step); pos = target = el.scrollLeft; return; }
+      animateTo((raf ? target : el.scrollLeft) + step);
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     el.addEventListener("scroll", measure, { passive: true });
@@ -324,6 +338,7 @@ function usePillStrip<T extends HTMLElement>(activeKey: string | null | undefine
     measure();
     return () => {
       if (raf) cancelAnimationFrame(raf);
+      animRef.current = null;
       el.removeEventListener("wheel", onWheel);
       el.removeEventListener("scroll", measure);
       ro.disconnect();
@@ -341,8 +356,9 @@ function usePillStrip<T extends HTMLElement>(activeKey: string | null | undefine
       const s = el.getBoundingClientRect();
       const r = pill.getBoundingClientRect();
       const pad = 40;
-      if (r.left < s.left + pad) el.scrollBy({ left: r.left - s.left - pad, behavior: "smooth" });
-      else if (r.right > s.right - pad) el.scrollBy({ left: r.right - s.right + pad, behavior: "smooth" });
+      const by = (dx: number) => (animRef.current ? animRef.current(dx) : el.scrollBy({ left: dx }));
+      if (r.left < s.left + pad) by(r.left - s.left - pad);
+      else if (r.right > s.right - pad) by(r.right - s.right + pad);
     });
     return () => cancelAnimationFrame(id);
   }, [activeKey, node]);
@@ -388,7 +404,9 @@ function usePillStrip<T extends HTMLElement>(activeKey: string | null | undefine
 
   const nudge = (dir: -1 | 1) => {
     const el = ref.current;
-    if (el) el.scrollBy({ left: dir * Math.max(160, el.clientWidth * 0.6), behavior: "smooth" });
+    if (!el) return;
+    const dx = dir * Math.max(160, el.clientWidth * 0.6);
+    if (animRef.current) animRef.current(dx); else el.scrollBy({ left: dx });
   };
   return { ref: setRef, edges, nudge };
 }
