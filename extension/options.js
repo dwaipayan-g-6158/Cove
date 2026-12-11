@@ -125,6 +125,10 @@ $("form").addEventListener("submit", async (e) => {
   }
   $("save").disabled = true;
   try {
+    // Host access lets the extension skip CORS preflights, which the Catalyst
+    // gateway answers without CORS headers.
+    const granted = await chrome.permissions.request({ origins: [`${server}/*`] }).catch(() => false);
+    if (!granted) throw new Error(`Allow access to ${server} so the extension can reach your Cove.`);
     const me = await request({ server, token }, "/me");
     await chrome.storage.local.set({ server, token });
     // Cached data belongs to whoever was connected before.
