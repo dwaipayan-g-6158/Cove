@@ -145,7 +145,19 @@ async function installRuntimeDeps() {
   execSync("npm install --omit=dev --no-audit --no-fund --loglevel=error", { cwd: distDir, stdio: "inherit" });
 }
 
-buildAll().then(copyWeb).then(installRuntimeDeps).catch((err) => {
+async function fixPinoWorkerPaths() {
+  // esbuild-plugin-pino hardcodes the build machine's absolute dist path (e.g. C:\...\dist), which breaks on AppSail.
+  // Point it at the bundle's runtime directory instead (globalThis.__dirname is set by the banner above).
+  const { readFile, writeFile } = await import("node:fs/promises");
+  const distDir = path.resolve(artifactDir, "dist");
+  const file = path.join(distDir, "index.mjs");
+  const src = await readFile(file, "utf8");
+  const literal = `const outputDir = ${JSON.stringify(distDir)};`;
+  if (!src.includes(literal)) throw new Error("pino outputDir literal not found; build.mjs path fix needs updating");
+  await writeFile(file, src.split(literal).join("const outputDir = globalThis.__dirname;"));
+}
+
+buildAll().then(fixPinoWorkerPaths).then(copyWeb).then(installRuntimeDeps).catch((err) => {
   console.error(err);
   process.exit(1);
 });
