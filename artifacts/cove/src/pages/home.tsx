@@ -278,6 +278,8 @@ function HealthHint() {
 // - scrolls along when something is dragged near its left/right edge.
 function usePillStrip<T extends HTMLElement>(activeKey: string | null | undefined, dragging: boolean) {
   const ref = useRef<T | null>(null);
+  const [node, setNode] = useState<T | null>(null);
+  const setRef = useCallback((el: T | null) => { ref.current = el; setNode(el); }, []);
   const [edges, setEdges] = useState({ left: false, right: false });
 
   const measure = useCallback(() => {
@@ -292,14 +294,25 @@ function usePillStrip<T extends HTMLElement>(activeKey: string | null | undefine
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
+    let target = el.scrollLeft, raf = 0;
+    const glide = () => {
+      const d = target - el.scrollLeft;
+      if (Math.abs(d) < 0.5) { el.scrollLeft = target; raf = 0; return; }
+      el.scrollLeft += d * 0.22;
+      raf = requestAnimationFrame(glide);
+    };
     const onWheel = (e: WheelEvent) => {
       if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
       const max = el.scrollWidth - el.clientWidth;
       if (max <= 0) return;
       const step = e.deltaMode === 1 ? e.deltaY * 32 : e.deltaY;
-      if ((el.scrollLeft <= 0 && step < 0) || (el.scrollLeft >= max - 1 && step > 0)) return;
+      const cur = raf ? target : el.scrollLeft;
+      void cur; // At either end, stay put: the wheel never scrolls the page while over the pills.
       e.preventDefault();
-      el.scrollLeft += step;
+      // Eased wheel scroll: accumulate a target and glide towards it each frame,
+      // instead of jumping ~100px per notch.
+      target = Math.max(0, Math.min(max, (raf ? target : el.scrollLeft) + step));
+      if (!raf) raf = requestAnimationFrame(glide);
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     el.addEventListener("scroll", measure, { passive: true });
@@ -310,12 +323,13 @@ function usePillStrip<T extends HTMLElement>(activeKey: string | null | undefine
     mo.observe(el, { childList: true, subtree: true });
     measure();
     return () => {
+      if (raf) cancelAnimationFrame(raf);
       el.removeEventListener("wheel", onWheel);
       el.removeEventListener("scroll", measure);
       ro.disconnect();
       mo.disconnect();
     };
-  });
+  }, [measure, node]);
 
   // Keep the active pill fully visible (horizontal only, never scrolls the page).
   useEffect(() => {
@@ -331,7 +345,7 @@ function usePillStrip<T extends HTMLElement>(activeKey: string | null | undefine
       else if (r.right > s.right - pad) el.scrollBy({ left: r.right - s.right + pad, behavior: "smooth" });
     });
     return () => cancelAnimationFrame(id);
-  }, [activeKey]);
+  }, [activeKey, node]);
 
   // Edge auto-scroll while dragging a pill/tile (dnd-kit) or a link from outside.
   useEffect(() => {
@@ -370,13 +384,13 @@ function usePillStrip<T extends HTMLElement>(activeKey: string | null | undefine
       window.removeEventListener("dragend", stop);
       window.removeEventListener("drop", stop);
     };
-  }, [dragging]);
+  }, [dragging, node]);
 
   const nudge = (dir: -1 | 1) => {
     const el = ref.current;
     if (el) el.scrollBy({ left: dir * Math.max(160, el.clientWidth * 0.6), behavior: "smooth" });
   };
-  return { ref, edges, nudge };
+  return { ref: setRef, edges, nudge };
 }
 
 export default function HomePage() {
