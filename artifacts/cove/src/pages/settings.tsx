@@ -589,7 +589,7 @@ function DesktopDownloads() {
           }
           return (
             <Button key={p} size="sm" variant={variant} asChild data-testid={`button-download-${p}`}>
-              <a href={f.url ?? `${BASE}/api/desktop/downloads/${encodeURIComponent(f.name)}`} download={f.name} title={`${f.name} · ${mb(f.size)}`}>
+              <a href={f.url ?? `${BASE}/api/desktop/downloads/${encodeURIComponent(f.name)}`} download={f.name} title={f.size ? `${f.name} · ${mb(f.size)}` : f.name}>
                 <Icon icon="lucide:download" />{label}
               </a>
             </Button>

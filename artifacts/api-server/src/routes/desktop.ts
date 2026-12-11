@@ -83,8 +83,33 @@ async function releaseInstallers(): Promise<RemoteFile[]> {
     return files;
   } catch (err) {
     logger.warn({ err: String(err) }, "desktop: GitHub release lookup failed");
-    return remoteCache?.files ?? [];
+    if (remoteCache?.files.length) return remoteCache.files;
+    // The API is rate-limited per IP (shared on Catalyst, so it often answers 403).
+    // The public releases page isn't: follow its redirect to the tag and build the
+    // asset URLs from the version, using the file names the desktop workflow produces.
+    const files = await releaseInstallersFromTag().catch((e) => {
+      logger.warn({ err: String(e) }, "desktop: GitHub release tag lookup failed");
+      return [] as RemoteFile[];
+    });
+    if (files.length) remoteCache = { at: Date.now(), files };
+    return files;
   }
+}
+
+async function releaseInstallersFromTag(): Promise<RemoteFile[]> {
+  const latest = process.env.DESKTOP_RELEASES_URL?.trim() || DEFAULT_RELEASES_URL;
+  const r = await fetch(latest, { method: "HEAD", redirect: "manual", signal: AbortSignal.timeout(5000) });
+  const tagUrl = r.headers.get("location") ?? "";
+  const m = tagUrl.match(/\/releases\/tag\/([^/?#]+)$/);
+  const version = m ? decodeURIComponent(m[1]).match(/(\d+\.\d+\.\d+)/)?.[1] : undefined;
+  if (!m || !version) throw new Error(`no release tag (${r.status})`);
+  const base = tagUrl.replace("/releases/tag/", "/releases/download/");
+  const names: Record<string, string> = {
+    ".exe": `Cove_${version}_x64-setup.exe`,
+    ".msi": `Cove_${version}_x64_en-US.msi`,
+    ".dmg": `Cove_${version}_universal.dmg`,
+  };
+  return KINDS.map((k) => ({ name: names[k.ext], platform: k.platform, label: k.label, size: 0, updatedAt: "", url: `${base}/${names[k.ext]}` }));
 }
 
 const router: IRouter = Router();
