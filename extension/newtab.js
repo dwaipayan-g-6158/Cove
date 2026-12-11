@@ -69,6 +69,7 @@ function applySettings(s) {
   document.querySelectorAll("img.mark").forEach((m) => { m.src = iconSrc; });
   $("grid").style.setProperty("--cols", String(Math.min(Math.max(Number(s.columns) || 6, 2), 10)));
   $("grid").classList.toggle("no-titles", s.showTitles === false);
+  $("grid").classList.toggle("spotlight-grid", dialStyle() === "spotlight");
   syncDrawerServer();
 }
 
@@ -81,6 +82,32 @@ function luminance(hex) {
     return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
   });
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+// Sample wallpapers: layered gradients, so they are crisp at any size, work offline and need no downloads.
+const WALLPAPERS = [
+  { id: "lagoon", name: "Lagoon", base: "#0b2e36", art: "radial-gradient(ellipse at 20% 15%, #2fa7a0cc, transparent 55%), radial-gradient(ellipse at 85% 80%, #1d5f8acc, transparent 60%), linear-gradient(160deg, #0b2e36, #071a22)" },
+  { id: "dawn", name: "Dawn", base: "#3a1f3d", art: "radial-gradient(ellipse at 75% 10%, #ffb47acc, transparent 50%), radial-gradient(ellipse at 15% 90%, #c9404fcc, transparent 55%), linear-gradient(180deg, #5b2a55, #1f1230)" },
+  { id: "aurora", name: "Aurora", base: "#06141f", art: "radial-gradient(ellipse 80% 40% at 30% 25%, #3ce0a0aa, transparent 70%), radial-gradient(ellipse 60% 35% at 70% 40%, #7d4fd4aa, transparent 70%), linear-gradient(180deg, #06141f, #0d0a24)" },
+  { id: "dune", name: "Dune", base: "#7a4a2a", art: "radial-gradient(ellipse 120% 50% at 50% 110%, #4a2614, transparent 60%), radial-gradient(ellipse 120% 40% at 30% 80%, #b8693acc, transparent 60%), linear-gradient(180deg, #f2c48d, #c47a45 55%, #7a4a2a)" },
+  { id: "forest", name: "Forest", base: "#12261c", art: "radial-gradient(ellipse at 50% 0%, #6fae7a99, transparent 55%), radial-gradient(ellipse at 10% 100%, #0a1a12, transparent 60%), linear-gradient(170deg, #2b5a3e, #12261c 70%)" },
+  { id: "dusk", name: "Dusk", base: "#1b1d3a", art: "radial-gradient(circle at 70% 65%, #ff8a5c 0 6%, #ff8a5c55 9%, transparent 26%), linear-gradient(180deg, #2a2f6b, #7a3e6e 60%, #e07a4a)" },
+  { id: "graphite", name: "Graphite", base: "#16181c", art: "radial-gradient(ellipse at 30% 20%, #3a3f48, transparent 60%), radial-gradient(ellipse at 80% 90%, #22262d, transparent 60%), linear-gradient(160deg, #1f2227, #0e0f12)" },
+  { id: "blossom", name: "Blossom", base: "#e9c6d3", art: "radial-gradient(ellipse at 20% 20%, #fff1f5, transparent 55%), radial-gradient(ellipse at 80% 70%, #c98bb0cc, transparent 55%), linear-gradient(150deg, #f4d9e2, #b98ab6)" },
+];
+
+function renderWallpapers() {
+  const box = $("bg-samples");
+  if (box.childElementCount) return;
+  for (const w of WALLPAPERS) {
+    const b = el("button", { type: "button", className: "wp", title: w.name });
+    b.dataset.v = w.id;
+    b.style.backgroundColor = w.base;
+    b.style.backgroundImage = w.art;
+    b.setAttribute("aria-label", `${w.name} wallpaper`);
+    b.addEventListener("click", () => setPrefs({ background: { kind: "sample", sample: w.id } }));
+    box.append(b);
+  }
 }
 
 async function applyBackground(p) {
@@ -97,6 +124,13 @@ async function applyBackground(p) {
     bg.style.backgroundColor = b.color || "#12303a";
     bg.style.setProperty("--dim", String(b.dim ?? 0));
     onPhoto = luminance(b.color) * (1 - (b.dim ?? 0)) < 0.18;
+  } else if (b.kind === "sample") {
+    const w = WALLPAPERS.find((x) => x.id === b.sample) || WALLPAPERS[0];
+    custom = true;
+    onPhoto = true;
+    bg.style.backgroundColor = w.base;
+    bg.style.backgroundImage = w.art;
+    bg.style.setProperty("--dim", String(b.dim ?? 0.15));
   } else if (b.kind === "image") {
     const img = await getBgImage();
     if (img) {
@@ -108,7 +142,7 @@ async function applyBackground(p) {
     }
   }
   // Paint the page itself too, so overscroll never shows the theme colour behind a custom background.
-  root.style.backgroundColor = !custom ? "" : b.kind === "solid" ? b.color || "#12303a" : "#000";
+  root.style.backgroundColor = !custom ? "" : b.kind === "solid" ? b.color || "#12303a" : b.kind === "sample" ? bg.style.backgroundColor : "#000";
   root.classList.toggle("custom-bg", custom);
   root.classList.toggle("on-photo", onPhoto);
 }
@@ -309,9 +343,82 @@ function tileAction(name, label, run) {
   return b;
 }
 
+// Tile styles, matching the Cove web app's DialFace (Settings → Tile style).
+const DIAL_STYLES = [
+  ["flip", "Flip card"],
+  ["logo", "Logo first"],
+  ["badge", "Corner badge"],
+  ["reveal", "Hover reveal"],
+  ["spotlight", "Spotlight"],
+  ["classic", "Classic"],
+];
+const dialStyle = () => (DIAL_STYLES.some(([id]) => id === settings?.dialStyle) ? settings.dialStyle : "flip");
+
+/** The site's colour: what Cove read from the page, else one derived from the domain. */
+function brandColor(dial) {
+  if (/^#[0-9a-f]{6}$/i.test(dial.siteColor || "")) return dial.siteColor;
+  let h = 0;
+  for (const c of dial.domain || "") h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return `hsl(${h % 360} 55% 45%)`;
+}
+function inkFor(bg) {
+  if (!bg.startsWith("#")) return "#fff";
+  const n = parseInt(bg.slice(1), 16);
+  return (0.299 * ((n >> 16) & 255) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255 > 0.62 ? "#111" : "#fff";
+}
+function logoEl(dial, size) {
+  const box = el("span", { className: `logo ${size}` });
+  const letter = el("span", { className: "letter", textContent: (dial.title || dial.domain || "?").trim().charAt(0).toUpperCase() });
+  const src = absolute(cfg.server, dial.faviconUrl);
+  if (!src) box.append(letter);
+  else {
+    const img = el("img", { src, alt: "", loading: "lazy", draggable: false });
+    img.addEventListener("error", () => img.replaceWith(letter));
+    box.append(img);
+  }
+  return box;
+}
+const layer = (cls, ...kids) => el("div", { className: `face ${cls}` }, ...kids);
+
+/** Fills `.thumb` with the tile face for the chosen style. */
+function dialFace(dial, thumb) {
+  const style = dialStyle();
+  const bg = brandColor(dial);
+  thumb.dataset.style = style;
+  thumb.style.setProperty("--brand", bg);
+  thumb.style.setProperty("--brand-ink", inkFor(bg));
+  const domain = () => el("span", { className: "domain", textContent: dial.domain || "" });
+  switch (style) {
+    case "classic":
+      thumb.append(thumbImg(dial));
+      break;
+    case "reveal":
+      thumb.append(layer("pic", thumbImg(dial)), layer("center reveal-logo", logoEl(dial, "lg")));
+      break;
+    case "badge":
+      thumb.append(layer("pic", thumbImg(dial)), layer("brand-fill"), el("div", { className: "badge" }, logoEl(dial, "fill")));
+      break;
+    case "logo":
+      thumb.append(layer("center brand-grad", logoEl(dial, "md"), domain()), layer("pic hover-show", thumbImg(dial)));
+      break;
+    case "spotlight":
+      thumb.append(layer("center spot-glow", logoEl(dial, "lg")), layer("pic hover-show delayed", thumbImg(dial)));
+      break;
+    default:
+      thumb.append(
+        el(
+          "div",
+          { className: "flipper" },
+          layer("center flip-front", el("div", { className: "flip-wash" }), el("div", { className: "flip-bar" }), logoEl(dial, "md"), domain()),
+          layer("flip-back", thumbImg(dial)),
+        ),
+      );
+  }
+}
+
 function dialTile(dial) {
   const thumb = el("div", { className: "thumb" });
-  thumb.append(thumbImg(dial));
+  dialFace(dial, thumb);
   if (cfg.switchToOpenTab && openKeys.has(sameUrlKey(dial.url))) {
     thumb.append(el("span", { className: "open-badge", textContent: "open" }));
   }
@@ -798,6 +905,16 @@ $("cols").addEventListener("input", (e) => {
   patchServerSettings({ columns: Number(e.target.value) });
 });
 $("titles").addEventListener("change", (e) => patchServerSettings({ showTitles: e.target.checked }));
+$("dial-style").replaceChildren(...DIAL_STYLES.map(([id, label]) => {
+  const b = el("button", { type: "button", textContent: label });
+  b.dataset.v = id;
+  return b;
+}));
+segment("dial-style", (v) => {
+  if (v === dialStyle()) return;
+  patchServerSettings({ dialStyle: v });
+  if (activeGroupId != null) selectGroup(activeGroupId);
+});
 $("switch-open").addEventListener("change", async (e) => {
   await chrome.storage.local.set({ switchToOpenTab: e.target.checked });
   cfg.switchToOpenTab = e.target.checked;
@@ -809,12 +926,15 @@ function syncDrawerServer() {
   $("cols").value = String(cols);
   $("cols-out").value = String(cols);
   $("titles").checked = settings?.showTitles !== false;
+  setSeg("dial-style", dialStyle());
 }
 
 function syncDrawer() {
   document.querySelectorAll("[data-pref]").forEach((input) => { input.checked = Boolean(getPath(prefs, input.dataset.pref)); });
   setSeg("clock-fmt", prefs.clock24 ? "24" : "12");
   setSeg("bg-kind", prefs.background.kind);
+  renderWallpapers();
+  setSeg("bg-samples", prefs.background.kind === "sample" ? prefs.background.sample || WALLPAPERS[0].id : "");
   $("bg-color").value = prefs.background.color || "#12303a";
   $("bg-dim").value = String(prefs.background.dim ?? 0.3);
   $("bg-blur").value = String(prefs.background.blur ?? 0);

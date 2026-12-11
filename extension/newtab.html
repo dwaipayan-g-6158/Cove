@@ -107,21 +107,23 @@
         <h3 class="eyebrow">Background</h3>
         <div class="setting">
           <span class="s-text"><span class="s-title">Style</span></span>
-          <span class="seg" id="bg-kind"><button data-v="cove">Cove</button><button data-v="solid">Color</button><button data-v="image">Picture</button></span>
+          <span class="seg" id="bg-kind"><button data-v="cove">Cove</button><button data-v="sample">Samples</button><button data-v="solid">Color</button><button data-v="image">Picture</button></span>
         </div>
+        <div class="setting sub wp-row" data-show-if-bg="sample"><span class="seg wp-grid" id="bg-samples"></span></div>
         <label class="setting sub" data-show-if-bg="solid"><span class="s-text"><span class="s-title">Color</span></span><input type="color" id="bg-color" class="color-input" /></label>
         <div class="setting sub" data-show-if-bg="image">
           <span class="s-text"><span class="s-title">Picture</span><span class="s-hint" id="bg-image-hint">Stays on this device</span></span>
           <button class="btn sm" id="bg-pick"><span data-icon="image"></span>Choose…</button>
           <input type="file" id="bg-file" accept="image/*" hidden />
         </div>
-        <label class="setting sub" data-show-if-bg="solid image"><span class="s-text"><span class="s-title">Dim</span></span><input type="range" id="bg-dim" min="0" max="0.8" step="0.05" /></label>
+        <label class="setting sub" data-show-if-bg="solid sample image"><span class="s-text"><span class="s-title">Dim</span></span><input type="range" id="bg-dim" min="0" max="0.8" step="0.05" /></label>
         <label class="setting sub" data-show-if-bg="image"><span class="s-text"><span class="s-title">Blur</span></span><input type="range" id="bg-blur" min="0" max="24" step="1" /></label>
       </section>
 
       <section>
         <h3 class="eyebrow">Tiles <span class="synced">synced with Cove</span></h3>
         <label class="setting"><span class="s-text"><span class="s-title">Columns</span></span><span class="range-val"><input type="range" id="cols" min="2" max="10" step="1" /><output id="cols-out"></output></span></label>
+        <div class="setting stack"><span class="s-text"><span class="s-title">Tile style</span></span><span class="seg wrap" id="dial-style"></span></div>
         <label class="setting"><span class="s-text"><span class="s-title">Show titles</span></span><span class="switch"><input type="checkbox" id="titles" /><span></span></span></label>
         <label class="setting"><span class="s-text"><span class="s-title">Switch to open tabs</span><span class="s-hint">Jump to a tab that already has the link</span></span><span class="switch"><input type="checkbox" id="switch-open" /><span></span></span></label>
       </section>

@@ -293,3 +293,66 @@
 .range-val output { font: 500 12px var(--mono); width: 18px; text-align: right; color: var(--muted); }
 .color-input { width: 40px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: none; cursor: pointer; }
 .drawer-foot { padding: 12px 22px 18px; border-top: 1px solid var(--line); font-size: 13px; }
+
+/* Tile style + sample wallpaper pickers */
+.drawer .setting.stack { flex-direction: column; align-items: flex-start; gap: 8px; }
+.seg.wrap { flex-wrap: wrap; }
+.wp-row { display: block; }
+.seg.wp-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 0; background: none; border: 0; width: 100%; }
+.seg.wp-grid .wp { aspect-ratio: 16 / 10; padding: 0; border-radius: 9px; border: 2px solid transparent; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .12); cursor: pointer; transition: transform .15s ease; }
+.seg.wp-grid .wp:hover { transform: scale(1.05); }
+.seg.wp-grid .wp[aria-pressed="true"] { border-color: var(--primary); }
+
+/* Tile faces (match the Cove web app's tile styles) */
+.dial .thumb .face { position: absolute; inset: 0; }
+.dial .thumb .face img.shot { width: 100%; height: 100%; object-fit: cover; object-position: top; display: block; }
+.dial .thumb .face.center { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+.dial .thumb .domain { position: relative; max-width: 90%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; font-weight: 500; }
+.dial .logo { position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 22%; background: #fff; box-shadow: 0 4px 10px rgb(0 0 0 / .18); flex-shrink: 0; }
+.dial .logo img { width: 70%; height: 70%; object-fit: contain; }
+.dial .logo .letter { font-size: 1.3em; font-weight: 600; color: #262626; }
+.dial .logo.md { width: 44px; height: 44px; font-size: 16px; }
+.dial .logo.lg { width: 56px; height: 56px; font-size: 19px; }
+.dial .logo.fill { width: 78%; height: 78%; font-size: 13px; box-shadow: none; }
+.dial .thumb .hover-show { opacity: 0; transition: opacity .3s ease; }
+.dial .thumb .hover-show.delayed { transition-delay: .15s; }
+.dial:hover .thumb .hover-show, .dial:focus-visible .thumb .hover-show { opacity: 1; }
+
+/* Flip card */
+.dial .thumb[data-style="flip"] { perspective: 900px; overflow: visible; background: transparent; border-color: transparent; }
+.dial .flipper { position: absolute; inset: 0; transform-style: preserve-3d; transition: transform .5s ease; }
+.dial:hover .flipper, .dial:focus-visible .flipper { transform: rotateY(180deg); }
+.dial .flip-front, .dial .flip-back { backface-visibility: hidden; border-radius: var(--radius); overflow: hidden; background: var(--tile); border: 1px solid var(--line); }
+.dial .flip-back { transform: rotateY(180deg); }
+.dial .flip-wash { position: absolute; inset: 0; background: var(--brand); opacity: .12; }
+.dial .flip-bar { position: absolute; inset: 0 0 auto; height: 6px; background: var(--brand); }
+.dial .flip-front .domain { color: var(--muted); }
+
+/* Logo first */
+.dial .brand-grad { background: linear-gradient(145deg, var(--brand), color-mix(in srgb, var(--brand) 70%, #000)); color: var(--brand-ink); }
+.dial .brand-grad .domain { opacity: .85; }
+
+/* Corner badge */
+.dial .brand-fill { background: var(--brand); opacity: 0; transition: opacity .3s ease; pointer-events: none; }
+.dial .badge { position: absolute; left: 8px; bottom: 8px; width: 36px; height: 36px; border-radius: 12px; background: var(--brand); display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 10px rgb(0 0 0 / .25); transition: all .3s ease; pointer-events: none; }
+.dial:hover .brand-fill { opacity: 1; }
+.dial:hover .badge { left: calc(50% - 32px); bottom: calc(50% - 32px); width: 64px; height: 64px; }
+
+/* Hover reveal */
+.dial [data-style="reveal"] .pic { transition: transform .3s ease, filter .3s ease; }
+.dial:hover [data-style="reveal"] .pic { transform: scale(1.05); filter: blur(4px) brightness(.75); }
+.dial .reveal-logo { opacity: 0; transition: opacity .3s ease; }
+.dial .reveal-logo .logo { transform: scale(.75); transition: transform .3s ease; }
+.dial:hover .reveal-logo { opacity: 1; }
+.dial:hover .reveal-logo .logo { transform: none; }
+
+/* Spotlight: hovering one tile dims the rest */
+.dial .spot-glow { background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--brand) 55%, transparent), var(--tile) 75%); }
+.grid.spotlight-grid .dial { transition: opacity .3s ease, filter .3s ease; }
+.grid.spotlight-grid:has(.dial:hover) .dial:not(:hover) { opacity: .4; filter: saturate(.6); }
+
+/* Classic: gentle zoom */
+.dial [data-style="classic"] img.shot { transition: transform .5s ease; }
+.dial:hover [data-style="classic"] img.shot { transform: scale(1.03); }
+
+@media (prefers-reduced-motion: reduce) { .dial .flipper, .dial .badge, .dial .thumb .face { transition: none; } }
