@@ -63,7 +63,10 @@ async function releaseInstallers(): Promise<RemoteFile[]> {
     if (!r.ok) throw new Error(String(r.status));
     const rel = (await r.json()) as { assets?: { name: string; size: number; updated_at: string; browser_download_url: string }[] };
     const files = KINDS.flatMap((k) => {
-      const a = (rel.assets ?? []).find((x) => path.extname(x.name).toLowerCase() === k.ext);
+      // A release can hold stale assets from older builds; offer the newest of each kind.
+      const a = (rel.assets ?? [])
+        .filter((x) => path.extname(x.name).toLowerCase() === k.ext)
+        .sort((x, y) => Date.parse(y.updated_at) - Date.parse(x.updated_at))[0];
       return a ? [{ name: a.name, platform: k.platform, label: k.label, size: a.size, updatedAt: a.updated_at, url: a.browser_download_url }] : [];
     });
     remoteCache = { at: Date.now(), files };
