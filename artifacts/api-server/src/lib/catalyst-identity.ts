@@ -4,7 +4,7 @@
  *
  * CHANGE WHEN COPYING: nothing but the two env names and the logger.
  *   APP_CATALYST_PROJECT_ID = the internal project id (Console / Get_Project_By_Id), NOT the ZAID.
- *   APP_HOST               = the AppSail host name, no scheme (<app-host>.development.catalystappsail.in).
+ *   APP_HOST               = the AppSail host name, no scheme (cove.development.catalystappsail.in / cove.catalystappsail.in).
  * Call it ONCE per sign-in, to trade the Catalyst identity for your own session. Never on every request
  * (a Catalyst round trip in front of every API call and event stream).
  *

@@ -69,6 +69,15 @@ Cove is a private, invite-only bookmark home in the spirit of Speed Dial 2: a vi
 - Invite-only; libraries are private. Superadmin is view-only and every access is logged.
 - Final hosting: Zoho Catalyst (AppSail for the Node API); build and validate locally first. Mobile is phase 2; widgets deferred.
 
+## Hosting URLs
+
+| Environment | URL |
+|---|---|
+| Development | https://cove.development.catalystappsail.in |
+| Production | https://cove.catalystappsail.in |
+
+Test on Development first; promote to Production only after confirmation. Each environment's `APP_HOST` must match its URL (no scheme), e.g. `node scripts/write-app-config.mjs cove.development.catalystappsail.in`.
+
 ## Gotchas
 
 - The cartographer Vite plugin breaks explicit JSX generics (`<Comp<T>>`); avoid them.
