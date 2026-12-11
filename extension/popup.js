@@ -116,7 +116,7 @@ async function init() {
   const select = $("group");
   const fill = (groups) => {
     select.replaceChildren(new Option("Inbox · sort later", "inbox", false, !lastGroupId));
-    for (const g of groups.filter((x) => !x.isLocked)) select.append(new Option(g.name, String(g.id), false, g.id === lastGroupId));
+    for (const g of groups.filter((x) => !x.isLocked)) select.append(new Option(g.name, String(g.id), false, String(g.id) === String(lastGroupId)));
   };
   fill(cachedGroups || []);
   request(cfg, "/groups")
@@ -149,7 +149,7 @@ async function init() {
     e.preventDefault();
     $("error").textContent = "";
     const toInbox = select.value === "inbox";
-    const groupId = !toInbox && select.value ? Number(select.value) : undefined;
+    const groupId = !toInbox && select.value ? String(select.value) : undefined;
     const body = { url };
     const title = $("title").value.trim();
     if (title) body.title = title;
