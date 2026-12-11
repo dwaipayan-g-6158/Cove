@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { readdir, stat } from "node:fs/promises";
 import path from "node:path";
+import { logger } from "../lib/logger";
 
 // Desktop app (tray) installers, offered as downloads in Settings → Spotlight & desktop.
 // Drop the files built by GitHub Actions (or `npm run build` in desktop/) into
@@ -80,7 +81,8 @@ async function releaseInstallers(): Promise<RemoteFile[]> {
     });
     remoteCache = { at: Date.now(), files };
     return files;
-  } catch {
+  } catch (err) {
+    logger.warn({ err: String(err) }, "desktop: GitHub release lookup failed");
     return remoteCache?.files ?? [];
   }
 }
