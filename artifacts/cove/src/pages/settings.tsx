@@ -826,7 +826,12 @@ function SearchSection() {
 function SpotlightSection({ s, save }: { s: Settings; save: (p: SettingsUpdate) => void }) {
   const desktop = isDesktop();
   const [registered, setRegistered] = useState<string>(s.spotlightShortcut);
-  useEffect(() => { if (desktop) getSpotlightShortcut().then((r) => { if (r) setRegistered(r); }).catch(() => undefined); }, [desktop]);
+  // In a browser tab the tray app owns the shortcut; show what it really has registered.
+  const [trayShortcut, setTrayShortcut] = useState<string | null>(null);
+  useEffect(() => {
+    if (desktop) getSpotlightShortcut().then((r) => { if (r) setRegistered(r); }).catch(() => undefined);
+    else findTrayApp().then((t) => { if (t?.status.shortcut) setTrayShortcut(t.status.shortcut); }).catch(() => undefined);
+  }, [desktop]);
   const apply = async (shortcut: string) => {
     if (desktop) await setSpotlightShortcut(shortcut); // throws a readable message if it's taken
     save({ spotlightShortcut: shortcut });
@@ -836,8 +841,13 @@ function SpotlightSection({ s, save }: { s: Settings; save: (p: SettingsUpdate) 
   return (
     <Section id="spotlight" title="Spotlight & desktop" sub="Find any link from anywhere. In the app, press Ctrl/Cmd + K.">
       <TrayConnection />
-      <Row label="Global shortcut" hint={desktop ? "Click, then press the keys you want. You can also change it from the tray icon." : "Used by the desktop app. Click, then press the keys you want."}>
-        <ShortcutRecorder value={registered} onSave={apply} />
+      <Row label="Global shortcut" hint={desktop ? "Click, then press the keys you want. You can also change it from the tray icon." : (trayShortcut ? "Set by the tray app on this computer. To change it, right-click the Cove tray icon → Change shortcut…" : "The tray app sets this. Start the Cove tray app, then change it from its tray icon → Change shortcut…")}>
+        {desktop ? <ShortcutRecorder value={registered} onSave={apply} /> : (
+          <span className="inline-flex h-10 min-w-56 items-center justify-center gap-2 rounded-xl border bg-card px-4 font-mono text-sm" data-testid="text-tray-shortcut">
+            <Icon icon="lucide:command" className="h-4 w-4" />
+            {trayShortcut ? prettyShortcut(trayShortcut) : "Tray app not found"}
+          </span>
+        )}
       </Row>
     </Section>
   );
