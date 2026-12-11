@@ -552,7 +552,7 @@ function ShortcutRecorder({ value, onSave, disabled }: { value: string; onSave: 
   );
 }
 
-type DesktopDownload = { name: string; platform: "windows" | "mac"; label: string; size: number; updatedAt: string };
+type DesktopDownload = { name: string; platform: "windows" | "mac"; label: string; size: number; updatedAt: string; url?: string };
 const THIS_PLATFORM: "windows" | "mac" | "other" =
   typeof navigator === "undefined" ? "other" : /mac/i.test(navigator.platform) ? "mac" : /win/i.test(navigator.platform) ? "windows" : "other";
 const mb = (bytes: number) => `${(bytes / 1_048_576).toFixed(1)} MB`;
@@ -589,7 +589,7 @@ function DesktopDownloads() {
           }
           return (
             <Button key={p} size="sm" variant={variant} asChild data-testid={`button-download-${p}`}>
-              <a href={`${BASE}/api/desktop/downloads/${encodeURIComponent(f.name)}`} download={f.name} title={`${f.name} · ${mb(f.size)}`}>
+              <a href={f.url ?? `${BASE}/api/desktop/downloads/${encodeURIComponent(f.name)}`} download={f.name} title={`${f.name} · ${mb(f.size)}`}>
                 <Icon icon="lucide:download" />{label}
               </a>
             </Button>

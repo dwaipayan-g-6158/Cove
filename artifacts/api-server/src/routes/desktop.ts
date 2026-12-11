@@ -51,10 +51,34 @@ async function installers() {
   });
 }
 
+// Fallback when no local installer exists (e.g. on Catalyst): assets of the latest GitHub release.
+const GITHUB_LATEST_API = process.env.DESKTOP_RELEASES_API?.trim() || "https://api.github.com/repos/dwaipayan-g-6158/Cove/releases/latest";
+type RemoteFile = { name: string; platform: "windows" | "mac"; label: string; size: number; updatedAt: string; url: string };
+let remoteCache: { at: number; files: RemoteFile[] } | null = null;
+
+async function releaseInstallers(): Promise<RemoteFile[]> {
+  if (remoteCache && Date.now() - remoteCache.at < 10 * 60_000) return remoteCache.files;
+  try {
+    const r = await fetch(GITHUB_LATEST_API, { headers: { Accept: "application/vnd.github+json", "User-Agent": "cove-server" }, signal: AbortSignal.timeout(5000) });
+    if (!r.ok) throw new Error(String(r.status));
+    const rel = (await r.json()) as { assets?: { name: string; size: number; updated_at: string; browser_download_url: string }[] };
+    const files = KINDS.flatMap((k) => {
+      const a = (rel.assets ?? []).find((x) => path.extname(x.name).toLowerCase() === k.ext);
+      return a ? [{ name: a.name, platform: k.platform, label: k.label, size: a.size, updatedAt: a.updated_at, url: a.browser_download_url }] : [];
+    });
+    remoteCache = { at: Date.now(), files };
+    return files;
+  } catch {
+    return remoteCache?.files ?? [];
+  }
+}
+
 const router: IRouter = Router();
 
 router.get("/desktop/downloads", async (_req, res) => {
-  res.json({ files: await installers(), releasesUrl: process.env.DESKTOP_RELEASES_URL?.trim() || DEFAULT_RELEASES_URL });
+  const local = await installers();
+  const files = local.length > 0 ? local : await releaseInstallers();
+  res.json({ files, releasesUrl: process.env.DESKTOP_RELEASES_URL?.trim() || DEFAULT_RELEASES_URL });
 });
 
 router.get("/desktop/downloads/:name", async (req, res) => {
