@@ -17,9 +17,29 @@ export default function SpotlightPage() {
     document.body.style.background = "transparent";
     const readShortcut = () => void getSpotlightShortcut().then((s) => setShortcut(s ? prettyShortcut(s) : null)).catch(() => undefined);
     readShortcut();
-    const on = () => { setSignal((s) => s + 1); readShortcut(); };
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // Spotlight-style entrance: the panel fades in and settles from a slight zoom/drop.
+    const appear = () => {
+      const el = boxRef.current;
+      if (!el) return;
+      el.getAnimations().forEach((a) => a.cancel());
+      el.style.opacity = "";
+      if (reduced) return;
+      el.animate(
+        [
+          { opacity: 0, transform: "translateY(-6px) scale(0.97)" },
+          { opacity: 1, transform: "translateY(0) scale(1)" },
+        ],
+        { duration: 170, easing: "cubic-bezier(0.16, 1, 0.3, 1)" },
+      );
+    };
+    // Hidden while the window is away, so the next show never flashes the old frame.
+    const away = () => { if (boxRef.current) boxRef.current.style.opacity = "0"; };
+    const on = () => { setSignal((s) => s + 1); readShortcut(); appear(); };
     window.addEventListener("focus", on);
-    return () => window.removeEventListener("focus", on);
+    window.addEventListener("blur", away);
+    document.addEventListener("visibilitychange", () => { if (document.hidden) away(); });
+    return () => { window.removeEventListener("focus", on); window.removeEventListener("blur", away); };
   }, []);
 
   // Fit the window to the panel so the empty, transparent part doesn't block clicks.
@@ -45,7 +65,7 @@ export default function SpotlightPage() {
 
   const hide = () => void hideSpotlight();
   return (
-    <div ref={boxRef} className="mx-auto w-full max-w-[784px] p-3">
+    <div ref={boxRef} className="mx-auto w-full max-w-[784px] p-3 will-change-[opacity,transform] origin-top">
       <SpotlightPanel
         standalone
         focusSignal={signal}
