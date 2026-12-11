@@ -54,6 +54,14 @@ async function installers() {
 // Fallback when no local installer exists (e.g. on Catalyst): assets of the latest GitHub release.
 const GITHUB_LATEST_API = process.env.DESKTOP_RELEASES_API?.trim() || "https://api.github.com/repos/dwaipayan-g-6158/Cove/releases/latest";
 type RemoteFile = { name: string; platform: "windows" | "mac"; label: string; size: number; updatedAt: string; url: string };
+const versionOf = (name: string): number[] => (name.match(/(\d+)\.(\d+)\.(\d+)/)?.slice(1) ?? []).map(Number);
+function compareVersions(a: number[], b: number[]): number {
+  for (let i = 0; i < 3; i++) {
+    const d = (a[i] ?? -1) - (b[i] ?? -1);
+    if (d) return d;
+  }
+  return 0;
+}
 let remoteCache: { at: number; files: RemoteFile[] } | null = null;
 
 async function releaseInstallers(): Promise<RemoteFile[]> {
@@ -63,10 +71,11 @@ async function releaseInstallers(): Promise<RemoteFile[]> {
     if (!r.ok) throw new Error(String(r.status));
     const rel = (await r.json()) as { assets?: { name: string; size: number; updated_at: string; browser_download_url: string }[] };
     const files = KINDS.flatMap((k) => {
-      // A release can hold stale assets from older builds; offer the newest of each kind.
+      // A release can hold stale assets from older builds (upload time isn't reliable);
+      // offer the highest version in the file name, then the most recent upload.
       const a = (rel.assets ?? [])
         .filter((x) => path.extname(x.name).toLowerCase() === k.ext)
-        .sort((x, y) => Date.parse(y.updated_at) - Date.parse(x.updated_at))[0];
+        .sort((x, y) => compareVersions(versionOf(y.name), versionOf(x.name)) || Date.parse(y.updated_at) - Date.parse(x.updated_at))[0];
       return a ? [{ name: a.name, platform: k.platform, label: k.label, size: a.size, updatedAt: a.updated_at, url: a.browser_download_url }] : [];
     });
     remoteCache = { at: Date.now(), files };
