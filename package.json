@@ -10,7 +10,7 @@
     "db:status": ".data\\pgsql\\bin\\pg_ctl.exe -D .data\\pgdata status",
     "db:push": "pnpm --filter @workspace/db run push",
     "brand": "node scripts/brand/build-brand.mjs",
-    "build": "pnpm run typecheck && pnpm -r --if-present run build",
+    "build": "pnpm run typecheck && pnpm --filter @workspace/cove run build && pnpm -r --filter \"!@workspace/cove\" --if-present run build",
     "typecheck:libs": "tsc --build",
     "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./artifacts/**\" --filter \"./scripts\" --if-present run typecheck",
     "test": "pnpm --filter @workspace/scripts exec tsx --test \"../lib/search-core/src/**/*.test.ts\" \"../artifacts/api-server/src/**/*.test.ts\" \"../artifacts/cove/src/**/*.test.ts\"",
