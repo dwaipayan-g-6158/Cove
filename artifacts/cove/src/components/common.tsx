@@ -75,6 +75,11 @@ export function Thumb({
   const style = settings?.thumbStyle ?? "minimal";
   const [thumbOk, setThumbOk] = useState(true);
   const [favOk, setFavOk] = useState(true);
+  // A new picture gets a fresh chance; otherwise one failed load hides every later refresh.
+  const [seenThumb, setSeenThumb] = useState(thumbnailUrl);
+  const [seenFav, setSeenFav] = useState(faviconUrl);
+  if (seenThumb !== thumbnailUrl) { setSeenThumb(thumbnailUrl); setThumbOk(true); }
+  if (seenFav !== faviconUrl) { setSeenFav(faviconUrl); setFavOk(true); }
   const userPicked = source === "upload" || source === "custom";
   const hasPicture = !!thumbnailUrl && thumbOk;
   const minimal = useMemo(

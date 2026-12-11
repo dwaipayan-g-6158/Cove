@@ -35,7 +35,10 @@ const env = {
   SESSION_SECRET: appSecrets.SESSION_SECRET,
   COVE_SUPERADMIN_EMAILS: "dwaipayan.g@zohocorp.com",
   STORAGE_DIR: "/tmp/cove-storage",
+  // SmartBrowz Browser Grid CDP endpoint (contains an API key) for page capture; kept in .secrets/app.json.
+  BROWSER_WS_ENDPOINT: appSecrets.BROWSER_WS_ENDPOINT,
 };
+if (!env.BROWSER_WS_ENDPOINT) delete env.BROWSER_WS_ENDPOINT;
 for (const k of Object.keys(env)) if (k.startsWith("X_ZOHO_") || k.includes("CATALYST_PROJECT_ID") && !k.startsWith("APP_")) throw new Error(`reserved key ${k}`);
 if (!host) delete env.APP_HOST;
 

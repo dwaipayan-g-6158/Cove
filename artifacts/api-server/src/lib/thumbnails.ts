@@ -158,16 +158,21 @@ const waiters: Array<() => void> = [];
 const MAX_CONCURRENT_SHOTS = 2;
 
 async function getBrowser(): Promise<Browser | null> {
-  const exe = findChromium();
-  if (!exe) return null;
+  // A remote headless browser (e.g. Catalyst SmartBrowz) for hosts with no local Chrome, like AppSail.
+  const wsEndpoint = process.env.BROWSER_WS_ENDPOINT?.trim();
+  const exe = wsEndpoint ? null : findChromium();
+  if (!wsEndpoint && !exe) return null;
   if (!browserPromise) {
     const puppeteer = await import("puppeteer-core");
-    browserPromise = puppeteer
-      .launch({
-        executablePath: exe,
-        headless: true,
-        args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage", "--disable-gpu", "--hide-scrollbars", "--mute-audio"],
-      })
+    browserPromise = (
+      wsEndpoint
+        ? puppeteer.connect({ browserWSEndpoint: wsEndpoint })
+        : puppeteer.launch({
+            executablePath: exe!,
+            headless: true,
+            args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage", "--disable-gpu", "--hide-scrollbars", "--mute-audio"],
+          })
+    )
       .then((b) => {
         b.on("disconnected", () => {
           browserPromise = null;
@@ -379,7 +384,7 @@ export function captureFailureMessage(reason: CaptureFailure, status?: number): 
     case "not_public":
       return "This page points to a private or local network address, so Cove won't capture it.";
     case "no_browser":
-      return "Page capture needs Chrome, Edge or Chromium on the server. Install one or set CHROMIUM_PATH, then try again.";
+      return "Page capture needs a browser on the server. Set BROWSER_WS_ENDPOINT (e.g. Catalyst SmartBrowz) or CHROMIUM_PATH, then try again.";
     case "timeout":
       return "The page took too long to load, so nothing was saved. Try again later, or use an image link or upload.";
     case "blocked":

@@ -138,9 +138,13 @@ async function installRuntimeDeps() {
   const sdkVersion = JSON.parse(
     await (await import("node:fs/promises")).readFile(path.resolve(artifactDir, "../../lib/datastore/package.json"), "utf8"),
   ).dependencies["zcatalyst-sdk-node"];
+  // puppeteer-core is external too (page capture via a remote browser), so it must ship in dist.
+  const puppeteerVersion = JSON.parse(
+    await (await import("node:fs/promises")).readFile(path.resolve(artifactDir, "package.json"), "utf8"),
+  ).dependencies["puppeteer-core"];
   await writeFile(
     path.join(distDir, "package.json"),
-    JSON.stringify({ name: "cove-appsail", private: true, type: "module", dependencies: { "zcatalyst-sdk-node": sdkVersion } }, null, 2),
+    JSON.stringify({ name: "cove-appsail", private: true, type: "module", dependencies: { "zcatalyst-sdk-node": sdkVersion, "puppeteer-core": puppeteerVersion } }, null, 2),
   );
   execSync("npm install --omit=dev --no-audit --no-fund --loglevel=error", { cwd: distDir, stdio: "inherit" });
 }

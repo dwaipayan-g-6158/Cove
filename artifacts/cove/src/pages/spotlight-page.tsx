@@ -42,6 +42,17 @@ export default function SpotlightPage() {
     return () => { window.removeEventListener("focus", on); window.removeEventListener("blur", away); };
   }, []);
 
+  // The floating window never scrolls; sub-pixel/DPI rounding of the OS window
+  // height must not surface a page-level scrollbar next to the panel.
+  useEffect(() => {
+    const html = document.documentElement;
+    const body = document.body;
+    const prev = [html.style.overflow, body.style.overflow];
+    html.style.overflow = "hidden";
+    body.style.overflow = "hidden";
+    return () => { html.style.overflow = prev[0]; body.style.overflow = prev[1]; };
+  }, []);
+
   // Fit the window to the panel so the empty, transparent part doesn't block clicks.
   useEffect(() => {
     const el = boxRef.current;
