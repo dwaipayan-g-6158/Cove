@@ -108,7 +108,7 @@ paths:
       operationId: revokeInvite
       tags: [invites]
       parameters:
-        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: id, in: path, required: true, schema: { type: string, pattern: "^[0-9]{1,20}$" } }
       responses:
         "204": { description: Revoked }
   /invites/check/{code}:
@@ -177,7 +177,7 @@ paths:
       operationId: updateGroup
       tags: [groups]
       parameters:
-        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: id, in: path, required: true, schema: { type: string, pattern: "^[0-9]{1,20}$" } }
       requestBody:
         required: true
         content:
@@ -194,7 +194,7 @@ paths:
       tags: [groups]
       summary: Delete a group and its dials (move dials first with bulkDialAction "move" to keep them)
       parameters:
-        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: id, in: path, required: true, schema: { type: string, pattern: "^[0-9]{1,20}$" } }
       responses:
         "204": { description: Deleted }
   /groups/{id}/password:
@@ -203,7 +203,7 @@ paths:
       tags: [groups]
       summary: Set, change or remove (password null) a group password
       parameters:
-        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: id, in: path, required: true, schema: { type: string, pattern: "^[0-9]{1,20}$" } }
       requestBody:
         required: true
         content:
@@ -226,7 +226,7 @@ paths:
       tags: [groups]
       summary: Unlock a password-protected group; returns a short-lived token to pass as unlockToken
       parameters:
-        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: id, in: path, required: true, schema: { type: string, pattern: "^[0-9]{1,20}$" } }
       requestBody:
         required: true
         content:
@@ -249,7 +249,7 @@ paths:
       tags: [groups]
       summary: Enable or disable a public read-only share link for a group
       parameters:
-        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: id, in: path, required: true, schema: { type: string, pattern: "^[0-9]{1,20}$" } }
       requestBody:
         required: true
         content:
@@ -269,7 +269,7 @@ paths:
       tags: [dials]
       summary: List/filter dials (used by the dial grid and the Library)
       parameters:
-        - { name: groupId, in: query, required: false, schema: { type: integer } }
+        - { name: groupId, in: query, required: false, schema: { type: string, pattern: "^[0-9]{1,20}$" } }
         - { name: q, in: query, required: false, schema: { type: string } }
         - name: tags
           in: query
@@ -279,7 +279,7 @@ paths:
         - { name: category, in: query, required: false, schema: { type: string } }
         - { name: contentType, in: query, required: false, schema: { type: string } }
         - { name: domain, in: query, required: false, schema: { type: string } }
-        - { name: collectionId, in: query, required: false, schema: { type: integer } }
+        - { name: collectionId, in: query, required: false, schema: { type: string, pattern: "^[0-9]{1,20}$" } }
         - name: health
           in: query
           required: false
@@ -406,7 +406,7 @@ paths:
       operationId: getDial
       tags: [dials]
       parameters:
-        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: id, in: path, required: true, schema: { type: string, pattern: "^[0-9]{1,20}$" } }
       responses:
         "200":
           description: Dial
@@ -417,7 +417,7 @@ paths:
       operationId: updateDial
       tags: [dials]
       parameters:
-        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: id, in: path, required: true, schema: { type: string, pattern: "^[0-9]{1,20}$" } }
       requestBody:
         required: true
         content:
@@ -433,7 +433,7 @@ paths:
       operationId: deleteDial
       tags: [dials]
       parameters:
-        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: id, in: path, required: true, schema: { type: string, pattern: "^[0-9]{1,20}$" } }
       responses:
         "204": { description: Deleted }
   /dials/{id}/visit:
@@ -442,7 +442,7 @@ paths:
       tags: [dials]
       summary: Record that the dial was opened (click stats, rediscover)
       parameters:
-        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: id, in: path, required: true, schema: { type: string, pattern: "^[0-9]{1,20}$" } }
       responses:
         "200":
           description: Updated dial
@@ -482,7 +482,7 @@ paths:
       tags: [dials]
       summary: Replace the tile picture (site favicon, fresh page capture, image URL or uploaded image)
       parameters:
-        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: id, in: path, required: true, schema: { type: string, pattern: "^[0-9]{1,20}$" } }
       requestBody:
         required: true
         content:
@@ -500,7 +500,7 @@ paths:
       tags: [dials]
       summary: Re-fetch metadata, thumbnail, tags and health for one dial
       parameters:
-        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: id, in: path, required: true, schema: { type: string, pattern: "^[0-9]{1,20}$" } }
       responses:
         "200":
           description: Refreshed dial (enrichment may continue in background)
@@ -538,7 +538,7 @@ paths:
       operationId: updateWorkspace
       tags: [workspaces]
       parameters:
-        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: id, in: path, required: true, schema: { type: string, pattern: "^[0-9]{1,20}$" } }
       requestBody:
         required: true
         content:
@@ -555,7 +555,7 @@ paths:
       tags: [workspaces]
       summary: Delete a workspace; its groups move to another workspace
       parameters:
-        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: id, in: path, required: true, schema: { type: string, pattern: "^[0-9]{1,20}$" } }
       responses:
         "200":
           description: Remaining workspaces
@@ -567,7 +567,7 @@ paths:
       operationId: activateWorkspace
       tags: [workspaces]
       parameters:
-        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: id, in: path, required: true, schema: { type: string, pattern: "^[0-9]{1,20}$" } }
       responses:
         "200":
           description: Workspaces with the new active one
@@ -649,10 +649,48 @@ paths:
       tags: [search]
       parameters:
         - { name: query, in: query, required: true, schema: { type: string } }
-        - { name: dialId, in: query, required: true, schema: { type: integer } }
+        - { name: dialId, in: query, required: true, schema: { type: string, pattern: "^[0-9]{1,20}$" } }
       responses:
         "200":
           description: Unpinned
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OkResponse" }
+  /search/saved:
+    get:
+      operationId: listSavedSearches
+      tags: [search]
+      summary: Saved searches, newest first
+      responses:
+        "200":
+          description: Saved searches
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/SavedSearch" }
+    post:
+      operationId: addSavedSearch
+      tags: [search]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SearchHistoryInput" }
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/OkResponse" }
+    delete:
+      operationId: removeSavedSearch
+      tags: [search]
+      parameters:
+        - { name: query, in: query, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Removed
           content:
             application/json:
               schema: { $ref: "#/components/schemas/OkResponse" }
@@ -846,7 +884,7 @@ paths:
       operationId: getCollection
       tags: [collections]
       parameters:
-        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: id, in: path, required: true, schema: { type: string, pattern: "^[0-9]{1,20}$" } }
       responses:
         "200":
           description: Collection with dials
@@ -857,7 +895,7 @@ paths:
       operationId: updateCollection
       tags: [collections]
       parameters:
-        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: id, in: path, required: true, schema: { type: string, pattern: "^[0-9]{1,20}$" } }
       requestBody:
         required: true
         content:
@@ -873,7 +911,7 @@ paths:
       operationId: deleteCollection
       tags: [collections]
       parameters:
-        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: id, in: path, required: true, schema: { type: string, pattern: "^[0-9]{1,20}$" } }
       responses:
         "204": { description: Deleted }
   /collections/{id}/items:
@@ -881,7 +919,7 @@ paths:
       operationId: addCollectionItems
       tags: [collections]
       parameters:
-        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: id, in: path, required: true, schema: { type: string, pattern: "^[0-9]{1,20}$" } }
       requestBody:
         required: true
         content:
@@ -898,7 +936,7 @@ paths:
       operationId: removeCollectionItems
       tags: [collections]
       parameters:
-        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: id, in: path, required: true, schema: { type: string, pattern: "^[0-9]{1,20}$" } }
       requestBody:
         required: true
         content:
@@ -958,7 +996,7 @@ paths:
       operationId: getJob
       tags: [jobs]
       parameters:
-        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: id, in: path, required: true, schema: { type: string, pattern: "^[0-9]{1,20}$" } }
       responses:
         "200":
           description: Job progress
@@ -1012,7 +1050,7 @@ paths:
       tags: [restore]
       summary: Restore point with a diff preview against the current state
       parameters:
-        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: id, in: path, required: true, schema: { type: string, pattern: "^[0-9]{1,20}$" } }
       responses:
         "200":
           description: Detail
@@ -1023,7 +1061,7 @@ paths:
       operationId: deleteRestorePoint
       tags: [restore]
       parameters:
-        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: id, in: path, required: true, schema: { type: string, pattern: "^[0-9]{1,20}$" } }
       responses:
         "204": { description: Deleted }
   /restore-points/{id}/restore:
@@ -1032,7 +1070,7 @@ paths:
       tags: [restore]
       summary: Replace the current configuration with the snapshot (a safety restore point is taken first)
       parameters:
-        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: id, in: path, required: true, schema: { type: string, pattern: "^[0-9]{1,20}$" } }
       responses:
         "200":
           description: Restored
@@ -1209,7 +1247,7 @@ paths:
       operationId: revokeApiToken
       tags: [tokens]
       parameters:
-        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: id, in: path, required: true, schema: { type: string, pattern: "^[0-9]{1,20}$" } }
       responses:
         "204": { description: Revoked }
 
@@ -1245,7 +1283,7 @@ paths:
       operationId: getConversation
       tags: [ai]
       parameters:
-        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: id, in: path, required: true, schema: { type: string, pattern: "^[0-9]{1,20}$" } }
       responses:
         "200":
           description: Conversation with messages
@@ -1256,7 +1294,7 @@ paths:
       operationId: deleteConversation
       tags: [ai]
       parameters:
-        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: id, in: path, required: true, schema: { type: string, pattern: "^[0-9]{1,20}$" } }
       responses:
         "204": { description: Deleted }
   /ai/conversations/{id}/messages:
@@ -1265,7 +1303,7 @@ paths:
       tags: [ai]
       summary: Ask the assistant; it answers using the user's library as context
       parameters:
-        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: id, in: path, required: true, schema: { type: string, pattern: "^[0-9]{1,20}$" } }
       requestBody:
         required: true
         content:
@@ -1339,6 +1377,19 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/VaultUserLibrary" }
+  /vault/bookmarks:
+    get:
+      operationId: listVaultBookmarks
+      tags: [vault]
+      summary: Every user's bookmarks, newest first (superadmin only, audit-logged)
+      responses:
+        "200":
+          description: All bookmarks
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/VaultBookmark" }
   /vault/audit:
     get:
       operationId: listVaultAudit
@@ -1397,7 +1448,7 @@ components:
       type: object
       required: [id, code, email, note, createdAt, expiresAt, usedAt, usedByEmail, status]
       properties:
-        id: { type: integer }
+        id: { type: string, pattern: "^[0-9]{1,20}$" }
         code: { type: string }
         email: { type: ["string", "null"] }
         note: { type: ["string", "null"] }
@@ -1427,8 +1478,8 @@ components:
       type: object
       required: [id, workspaceId, name, color, icon, position, dialCount, isLocked, shareEnabled, shareSlug, createdAt]
       properties:
-        id: { type: integer }
-        workspaceId: { type: ["integer", "null"] }
+        id: { type: string, pattern: "^[0-9]{1,20}$" }
+        workspaceId: { type: ["string", "null"] }
         name: { type: string }
         color: { type: ["string", "null"] }
         icon:
@@ -1453,7 +1504,7 @@ components:
       type: object
       properties:
         workspaceId:
-          type: integer
+          type: string
           description: Move the group to another workspace
         name: { type: string, minLength: 1, maxLength: 80 }
         color: { type: ["string", "null"] }
@@ -1464,7 +1515,7 @@ components:
       properties:
         ids:
           type: array
-          items: { type: integer }
+          items: { type: string }
     GroupPasswordInput:
       type: object
       required: [password]
@@ -1559,8 +1610,8 @@ components:
         - enrichmentStatus
         - collectionIds
       properties:
-        id: { type: integer }
-        groupId: { type: ["integer", "null"] }
+        id: { type: string, pattern: "^[0-9]{1,20}$" }
+        groupId: { type: ["string", "null"] }
         groupName: { type: ["string", "null"] }
         url: { type: string }
         title: { type: string }
@@ -1617,7 +1668,7 @@ components:
           enum: [pending, processing, done, failed]
         collectionIds:
           type: array
-          items: { type: integer }
+          items: { type: string }
     DialPage:
       type: object
       required: [items, total]
@@ -1632,7 +1683,7 @@ components:
       properties:
         url: { type: string, minLength: 1 }
         title: { type: string }
-        groupId: { type: integer }
+        groupId: { type: string, pattern: "^[0-9]{1,20}$" }
         notes: { type: string, maxLength: 4000 }
         inbox:
           type: boolean
@@ -1647,7 +1698,7 @@ components:
         inbox:
           type: boolean
           description: false takes the link out of the Inbox
-        groupId: { type: ["integer", "null"] }
+        groupId: { type: ["string", "null"] }
         tags:
           type: array
           items: { type: string }
@@ -1689,16 +1740,16 @@ components:
       type: object
       required: [keepId, mergeIds]
       properties:
-        keepId: { type: integer }
+        keepId: { type: string, pattern: "^[0-9]{1,20}$" }
         mergeIds:
           type: array
-          items: { type: integer }
+          items: { type: string }
           minItems: 1
     Workspace:
       type: object
       required: [id, name, icon, color, themeId, position, backgroundLight, backgroundDark, autoStart, autoEnd, autoDays, groupCount, createdAt]
       properties:
-        id: { type: integer }
+        id: { type: string, pattern: "^[0-9]{1,20}$" }
         name: { type: string }
         icon: { type: ["string", "null"] }
         color: { type: ["string", "null"] }
@@ -1727,7 +1778,7 @@ components:
         items:
           type: array
           items: { $ref: "#/components/schemas/Workspace" }
-        activeId: { type: integer }
+        activeId: { type: string, pattern: "^[0-9]{1,20}$" }
     WorkspaceInput:
       type: object
       required: [name]
@@ -1780,7 +1831,7 @@ components:
           type: array
           items: { type: string }
           maxItems: 500
-        groupId: { type: integer }
+        groupId: { type: string, pattern: "^[0-9]{1,20}$" }
     BulkCreateResult:
       type: object
       required: [created, skipped]
@@ -1803,13 +1854,13 @@ components:
       properties:
         ids:
           type: array
-          items: { type: integer }
+          items: { type: string }
           minItems: 1
         action:
           type: string
           enum: [move, delete, refresh_thumbnail, recheck_health, re_enrich, add_to_collection, remove_from_collection, add_tags, remove_tags, pin, unpin]
-        groupId: { type: ["integer", "null"] }
-        collectionId: { type: integer }
+        groupId: { type: ["string", "null"] }
+        collectionId: { type: string, pattern: "^[0-9]{1,20}$" }
         tags:
           type: array
           items: { type: string }
@@ -1822,15 +1873,15 @@ components:
       required: [affected, jobId]
       properties:
         affected: { type: integer }
-        jobId: { type: ["integer", "null"] }
+        jobId: { type: ["string", "null"] }
     DialReorderInput:
       type: object
       required: [ids]
       properties:
-        groupId: { type: ["integer", "null"] }
+        groupId: { type: ["string", "null"] }
         ids:
           type: array
-          items: { type: integer }
+          items: { type: string }
 
     # ---------- search
     SearchFilter:
@@ -1897,12 +1948,18 @@ components:
       required: [query]
       properties:
         query: { type: string, minLength: 1, maxLength: 300 }
+    SavedSearch:
+      type: object
+      required: [query, createdAt]
+      properties:
+        query: { type: string }
+        createdAt: { type: string, format: date-time }
     SearchPinInput:
       type: object
       required: [query, dialId]
       properties:
         query: { type: string, minLength: 1, maxLength: 300 }
-        dialId: { type: integer }
+        dialId: { type: string, pattern: "^[0-9]{1,20}$" }
     BlockDomainInput:
       type: object
       required: [domain]
@@ -1921,7 +1978,7 @@ components:
       description: Just enough of a link to search it on the device
       required: [id, title, url, domain, tags, groupName, inbox, notes, description, category, contentType, faviconUrl, visitCount, lastVisitedAt, createdAt, pinned]
       properties:
-        id: { type: integer }
+        id: { type: string, pattern: "^[0-9]{1,20}$" }
         title: { type: string }
         url: { type: string }
         domain: { type: string }
@@ -1954,7 +2011,7 @@ components:
       required: [query, dialId]
       properties:
         query: { type: string, minLength: 1, maxLength: 300 }
-        dialId: { type: integer }
+        dialId: { type: string, pattern: "^[0-9]{1,20}$" }
 
     # ---------- library
     FacetCount:
@@ -2017,12 +2074,12 @@ components:
       type: object
       required: [id, kind, message, dialId, createdAt]
       properties:
-        id: { type: integer }
+        id: { type: string, pattern: "^[0-9]{1,20}$" }
         kind:
           type: string
           enum: [added, visited, updated, deleted, imported, restored, health, collection, enriched]
         message: { type: string }
-        dialId: { type: ["integer", "null"] }
+        dialId: { type: ["string", "null"] }
         createdAt: { type: string, format: date-time }
     TagRenameInput:
       type: object
@@ -2036,7 +2093,7 @@ components:
       type: object
       required: [id, name, description, color, icon, dialCount, coverThumbnails, createdAt, updatedAt]
       properties:
-        id: { type: integer }
+        id: { type: string, pattern: "^[0-9]{1,20}$" }
         name: { type: string }
         description: { type: ["string", "null"] }
         color: { type: ["string", "null"] }
@@ -2057,7 +2114,7 @@ components:
         icon: { type: string }
         dialIds:
           type: array
-          items: { type: integer }
+          items: { type: string }
     CollectionUpdate:
       type: object
       properties:
@@ -2079,7 +2136,7 @@ components:
       properties:
         dialIds:
           type: array
-          items: { type: integer }
+          items: { type: string }
     CollectionSuggestion:
       type: object
       required: [key, name, reason, basis, dialIds, sampleThumbnails]
@@ -2092,7 +2149,7 @@ components:
           enum: [tag, category, domain, content_type]
         dialIds:
           type: array
-          items: { type: integer }
+          items: { type: string }
         sampleThumbnails:
           type: array
           items: { type: string }
@@ -2168,12 +2225,12 @@ components:
       properties:
         dialIds:
           type: array
-          items: { type: integer }
+          items: { type: string }
     Job:
       type: object
       required: [id, kind, status, total, processed, failed, message, createdAt, finishedAt]
       properties:
-        id: { type: integer }
+        id: { type: string, pattern: "^[0-9]{1,20}$" }
         kind:
           type: string
           enum: [import, health, enrich, thumbnails]
@@ -2200,7 +2257,7 @@ components:
       type: object
       required: [id, name, note, kind, counts, sizeBytes, createdAt]
       properties:
-        id: { type: integer }
+        id: { type: string, pattern: "^[0-9]{1,20}$" }
         name: { type: string }
         note: { type: ["string", "null"] }
         kind:
@@ -2235,7 +2292,7 @@ components:
       required: [restored, safetyPointId, counts]
       properties:
         restored: { type: boolean }
-        safetyPointId: { type: integer }
+        safetyPointId: { type: string, pattern: "^[0-9]{1,20}$" }
         counts: { $ref: "#/components/schemas/SnapshotCounts" }
 
     # ---------- import / export
@@ -2293,7 +2350,7 @@ components:
         dialsCreated: { type: integer }
         duplicatesSkipped: { type: integer }
         restorePointId:
-          type: integer
+          type: string
           description: Safety restore point taken before importing
     ExportBundle:
       type: object
@@ -2485,7 +2542,7 @@ components:
       type: object
       required: [id, name, prefix, lastUsedAt, createdAt]
       properties:
-        id: { type: integer }
+        id: { type: string, pattern: "^[0-9]{1,20}$" }
         name: { type: string }
         prefix: { type: string }
         lastUsedAt: { type: ["string", "null"], format: date-time }
@@ -2509,7 +2566,7 @@ components:
       type: object
       required: [id, title, messageCount, createdAt, updatedAt]
       properties:
-        id: { type: integer }
+        id: { type: string, pattern: "^[0-9]{1,20}$" }
         title: { type: string }
         messageCount: { type: integer }
         createdAt: { type: string, format: date-time }
@@ -2522,7 +2579,7 @@ components:
       type: object
       required: [id, role, content, createdAt, citedDials]
       properties:
-        id: { type: integer }
+        id: { type: string, pattern: "^[0-9]{1,20}$" }
         role:
           type: string
           enum: [user, assistant]
@@ -2602,6 +2659,20 @@ components:
         recentUsers:
           type: array
           items: { $ref: "#/components/schemas/VaultUser" }
+    VaultBookmark:
+      type: object
+      required: [id, url, title, domain, faviconUrl, groupName, ownerId, ownerEmail, ownerName, createdAt]
+      properties:
+        id: { type: string }
+        url: { type: string }
+        title: { type: string }
+        domain: { type: string }
+        faviconUrl: { type: ["string", "null"] }
+        groupName: { type: ["string", "null"] }
+        ownerId: { type: string }
+        ownerEmail: { type: string }
+        ownerName: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
     VaultUserLibrary:
       type: object
       required: [user, groups, dials, collections]
@@ -2620,7 +2691,7 @@ components:
       type: object
       required: [id, actorEmail, action, targetEmail, detail, createdAt]
       properties:
-        id: { type: integer }
+        id: { type: string, pattern: "^[0-9]{1,20}$" }
         actorEmail: { type: string }
         action: { type: string }
         targetEmail: { type: ["string", "null"] }

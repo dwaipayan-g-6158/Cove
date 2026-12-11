@@ -337,16 +337,16 @@ export function Confirm({
 export const isJobActive = (j?: Job | null) => !!j && (j.status === "queued" || j.status === "running");
 
 /** Polls a job every 1.5s while active; calls onDone once when it finishes. */
-export function useJobPoll(id: number | null | undefined, onDone?: (j: Job) => void) {
+export function useJobPoll(id: string | null | undefined, onDone?: (j: Job) => void) {
   const qc = useQueryClient();
-  const q = useGetJob(id ?? 0, {
+  const q = useGetJob(id ?? "", {
     query: {
       enabled: !!id,
-      queryKey: getGetJobQueryKey(id ?? 0),
+      queryKey: getGetJobQueryKey(id ?? ""),
       refetchInterval: (query) => (isJobActive(query.state.data as Job | undefined) ? 1500 : false),
     },
   });
-  const [doneFor, setDoneFor] = useState<number | null>(null);
+  const [doneFor, setDoneFor] = useState<string | null>(null);
   const job = q.data;
   if (job && id && !isJobActive(job) && doneFor !== id) {
     setDoneFor(id);

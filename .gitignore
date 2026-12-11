@@ -60,6 +60,8 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+.secrets/
+.catalystrc
 
 test-results/
 playwright-report/
@@ -68,5 +70,8 @@ playwright-report/
 FAIL
 [{]const
 dev.log
+.dev.log
 *.log
 .playwright-mcp/
+artifacts/api-server/app-config.json 
+build-*.log

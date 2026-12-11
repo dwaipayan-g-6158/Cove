@@ -21,7 +21,7 @@ export interface DialUpdate {
   /** false takes the link out of the Inbox */
   inbox?: boolean;
   /** @nullable */
-  groupId?: number | null;
+  groupId?: string | null;
   tags?: string[];
   /** @nullable */
   category?: string | null;

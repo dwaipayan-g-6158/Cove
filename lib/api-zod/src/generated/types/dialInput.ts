@@ -10,7 +10,8 @@ export interface DialInput {
   /** @minLength 1 */
   url: string;
   title?: string;
-  groupId?: number;
+  /** @pattern ^[0-9]{1,20}$ */
+  groupId?: string;
   /** @maxLength 4000 */
   notes?: string;
   /** Save to the Inbox instead of a group */

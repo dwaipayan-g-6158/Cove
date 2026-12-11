@@ -1,0 +1,4 @@
+/* Zoho's sheet MUST be first (step toggles), then the Cove theme. */
+@import url("/__catalyst/auth/static-file?file_name=embedded_signin.css");
+@import url("/catalyst-auth-theme.css?v=7");
+

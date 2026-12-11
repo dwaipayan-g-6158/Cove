@@ -97,7 +97,7 @@ function GroupMenuItems({ g, onMenu, kind }: { g: Group; onMenu: (a: string) => 
 
 type TileProps = {
   d: Dial; idx: number; showTitles: boolean; selecting: boolean; selected: boolean; draggable: boolean; density: Density;
-  onOpen: (d: Dial) => void; onToggle: (id: number) => void; onAction: (a: string, d: Dial) => void;
+  onOpen: (d: Dial) => void; onToggle: (id: string) => void; onAction: (a: string, d: Dial) => void;
 };
 function TileMenu({ d, onOpen, onAction }: { d: Dial; onOpen: (d: Dial) => void; onAction: (a: string, d: Dial) => void }) {
   return (
@@ -278,7 +278,7 @@ export default function HomePage() {
   const { hidden } = useHiddenGroups();
   const groupsQ = useListGroups();
   const visibleGroups = useMemo(() => (groupsQ.data ?? []).filter((g) => !hidden.includes(g.id)), [groupsQ.data, hidden]);
-  const [activeId, setActiveId] = useState<number | null>(() => Number(localStorage.getItem(ACTIVE_KEY)) || null);
+  const [activeId, setActiveId] = useState<string | null>(() => localStorage.getItem(ACTIVE_KEY) || null);
   const active = visibleGroups.find((g) => g.id === activeId) ?? visibleGroups[0] ?? null;
   const [unlockTick, setUnlockTick] = useState(0);
   const token = active ? getUnlockToken(active.id) : undefined;
@@ -295,7 +295,7 @@ export default function HomePage() {
     },
   });
 
-  const [order, setOrder] = useState<number[]>([]);
+  const [order, setOrder] = useState<string[]>([]);
   const items = dialsQ.data?.items;
   useEffect(() => { setOrder((items ?? []).map((d) => d.id)); }, [items]);
   const byId = useMemo(() => new Map((items ?? []).map((d) => [d.id, d])), [items]);
@@ -309,15 +309,15 @@ export default function HomePage() {
   const density: Density = (settings?.density as Density | undefined) ?? "comfortable";
 
   const [selecting, setSelecting] = useState(false);
-  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const [addOpen, setAddOpen] = useState(false);
   const [groupDlg, setGroupDlg] = useState<{ open: boolean; group: Group | null }>({ open: false, group: null });
   const [pwGroup, setPwGroup] = useState<Group | null>(null);
   const [shareGroup, setShareGroup] = useState<Group | null>(null);
   const [delGroup, setDelGroup] = useState<Group | null>(null);
-  const [drawerId, setDrawerId] = useState<number | null>(null);
-  const [moveIds, setMoveIds] = useState<number[] | null>(null);
-  const [colIds, setColIds] = useState<number[] | null>(null);
+  const [drawerId, setDrawerId] = useState<string | null>(null);
+  const [moveIds, setMoveIds] = useState<string[] | null>(null);
+  const [colIds, setColIds] = useState<string[] | null>(null);
 
   const reorderGroups = useReorderGroups();
   const reorderDials = useReorderDials();
@@ -332,8 +332,8 @@ export default function HomePage() {
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
 
-  const selectGroup = (id: number) => { setActiveId(id); localStorage.setItem(ACTIVE_KEY, String(id)); setSelected(new Set()); setFilter(""); };
-  const toggleSel = (id: number) => { setSelecting(true); setSelected((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; }); };
+  const selectGroup = (id: string) => { setActiveId(id); localStorage.setItem(ACTIVE_KEY, String(id)); setSelected(new Set()); setFilter(""); };
+  const toggleSel = (id: string) => { setSelecting(true); setSelected((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; }); };
   const clearSel = () => { setSelecting(false); setSelected(new Set()); };
 
   const [dragKind, setDragKind] = useState<"tile" | "group" | null>(null);
@@ -353,13 +353,13 @@ export default function HomePage() {
     setDragKind(null);
     if (typeof e.active.id === "number") {
       const overId = e.over ? String(e.over.id) : "";
-      if (overId.startsWith("g-")) return moveTileToGroup(Number(e.active.id), Number(overId.slice(2)));
+      if (overId.startsWith("g-")) return moveTileToGroup(String(e.active.id), overId.slice(2));
       if (sortMode === "manual" && !filter) onDialDragEnd(e);
       return;
     }
     onGroupDragEnd(e);
   };
-  const moveTileToGroup = (dialId: number, groupId: number) => {
+  const moveTileToGroup = (dialId: string, groupId: string) => {
     const target = visibleGroups.find((g) => g.id === groupId);
     if (!target || groupId === active?.id) return;
     setOrder((o) => o.filter((x) => x !== dialId));
@@ -384,7 +384,7 @@ export default function HomePage() {
   };
   const onDialDragEnd = (e: DragEndEvent) => {
     if (!e.over || e.active.id === e.over.id) return;
-    const next = arrayMove(order, order.indexOf(Number(e.active.id)), order.indexOf(Number(e.over.id)));
+    const next = arrayMove(order, order.indexOf(String(e.active.id)), order.indexOf(String(e.over.id)));
     setOrder(next);
     reorderDials.mutate({ data: { groupId: active?.id ?? null, ids: next } }, { onError: () => toast.error("Couldn't save the new order") });
   };
@@ -566,7 +566,7 @@ export default function HomePage() {
         <div className="mb-8 flex gap-2">{[0, 1, 2].map((i) => <div key={i} className="shimmer h-9 w-28 rounded-full bg-muted" />)}</div>
       ) : settings?.compactLayout && visibleGroups.length > 0 ? (
         <div className="mb-8 flex items-center gap-2">
-          <Select value={active ? String(active.id) : ""} onValueChange={(v) => selectGroup(Number(v))}>
+          <Select value={active ? String(active.id) : ""} onValueChange={(v) => selectGroup(v)}>
             <SelectTrigger className="glass w-64 rounded-xl" data-testid="select-group"><SelectValue /></SelectTrigger>
             <SelectContent>{visibleGroups.map((g) => <SelectItem key={g.id} value={String(g.id)}>{g.name} · {g.dialCount}</SelectItem>)}</SelectContent>
           </Select>

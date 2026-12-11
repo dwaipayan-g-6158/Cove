@@ -10,7 +10,8 @@
  * Just enough of a link to search it on the device
  */
 export interface SearchIndexItem {
-  id: number;
+  /** @pattern ^[0-9]{1,20}$ */
+  id: string;
   title: string;
   url: string;
   domain: string;

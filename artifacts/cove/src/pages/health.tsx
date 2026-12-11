@@ -38,11 +38,11 @@ export default function HealthPage() {
   const start = useStartHealthCheck();
   const update = useUpdateDial();
   const openDial = useOpenDial();
-  const [jobId, setJobId] = useState<number | null>(null);
-  const [sel, setSel] = useState<Set<number>>(new Set());
+  const [jobId, setJobId] = useState<string | null>(null);
+  const [sel, setSel] = useState<Set<string>>(new Set());
   const [filter, setFilter] = useState<string | null>(null);
   const deleting = usePendingDeletes();
-  const [moveIds, setMoveIds] = useState<number[] | null>(null);
+  const [moveIds, setMoveIds] = useState<string[] | null>(null);
 
   const activeId = jobId ?? (isJobActive(report.data?.activeJob) ? report.data!.activeJob!.id : null);
   const job = useJobPoll(activeId, (j) => {
@@ -52,7 +52,7 @@ export default function HealthPage() {
     setJobId(null);
   });
 
-  const run = (dialIds?: number[]) => start.mutate({ data: dialIds ? { dialIds } : {} }, {
+  const run = (dialIds?: string[]) => start.mutate({ data: dialIds ? { dialIds } : {} }, {
     onSuccess: (j) => { setJobId(j.id); setSel(new Set()); toast.message(dialIds ? `Checking ${dialIds.length} links` : "Checking your whole library"); },
     onError: (e) => toast.error(errMessage(e)),
   });

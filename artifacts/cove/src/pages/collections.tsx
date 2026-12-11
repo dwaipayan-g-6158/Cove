@@ -140,11 +140,11 @@ export function CollectionsPage() {
   );
 }
 
-function AddLinksDialog({ collectionId, existing, open, onOpenChange }: { collectionId: number; existing: number[]; open: boolean; onOpenChange: (o: boolean) => void }) {
+function AddLinksDialog({ collectionId, existing, open, onOpenChange }: { collectionId: string; existing: string[]; open: boolean; onOpenChange: (o: boolean) => void }) {
   const qc = useQueryClient();
   const [q, setQ] = useState("");
   const dq = useDebounced(q, 250);
-  const [sel, setSel] = useState<Set<number>>(new Set());
+  const [sel, setSel] = useState<Set<string>>(new Set());
   const params = { q: dq || undefined, limit: 40, sort: "recent" as const };
   const { data, isLoading } = useListDials(params, { query: { enabled: open, queryKey: getListDialsQueryKey(params) } });
   const add = useAddCollectionItems();
@@ -179,7 +179,7 @@ function AddLinksDialog({ collectionId, existing, open, onOpenChange }: { collec
 
 export function CollectionDetailPage() {
   const params = useParams<{ id: string }>();
-  const id = Number(params.id);
+  const id = String(params.id ?? "");
   const qc = useQueryClient();
   const [, setLoc] = useLocation();
   const { data, isLoading, isError, refetch } = useGetCollection(id, { query: { enabled: !!id, queryKey: getGetCollectionQueryKey(id) } });
@@ -189,7 +189,7 @@ export function CollectionDetailPage() {
   const [edit, setEdit] = useState(false);
   const [adding, setAdding] = useState(false);
   const [confirm, setConfirm] = useState(false);
-  const [drawer, setDrawer] = useState<number | null>(null);
+  const [drawer, setDrawer] = useState<string | null>(null);
 
   if (isError) return <ErrorState onRetry={() => refetch()} message="This collection may have been deleted." />;
   const c = data?.collection;

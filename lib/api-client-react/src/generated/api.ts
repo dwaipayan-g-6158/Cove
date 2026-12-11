@@ -90,11 +90,13 @@ import type {
   OkResponse,
   RediscoverResponse,
   RefreshLayoutsInput,
+  RemoveSavedSearchParams,
   ReorderInput,
   RestorePoint,
   RestorePointDetail,
   RestorePointInput,
   RestoreResult,
+  SavedSearch,
   SearchDialsParams,
   SearchHistoryInput,
   SearchHistoryItem,
@@ -111,6 +113,7 @@ import type {
   UnpinSearchResultParams,
   UrlPreview,
   UrlPreviewInput,
+  VaultBookmark,
   VaultOverview,
   VaultUser,
   VaultUserLibrary,
@@ -613,7 +616,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getCreateInviteMutationOptions(options), queryClient);
     }
 
-export const getRevokeInviteUrl = (id: number,) => {
+export const getRevokeInviteUrl = (id: string,) => {
 
 
 
@@ -621,7 +624,7 @@ export const getRevokeInviteUrl = (id: number,) => {
   return `/api/invites/${id}`
 }
 
-export const revokeInvite = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+export const revokeInvite = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
 
   return customFetch<void>(getRevokeInviteUrl(id),
   {
@@ -668,7 +671,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RevokeInviteMutationResult = NonNullable<Awaited<ReturnType<typeof revokeInvite>>>
 
     export type RevokeInviteMutationError = ErrorType<unknown>
-    export type RevokeInviteMutationVariables = {id: number}
+    export type RevokeInviteMutationVariables = {id: string}
 
     export const useRevokeInvite = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeInvite>>, TError,RevokeInviteMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
@@ -1054,7 +1057,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getReorderGroupsMutationOptions(options), queryClient);
     }
 
-export const getUpdateGroupUrl = (id: number,) => {
+export const getUpdateGroupUrl = (id: string,) => {
 
 
 
@@ -1062,7 +1065,7 @@ export const getUpdateGroupUrl = (id: number,) => {
   return `/api/groups/${id}`
 }
 
-export const updateGroup = async (id: number,
+export const updateGroup = async (id: string,
     groupUpdate: GroupUpdate, options?: Parameters<typeof customFetch>[1]): Promise<Group> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
@@ -1124,7 +1127,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateGroupMutationResult = NonNullable<Awaited<ReturnType<typeof updateGroup>>>
     export type UpdateGroupMutationBody = BodyType<GroupUpdate>
     export type UpdateGroupMutationError = ErrorType<unknown>
-    export type UpdateGroupMutationVariables = {id: number;data: BodyType<GroupUpdate>}
+    export type UpdateGroupMutationVariables = {id: string;data: BodyType<GroupUpdate>}
 
     export const useUpdateGroup = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateGroup>>, TError,UpdateGroupMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
@@ -1137,7 +1140,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getUpdateGroupMutationOptions(options), queryClient);
     }
 
-export const getDeleteGroupUrl = (id: number,) => {
+export const getDeleteGroupUrl = (id: string,) => {
 
 
 
@@ -1148,7 +1151,7 @@ export const getDeleteGroupUrl = (id: number,) => {
 /**
  * @summary Delete a group and its dials (move dials first with bulkDialAction "move" to keep them)
  */
-export const deleteGroup = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+export const deleteGroup = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
 
   return customFetch<void>(getDeleteGroupUrl(id),
   {
@@ -1195,7 +1198,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type DeleteGroupMutationResult = NonNullable<Awaited<ReturnType<typeof deleteGroup>>>
 
     export type DeleteGroupMutationError = ErrorType<unknown>
-    export type DeleteGroupMutationVariables = {id: number}
+    export type DeleteGroupMutationVariables = {id: string}
 
     /**
  * @summary Delete a group and its dials (move dials first with bulkDialAction "move" to keep them)
@@ -1211,7 +1214,7 @@ export const useDeleteGroup = <TError = ErrorType<unknown>,
       return useMutation(getDeleteGroupMutationOptions(options), queryClient);
     }
 
-export const getSetGroupPasswordUrl = (id: number,) => {
+export const getSetGroupPasswordUrl = (id: string,) => {
 
 
 
@@ -1222,7 +1225,7 @@ export const getSetGroupPasswordUrl = (id: number,) => {
 /**
  * @summary Set, change or remove (password null) a group password
  */
-export const setGroupPassword = async (id: number,
+export const setGroupPassword = async (id: string,
     groupPasswordInput: GroupPasswordInput, options?: Parameters<typeof customFetch>[1]): Promise<Group> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
@@ -1284,7 +1287,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SetGroupPasswordMutationResult = NonNullable<Awaited<ReturnType<typeof setGroupPassword>>>
     export type SetGroupPasswordMutationBody = BodyType<GroupPasswordInput>
     export type SetGroupPasswordMutationError = ErrorType<ErrorResponse>
-    export type SetGroupPasswordMutationVariables = {id: number;data: BodyType<GroupPasswordInput>}
+    export type SetGroupPasswordMutationVariables = {id: string;data: BodyType<GroupPasswordInput>}
 
     /**
  * @summary Set, change or remove (password null) a group password
@@ -1300,7 +1303,7 @@ export const useSetGroupPassword = <TError = ErrorType<ErrorResponse>,
       return useMutation(getSetGroupPasswordMutationOptions(options), queryClient);
     }
 
-export const getUnlockGroupUrl = (id: number,) => {
+export const getUnlockGroupUrl = (id: string,) => {
 
 
 
@@ -1311,7 +1314,7 @@ export const getUnlockGroupUrl = (id: number,) => {
 /**
  * @summary Unlock a password-protected group; returns a short-lived token to pass as unlockToken
  */
-export const unlockGroup = async (id: number,
+export const unlockGroup = async (id: string,
     groupUnlockInput: GroupUnlockInput, options?: Parameters<typeof customFetch>[1]): Promise<GroupUnlockResult> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
@@ -1373,7 +1376,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UnlockGroupMutationResult = NonNullable<Awaited<ReturnType<typeof unlockGroup>>>
     export type UnlockGroupMutationBody = BodyType<GroupUnlockInput>
     export type UnlockGroupMutationError = ErrorType<ErrorResponse>
-    export type UnlockGroupMutationVariables = {id: number;data: BodyType<GroupUnlockInput>}
+    export type UnlockGroupMutationVariables = {id: string;data: BodyType<GroupUnlockInput>}
 
     /**
  * @summary Unlock a password-protected group; returns a short-lived token to pass as unlockToken
@@ -1389,7 +1392,7 @@ export const useUnlockGroup = <TError = ErrorType<ErrorResponse>,
       return useMutation(getUnlockGroupMutationOptions(options), queryClient);
     }
 
-export const getSetGroupSharingUrl = (id: number,) => {
+export const getSetGroupSharingUrl = (id: string,) => {
 
 
 
@@ -1400,7 +1403,7 @@ export const getSetGroupSharingUrl = (id: number,) => {
 /**
  * @summary Enable or disable a public read-only share link for a group
  */
-export const setGroupSharing = async (id: number,
+export const setGroupSharing = async (id: string,
     groupShareInput: GroupShareInput, options?: Parameters<typeof customFetch>[1]): Promise<Group> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
@@ -1462,7 +1465,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SetGroupSharingMutationResult = NonNullable<Awaited<ReturnType<typeof setGroupSharing>>>
     export type SetGroupSharingMutationBody = BodyType<GroupShareInput>
     export type SetGroupSharingMutationError = ErrorType<unknown>
-    export type SetGroupSharingMutationVariables = {id: number;data: BodyType<GroupShareInput>}
+    export type SetGroupSharingMutationVariables = {id: string;data: BodyType<GroupShareInput>}
 
     /**
  * @summary Enable or disable a public read-only share link for a group
@@ -2108,7 +2111,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getReorderDialsMutationOptions(options), queryClient);
     }
 
-export const getGetDialUrl = (id: number,) => {
+export const getGetDialUrl = (id: string,) => {
 
 
 
@@ -2116,7 +2119,7 @@ export const getGetDialUrl = (id: number,) => {
   return `/api/dials/${id}`
 }
 
-export const getDial = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<Dial> => {
+export const getDial = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<Dial> => {
 
   return customFetch<Dial>(getGetDialUrl(id),
   {
@@ -2131,14 +2134,14 @@ export const getDial = async (id: number, options?: Parameters<typeof customFetc
 
 
 
-export const getGetDialQueryKey = (id: number,) => {
+export const getGetDialQueryKey = (id: string,) => {
     return [
     `/api/dials/${id}`
     ] as const;
     }
 
 
-export const getGetDialQueryOptions = <TData = Awaited<ReturnType<typeof getDial>>, TError = ErrorType<unknown>>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDial>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetDialQueryOptions = <TData = Awaited<ReturnType<typeof getDial>>, TError = ErrorType<unknown>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDial>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -2161,7 +2164,7 @@ export type GetDialQueryError = ErrorType<unknown>
 
 
 export function useGetDial<TData = Awaited<ReturnType<typeof getDial>>, TError = ErrorType<unknown>>(
- id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDial>>, TError, TData>> & Pick<
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDial>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getDial>>,
           TError,
@@ -2171,7 +2174,7 @@ export function useGetDial<TData = Awaited<ReturnType<typeof getDial>>, TError =
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetDial<TData = Awaited<ReturnType<typeof getDial>>, TError = ErrorType<unknown>>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDial>>, TError, TData>> & Pick<
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDial>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getDial>>,
           TError,
@@ -2181,12 +2184,12 @@ export function useGetDial<TData = Awaited<ReturnType<typeof getDial>>, TError =
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetDial<TData = Awaited<ReturnType<typeof getDial>>, TError = ErrorType<unknown>>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDial>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDial>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 
 export function useGetDial<TData = Awaited<ReturnType<typeof getDial>>, TError = ErrorType<unknown>>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDial>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getDial>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
@@ -2203,7 +2206,7 @@ export function useGetDial<TData = Awaited<ReturnType<typeof getDial>>, TError =
 
 
 
-export const getUpdateDialUrl = (id: number,) => {
+export const getUpdateDialUrl = (id: string,) => {
 
 
 
@@ -2211,7 +2214,7 @@ export const getUpdateDialUrl = (id: number,) => {
   return `/api/dials/${id}`
 }
 
-export const updateDial = async (id: number,
+export const updateDial = async (id: string,
     dialUpdate: DialUpdate, options?: Parameters<typeof customFetch>[1]): Promise<Dial> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
@@ -2273,7 +2276,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateDialMutationResult = NonNullable<Awaited<ReturnType<typeof updateDial>>>
     export type UpdateDialMutationBody = BodyType<DialUpdate>
     export type UpdateDialMutationError = ErrorType<unknown>
-    export type UpdateDialMutationVariables = {id: number;data: BodyType<DialUpdate>}
+    export type UpdateDialMutationVariables = {id: string;data: BodyType<DialUpdate>}
 
     export const useUpdateDial = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateDial>>, TError,UpdateDialMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
@@ -2286,7 +2289,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getUpdateDialMutationOptions(options), queryClient);
     }
 
-export const getDeleteDialUrl = (id: number,) => {
+export const getDeleteDialUrl = (id: string,) => {
 
 
 
@@ -2294,7 +2297,7 @@ export const getDeleteDialUrl = (id: number,) => {
   return `/api/dials/${id}`
 }
 
-export const deleteDial = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+export const deleteDial = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
 
   return customFetch<void>(getDeleteDialUrl(id),
   {
@@ -2341,7 +2344,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type DeleteDialMutationResult = NonNullable<Awaited<ReturnType<typeof deleteDial>>>
 
     export type DeleteDialMutationError = ErrorType<unknown>
-    export type DeleteDialMutationVariables = {id: number}
+    export type DeleteDialMutationVariables = {id: string}
 
     export const useDeleteDial = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteDial>>, TError,DeleteDialMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
@@ -2354,7 +2357,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getDeleteDialMutationOptions(options), queryClient);
     }
 
-export const getRecordDialVisitUrl = (id: number,) => {
+export const getRecordDialVisitUrl = (id: string,) => {
 
 
 
@@ -2365,7 +2368,7 @@ export const getRecordDialVisitUrl = (id: number,) => {
 /**
  * @summary Record that the dial was opened (click stats, rediscover)
  */
-export const recordDialVisit = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<Dial> => {
+export const recordDialVisit = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<Dial> => {
 
   return customFetch<Dial>(getRecordDialVisitUrl(id),
   {
@@ -2412,7 +2415,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RecordDialVisitMutationResult = NonNullable<Awaited<ReturnType<typeof recordDialVisit>>>
 
     export type RecordDialVisitMutationError = ErrorType<unknown>
-    export type RecordDialVisitMutationVariables = {id: number}
+    export type RecordDialVisitMutationVariables = {id: string}
 
     /**
  * @summary Record that the dial was opened (click stats, rediscover)
@@ -2617,7 +2620,7 @@ export const useMergeDials = <TError = ErrorType<unknown>,
       return useMutation(getMergeDialsMutationOptions(options), queryClient);
     }
 
-export const getSetDialThumbnailUrl = (id: number,) => {
+export const getSetDialThumbnailUrl = (id: string,) => {
 
 
 
@@ -2628,7 +2631,7 @@ export const getSetDialThumbnailUrl = (id: number,) => {
 /**
  * @summary Replace the tile picture (site favicon, fresh page capture, image URL or uploaded image)
  */
-export const setDialThumbnail = async (id: number,
+export const setDialThumbnail = async (id: string,
     thumbnailInput: ThumbnailInput, options?: Parameters<typeof customFetch>[1]): Promise<Dial> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
@@ -2690,7 +2693,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SetDialThumbnailMutationResult = NonNullable<Awaited<ReturnType<typeof setDialThumbnail>>>
     export type SetDialThumbnailMutationBody = BodyType<ThumbnailInput>
     export type SetDialThumbnailMutationError = ErrorType<unknown>
-    export type SetDialThumbnailMutationVariables = {id: number;data: BodyType<ThumbnailInput>}
+    export type SetDialThumbnailMutationVariables = {id: string;data: BodyType<ThumbnailInput>}
 
     /**
  * @summary Replace the tile picture (site favicon, fresh page capture, image URL or uploaded image)
@@ -2706,7 +2709,7 @@ export const useSetDialThumbnail = <TError = ErrorType<unknown>,
       return useMutation(getSetDialThumbnailMutationOptions(options), queryClient);
     }
 
-export const getRefreshDialUrl = (id: number,) => {
+export const getRefreshDialUrl = (id: string,) => {
 
 
 
@@ -2717,7 +2720,7 @@ export const getRefreshDialUrl = (id: number,) => {
 /**
  * @summary Re-fetch metadata, thumbnail, tags and health for one dial
  */
-export const refreshDial = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<Dial> => {
+export const refreshDial = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<Dial> => {
 
   return customFetch<Dial>(getRefreshDialUrl(id),
   {
@@ -2764,7 +2767,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RefreshDialMutationResult = NonNullable<Awaited<ReturnType<typeof refreshDial>>>
 
     export type RefreshDialMutationError = ErrorType<unknown>
-    export type RefreshDialMutationVariables = {id: number}
+    export type RefreshDialMutationVariables = {id: string}
 
     /**
  * @summary Re-fetch metadata, thumbnail, tags and health for one dial
@@ -2957,7 +2960,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getCreateWorkspaceMutationOptions(options), queryClient);
     }
 
-export const getUpdateWorkspaceUrl = (id: number,) => {
+export const getUpdateWorkspaceUrl = (id: string,) => {
 
 
 
@@ -2965,7 +2968,7 @@ export const getUpdateWorkspaceUrl = (id: number,) => {
   return `/api/workspaces/${id}`
 }
 
-export const updateWorkspace = async (id: number,
+export const updateWorkspace = async (id: string,
     workspaceUpdate: WorkspaceUpdate, options?: Parameters<typeof customFetch>[1]): Promise<WorkspaceList> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
@@ -3027,7 +3030,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateWorkspaceMutationResult = NonNullable<Awaited<ReturnType<typeof updateWorkspace>>>
     export type UpdateWorkspaceMutationBody = BodyType<WorkspaceUpdate>
     export type UpdateWorkspaceMutationError = ErrorType<unknown>
-    export type UpdateWorkspaceMutationVariables = {id: number;data: BodyType<WorkspaceUpdate>}
+    export type UpdateWorkspaceMutationVariables = {id: string;data: BodyType<WorkspaceUpdate>}
 
     export const useUpdateWorkspace = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateWorkspace>>, TError,UpdateWorkspaceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
@@ -3040,7 +3043,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getUpdateWorkspaceMutationOptions(options), queryClient);
     }
 
-export const getDeleteWorkspaceUrl = (id: number,) => {
+export const getDeleteWorkspaceUrl = (id: string,) => {
 
 
 
@@ -3051,7 +3054,7 @@ export const getDeleteWorkspaceUrl = (id: number,) => {
 /**
  * @summary Delete a workspace; its groups move to another workspace
  */
-export const deleteWorkspace = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<WorkspaceList> => {
+export const deleteWorkspace = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<WorkspaceList> => {
 
   return customFetch<WorkspaceList>(getDeleteWorkspaceUrl(id),
   {
@@ -3098,7 +3101,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type DeleteWorkspaceMutationResult = NonNullable<Awaited<ReturnType<typeof deleteWorkspace>>>
 
     export type DeleteWorkspaceMutationError = ErrorType<unknown>
-    export type DeleteWorkspaceMutationVariables = {id: number}
+    export type DeleteWorkspaceMutationVariables = {id: string}
 
     /**
  * @summary Delete a workspace; its groups move to another workspace
@@ -3114,7 +3117,7 @@ export const useDeleteWorkspace = <TError = ErrorType<unknown>,
       return useMutation(getDeleteWorkspaceMutationOptions(options), queryClient);
     }
 
-export const getActivateWorkspaceUrl = (id: number,) => {
+export const getActivateWorkspaceUrl = (id: string,) => {
 
 
 
@@ -3122,7 +3125,7 @@ export const getActivateWorkspaceUrl = (id: number,) => {
   return `/api/workspaces/${id}/activate`
 }
 
-export const activateWorkspace = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<WorkspaceList> => {
+export const activateWorkspace = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<WorkspaceList> => {
 
   return customFetch<WorkspaceList>(getActivateWorkspaceUrl(id),
   {
@@ -3169,7 +3172,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ActivateWorkspaceMutationResult = NonNullable<Awaited<ReturnType<typeof activateWorkspace>>>
 
     export type ActivateWorkspaceMutationError = ErrorType<unknown>
-    export type ActivateWorkspaceMutationVariables = {id: number}
+    export type ActivateWorkspaceMutationVariables = {id: string}
 
     export const useActivateWorkspace = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof activateWorkspace>>, TError,ActivateWorkspaceMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
@@ -3709,6 +3712,264 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getUnpinSearchResultMutationOptions(options), queryClient);
+    }
+
+export const getListSavedSearchesUrl = () => {
+
+
+
+
+  return `/api/search/saved`
+}
+
+/**
+ * @summary Saved searches, newest first
+ */
+export const listSavedSearches = async ( options?: Parameters<typeof customFetch>[1]): Promise<SavedSearch[]> => {
+
+  return customFetch<SavedSearch[]>(getListSavedSearchesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSavedSearchesQueryKey = () => {
+    return [
+    `/api/search/saved`
+    ] as const;
+    }
+
+
+export const getListSavedSearchesQueryOptions = <TData = Awaited<ReturnType<typeof listSavedSearches>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSavedSearches>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSavedSearchesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSavedSearches>>> = ({ signal }) => listSavedSearches({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSavedSearches>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListSavedSearchesQueryResult = NonNullable<Awaited<ReturnType<typeof listSavedSearches>>>
+export type ListSavedSearchesQueryError = ErrorType<unknown>
+
+
+export function useListSavedSearches<TData = Awaited<ReturnType<typeof listSavedSearches>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSavedSearches>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSavedSearches>>,
+          TError,
+          Awaited<ReturnType<typeof listSavedSearches>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSavedSearches<TData = Awaited<ReturnType<typeof listSavedSearches>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSavedSearches>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSavedSearches>>,
+          TError,
+          Awaited<ReturnType<typeof listSavedSearches>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListSavedSearches<TData = Awaited<ReturnType<typeof listSavedSearches>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSavedSearches>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Saved searches, newest first
+ */
+
+export function useListSavedSearches<TData = Awaited<ReturnType<typeof listSavedSearches>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listSavedSearches>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListSavedSearchesQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getAddSavedSearchUrl = () => {
+
+
+
+
+  return `/api/search/saved`
+}
+
+export const addSavedSearch = async (searchHistoryInput: SearchHistoryInput, options?: Parameters<typeof customFetch>[1]): Promise<OkResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<OkResponse>(getAddSavedSearchUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(searchHistoryInput)
+  }
+);}
+
+
+
+
+
+export const getAddSavedSearchMutationKey = () => ['addSavedSearch'] as const;
+
+export const getAddSavedSearchMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addSavedSearch>>, TError,AddSavedSearchMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addSavedSearch>>, TError,AddSavedSearchMutationVariables, TContext> => {
+
+const mutationKey = getAddSavedSearchMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addSavedSearch>>, AddSavedSearchMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  addSavedSearch(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddSavedSearchMutationResult = NonNullable<Awaited<ReturnType<typeof addSavedSearch>>>
+    export type AddSavedSearchMutationBody = BodyType<SearchHistoryInput>
+    export type AddSavedSearchMutationError = ErrorType<unknown>
+    export type AddSavedSearchMutationVariables = {data: BodyType<SearchHistoryInput>}
+
+    export const useAddSavedSearch = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addSavedSearch>>, TError,AddSavedSearchMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof addSavedSearch>>,
+        TError,
+        AddSavedSearchMutationVariables,
+        TContext
+      > => {
+      return useMutation(getAddSavedSearchMutationOptions(options), queryClient);
+    }
+
+export const getRemoveSavedSearchUrl = (params: RemoveSavedSearchParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/search/saved?${stringifiedParams}` : `/api/search/saved`
+}
+
+export const removeSavedSearch = async (params: RemoveSavedSearchParams, options?: Parameters<typeof customFetch>[1]): Promise<OkResponse> => {
+
+  return customFetch<OkResponse>(getRemoveSavedSearchUrl(params),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+
+export const getRemoveSavedSearchMutationKey = () => ['removeSavedSearch'] as const;
+
+export const getRemoveSavedSearchMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeSavedSearch>>, TError,RemoveSavedSearchMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof removeSavedSearch>>, TError,RemoveSavedSearchMutationVariables, TContext> => {
+
+const mutationKey = getRemoveSavedSearchMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof removeSavedSearch>>, RemoveSavedSearchMutationVariables> = (props) => {
+          const {params} = props ?? {};
+
+          return  removeSavedSearch(params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RemoveSavedSearchMutationResult = NonNullable<Awaited<ReturnType<typeof removeSavedSearch>>>
+
+    export type RemoveSavedSearchMutationError = ErrorType<unknown>
+    export type RemoveSavedSearchMutationVariables = {params: RemoveSavedSearchParams}
+
+    export const useRemoveSavedSearch = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeSavedSearch>>, TError,RemoveSavedSearchMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof removeSavedSearch>>,
+        TError,
+        RemoveSavedSearchMutationVariables,
+        TContext
+      > => {
+      return useMutation(getRemoveSavedSearchMutationOptions(options), queryClient);
     }
 
 export const getListBlockedDomainsUrl = () => {
@@ -5018,7 +5279,7 @@ export function useListCollectionSuggestions<TData = Awaited<ReturnType<typeof l
 
 
 
-export const getGetCollectionUrl = (id: number,) => {
+export const getGetCollectionUrl = (id: string,) => {
 
 
 
@@ -5026,7 +5287,7 @@ export const getGetCollectionUrl = (id: number,) => {
   return `/api/collections/${id}`
 }
 
-export const getCollection = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<CollectionDetail> => {
+export const getCollection = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<CollectionDetail> => {
 
   return customFetch<CollectionDetail>(getGetCollectionUrl(id),
   {
@@ -5041,14 +5302,14 @@ export const getCollection = async (id: number, options?: Parameters<typeof cust
 
 
 
-export const getGetCollectionQueryKey = (id: number,) => {
+export const getGetCollectionQueryKey = (id: string,) => {
     return [
     `/api/collections/${id}`
     ] as const;
     }
 
 
-export const getGetCollectionQueryOptions = <TData = Awaited<ReturnType<typeof getCollection>>, TError = ErrorType<unknown>>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCollection>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetCollectionQueryOptions = <TData = Awaited<ReturnType<typeof getCollection>>, TError = ErrorType<unknown>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCollection>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -5071,7 +5332,7 @@ export type GetCollectionQueryError = ErrorType<unknown>
 
 
 export function useGetCollection<TData = Awaited<ReturnType<typeof getCollection>>, TError = ErrorType<unknown>>(
- id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCollection>>, TError, TData>> & Pick<
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCollection>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getCollection>>,
           TError,
@@ -5081,7 +5342,7 @@ export function useGetCollection<TData = Awaited<ReturnType<typeof getCollection
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetCollection<TData = Awaited<ReturnType<typeof getCollection>>, TError = ErrorType<unknown>>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCollection>>, TError, TData>> & Pick<
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCollection>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getCollection>>,
           TError,
@@ -5091,12 +5352,12 @@ export function useGetCollection<TData = Awaited<ReturnType<typeof getCollection
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetCollection<TData = Awaited<ReturnType<typeof getCollection>>, TError = ErrorType<unknown>>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCollection>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCollection>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 
 export function useGetCollection<TData = Awaited<ReturnType<typeof getCollection>>, TError = ErrorType<unknown>>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCollection>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getCollection>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
@@ -5113,7 +5374,7 @@ export function useGetCollection<TData = Awaited<ReturnType<typeof getCollection
 
 
 
-export const getUpdateCollectionUrl = (id: number,) => {
+export const getUpdateCollectionUrl = (id: string,) => {
 
 
 
@@ -5121,7 +5382,7 @@ export const getUpdateCollectionUrl = (id: number,) => {
   return `/api/collections/${id}`
 }
 
-export const updateCollection = async (id: number,
+export const updateCollection = async (id: string,
     collectionUpdate: CollectionUpdate, options?: Parameters<typeof customFetch>[1]): Promise<Collection> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
@@ -5183,7 +5444,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdateCollectionMutationResult = NonNullable<Awaited<ReturnType<typeof updateCollection>>>
     export type UpdateCollectionMutationBody = BodyType<CollectionUpdate>
     export type UpdateCollectionMutationError = ErrorType<unknown>
-    export type UpdateCollectionMutationVariables = {id: number;data: BodyType<CollectionUpdate>}
+    export type UpdateCollectionMutationVariables = {id: string;data: BodyType<CollectionUpdate>}
 
     export const useUpdateCollection = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCollection>>, TError,UpdateCollectionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
@@ -5196,7 +5457,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getUpdateCollectionMutationOptions(options), queryClient);
     }
 
-export const getDeleteCollectionUrl = (id: number,) => {
+export const getDeleteCollectionUrl = (id: string,) => {
 
 
 
@@ -5204,7 +5465,7 @@ export const getDeleteCollectionUrl = (id: number,) => {
   return `/api/collections/${id}`
 }
 
-export const deleteCollection = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+export const deleteCollection = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
 
   return customFetch<void>(getDeleteCollectionUrl(id),
   {
@@ -5251,7 +5512,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type DeleteCollectionMutationResult = NonNullable<Awaited<ReturnType<typeof deleteCollection>>>
 
     export type DeleteCollectionMutationError = ErrorType<unknown>
-    export type DeleteCollectionMutationVariables = {id: number}
+    export type DeleteCollectionMutationVariables = {id: string}
 
     export const useDeleteCollection = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCollection>>, TError,DeleteCollectionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
@@ -5264,7 +5525,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getDeleteCollectionMutationOptions(options), queryClient);
     }
 
-export const getAddCollectionItemsUrl = (id: number,) => {
+export const getAddCollectionItemsUrl = (id: string,) => {
 
 
 
@@ -5272,7 +5533,7 @@ export const getAddCollectionItemsUrl = (id: number,) => {
   return `/api/collections/${id}/items`
 }
 
-export const addCollectionItems = async (id: number,
+export const addCollectionItems = async (id: string,
     collectionItemsInput: CollectionItemsInput, options?: Parameters<typeof customFetch>[1]): Promise<Collection> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
@@ -5334,7 +5595,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type AddCollectionItemsMutationResult = NonNullable<Awaited<ReturnType<typeof addCollectionItems>>>
     export type AddCollectionItemsMutationBody = BodyType<CollectionItemsInput>
     export type AddCollectionItemsMutationError = ErrorType<unknown>
-    export type AddCollectionItemsMutationVariables = {id: number;data: BodyType<CollectionItemsInput>}
+    export type AddCollectionItemsMutationVariables = {id: string;data: BodyType<CollectionItemsInput>}
 
     export const useAddCollectionItems = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addCollectionItems>>, TError,AddCollectionItemsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
@@ -5347,7 +5608,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getAddCollectionItemsMutationOptions(options), queryClient);
     }
 
-export const getRemoveCollectionItemsUrl = (id: number,) => {
+export const getRemoveCollectionItemsUrl = (id: string,) => {
 
 
 
@@ -5355,7 +5616,7 @@ export const getRemoveCollectionItemsUrl = (id: number,) => {
   return `/api/collections/${id}/items/remove`
 }
 
-export const removeCollectionItems = async (id: number,
+export const removeCollectionItems = async (id: string,
     collectionItemsInput: CollectionItemsInput, options?: Parameters<typeof customFetch>[1]): Promise<Collection> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
@@ -5417,7 +5678,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RemoveCollectionItemsMutationResult = NonNullable<Awaited<ReturnType<typeof removeCollectionItems>>>
     export type RemoveCollectionItemsMutationBody = BodyType<CollectionItemsInput>
     export type RemoveCollectionItemsMutationError = ErrorType<unknown>
-    export type RemoveCollectionItemsMutationVariables = {id: number;data: BodyType<CollectionItemsInput>}
+    export type RemoveCollectionItemsMutationVariables = {id: string;data: BodyType<CollectionItemsInput>}
 
     export const useRemoveCollectionItems = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof removeCollectionItems>>, TError,RemoveCollectionItemsMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
@@ -5714,7 +5975,7 @@ export const useStartHealthCheck = <TError = ErrorType<unknown>,
       return useMutation(getStartHealthCheckMutationOptions(options), queryClient);
     }
 
-export const getGetJobUrl = (id: number,) => {
+export const getGetJobUrl = (id: string,) => {
 
 
 
@@ -5722,7 +5983,7 @@ export const getGetJobUrl = (id: number,) => {
   return `/api/jobs/${id}`
 }
 
-export const getJob = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<Job> => {
+export const getJob = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<Job> => {
 
   return customFetch<Job>(getGetJobUrl(id),
   {
@@ -5737,14 +5998,14 @@ export const getJob = async (id: number, options?: Parameters<typeof customFetch
 
 
 
-export const getGetJobQueryKey = (id: number,) => {
+export const getGetJobQueryKey = (id: string,) => {
     return [
     `/api/jobs/${id}`
     ] as const;
     }
 
 
-export const getGetJobQueryOptions = <TData = Awaited<ReturnType<typeof getJob>>, TError = ErrorType<unknown>>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJob>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetJobQueryOptions = <TData = Awaited<ReturnType<typeof getJob>>, TError = ErrorType<unknown>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJob>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -5767,7 +6028,7 @@ export type GetJobQueryError = ErrorType<unknown>
 
 
 export function useGetJob<TData = Awaited<ReturnType<typeof getJob>>, TError = ErrorType<unknown>>(
- id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJob>>, TError, TData>> & Pick<
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJob>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getJob>>,
           TError,
@@ -5777,7 +6038,7 @@ export function useGetJob<TData = Awaited<ReturnType<typeof getJob>>, TError = E
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetJob<TData = Awaited<ReturnType<typeof getJob>>, TError = ErrorType<unknown>>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJob>>, TError, TData>> & Pick<
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJob>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getJob>>,
           TError,
@@ -5787,12 +6048,12 @@ export function useGetJob<TData = Awaited<ReturnType<typeof getJob>>, TError = E
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetJob<TData = Awaited<ReturnType<typeof getJob>>, TError = ErrorType<unknown>>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJob>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJob>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 
 export function useGetJob<TData = Awaited<ReturnType<typeof getJob>>, TError = ErrorType<unknown>>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJob>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getJob>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
@@ -6087,7 +6348,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getCreateRestorePointMutationOptions(options), queryClient);
     }
 
-export const getGetRestorePointUrl = (id: number,) => {
+export const getGetRestorePointUrl = (id: string,) => {
 
 
 
@@ -6098,7 +6359,7 @@ export const getGetRestorePointUrl = (id: number,) => {
 /**
  * @summary Restore point with a diff preview against the current state
  */
-export const getRestorePoint = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<RestorePointDetail> => {
+export const getRestorePoint = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<RestorePointDetail> => {
 
   return customFetch<RestorePointDetail>(getGetRestorePointUrl(id),
   {
@@ -6113,14 +6374,14 @@ export const getRestorePoint = async (id: number, options?: Parameters<typeof cu
 
 
 
-export const getGetRestorePointQueryKey = (id: number,) => {
+export const getGetRestorePointQueryKey = (id: string,) => {
     return [
     `/api/restore-points/${id}`
     ] as const;
     }
 
 
-export const getGetRestorePointQueryOptions = <TData = Awaited<ReturnType<typeof getRestorePoint>>, TError = ErrorType<unknown>>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRestorePoint>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetRestorePointQueryOptions = <TData = Awaited<ReturnType<typeof getRestorePoint>>, TError = ErrorType<unknown>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRestorePoint>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -6143,7 +6404,7 @@ export type GetRestorePointQueryError = ErrorType<unknown>
 
 
 export function useGetRestorePoint<TData = Awaited<ReturnType<typeof getRestorePoint>>, TError = ErrorType<unknown>>(
- id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRestorePoint>>, TError, TData>> & Pick<
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRestorePoint>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getRestorePoint>>,
           TError,
@@ -6153,7 +6414,7 @@ export function useGetRestorePoint<TData = Awaited<ReturnType<typeof getRestoreP
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetRestorePoint<TData = Awaited<ReturnType<typeof getRestorePoint>>, TError = ErrorType<unknown>>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRestorePoint>>, TError, TData>> & Pick<
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRestorePoint>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getRestorePoint>>,
           TError,
@@ -6163,7 +6424,7 @@ export function useGetRestorePoint<TData = Awaited<ReturnType<typeof getRestoreP
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetRestorePoint<TData = Awaited<ReturnType<typeof getRestorePoint>>, TError = ErrorType<unknown>>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRestorePoint>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRestorePoint>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 /**
@@ -6171,7 +6432,7 @@ export function useGetRestorePoint<TData = Awaited<ReturnType<typeof getRestoreP
  */
 
 export function useGetRestorePoint<TData = Awaited<ReturnType<typeof getRestorePoint>>, TError = ErrorType<unknown>>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRestorePoint>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getRestorePoint>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
@@ -6188,7 +6449,7 @@ export function useGetRestorePoint<TData = Awaited<ReturnType<typeof getRestoreP
 
 
 
-export const getDeleteRestorePointUrl = (id: number,) => {
+export const getDeleteRestorePointUrl = (id: string,) => {
 
 
 
@@ -6196,7 +6457,7 @@ export const getDeleteRestorePointUrl = (id: number,) => {
   return `/api/restore-points/${id}`
 }
 
-export const deleteRestorePoint = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+export const deleteRestorePoint = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
 
   return customFetch<void>(getDeleteRestorePointUrl(id),
   {
@@ -6243,7 +6504,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type DeleteRestorePointMutationResult = NonNullable<Awaited<ReturnType<typeof deleteRestorePoint>>>
 
     export type DeleteRestorePointMutationError = ErrorType<unknown>
-    export type DeleteRestorePointMutationVariables = {id: number}
+    export type DeleteRestorePointMutationVariables = {id: string}
 
     export const useDeleteRestorePoint = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteRestorePoint>>, TError,DeleteRestorePointMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
@@ -6256,7 +6517,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getDeleteRestorePointMutationOptions(options), queryClient);
     }
 
-export const getRestoreFromPointUrl = (id: number,) => {
+export const getRestoreFromPointUrl = (id: string,) => {
 
 
 
@@ -6267,7 +6528,7 @@ export const getRestoreFromPointUrl = (id: number,) => {
 /**
  * @summary Replace the current configuration with the snapshot (a safety restore point is taken first)
  */
-export const restoreFromPoint = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<RestoreResult> => {
+export const restoreFromPoint = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<RestoreResult> => {
 
   return customFetch<RestoreResult>(getRestoreFromPointUrl(id),
   {
@@ -6314,7 +6575,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RestoreFromPointMutationResult = NonNullable<Awaited<ReturnType<typeof restoreFromPoint>>>
 
     export type RestoreFromPointMutationError = ErrorType<unknown>
-    export type RestoreFromPointMutationVariables = {id: number}
+    export type RestoreFromPointMutationVariables = {id: string}
 
     /**
  * @summary Replace the current configuration with the snapshot (a safety restore point is taken first)
@@ -7387,7 +7648,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getCreateApiTokenMutationOptions(options), queryClient);
     }
 
-export const getRevokeApiTokenUrl = (id: number,) => {
+export const getRevokeApiTokenUrl = (id: string,) => {
 
 
 
@@ -7395,7 +7656,7 @@ export const getRevokeApiTokenUrl = (id: number,) => {
   return `/api/tokens/${id}`
 }
 
-export const revokeApiToken = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+export const revokeApiToken = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
 
   return customFetch<void>(getRevokeApiTokenUrl(id),
   {
@@ -7442,7 +7703,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type RevokeApiTokenMutationResult = NonNullable<Awaited<ReturnType<typeof revokeApiToken>>>
 
     export type RevokeApiTokenMutationError = ErrorType<unknown>
-    export type RevokeApiTokenMutationVariables = {id: number}
+    export type RevokeApiTokenMutationVariables = {id: string}
 
     export const useRevokeApiToken = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeApiToken>>, TError,RevokeApiTokenMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
@@ -7632,7 +7893,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getCreateConversationMutationOptions(options), queryClient);
     }
 
-export const getGetConversationUrl = (id: number,) => {
+export const getGetConversationUrl = (id: string,) => {
 
 
 
@@ -7640,7 +7901,7 @@ export const getGetConversationUrl = (id: number,) => {
   return `/api/ai/conversations/${id}`
 }
 
-export const getConversation = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<ConversationDetail> => {
+export const getConversation = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<ConversationDetail> => {
 
   return customFetch<ConversationDetail>(getGetConversationUrl(id),
   {
@@ -7655,14 +7916,14 @@ export const getConversation = async (id: number, options?: Parameters<typeof cu
 
 
 
-export const getGetConversationQueryKey = (id: number,) => {
+export const getGetConversationQueryKey = (id: string,) => {
     return [
     `/api/ai/conversations/${id}`
     ] as const;
     }
 
 
-export const getGetConversationQueryOptions = <TData = Awaited<ReturnType<typeof getConversation>>, TError = ErrorType<unknown>>(id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getConversation>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+export const getGetConversationQueryOptions = <TData = Awaited<ReturnType<typeof getConversation>>, TError = ErrorType<unknown>>(id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getConversation>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -7685,7 +7946,7 @@ export type GetConversationQueryError = ErrorType<unknown>
 
 
 export function useGetConversation<TData = Awaited<ReturnType<typeof getConversation>>, TError = ErrorType<unknown>>(
- id: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getConversation>>, TError, TData>> & Pick<
+ id: string, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getConversation>>, TError, TData>> & Pick<
         DefinedInitialDataOptions<
           Awaited<ReturnType<typeof getConversation>>,
           TError,
@@ -7695,7 +7956,7 @@ export function useGetConversation<TData = Awaited<ReturnType<typeof getConversa
  , queryClient?: QueryClient
   ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetConversation<TData = Awaited<ReturnType<typeof getConversation>>, TError = ErrorType<unknown>>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getConversation>>, TError, TData>> & Pick<
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getConversation>>, TError, TData>> & Pick<
         UndefinedInitialDataOptions<
           Awaited<ReturnType<typeof getConversation>>,
           TError,
@@ -7705,12 +7966,12 @@ export function useGetConversation<TData = Awaited<ReturnType<typeof getConversa
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 export function useGetConversation<TData = Awaited<ReturnType<typeof getConversation>>, TError = ErrorType<unknown>>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getConversation>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getConversation>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
   ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
 
 export function useGetConversation<TData = Awaited<ReturnType<typeof getConversation>>, TError = ErrorType<unknown>>(
- id: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getConversation>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ id: string, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getConversation>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
  , queryClient?: QueryClient
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
@@ -7727,7 +7988,7 @@ export function useGetConversation<TData = Awaited<ReturnType<typeof getConversa
 
 
 
-export const getDeleteConversationUrl = (id: number,) => {
+export const getDeleteConversationUrl = (id: string,) => {
 
 
 
@@ -7735,7 +7996,7 @@ export const getDeleteConversationUrl = (id: number,) => {
   return `/api/ai/conversations/${id}`
 }
 
-export const deleteConversation = async (id: number, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
+export const deleteConversation = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<void> => {
 
   return customFetch<void>(getDeleteConversationUrl(id),
   {
@@ -7782,7 +8043,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type DeleteConversationMutationResult = NonNullable<Awaited<ReturnType<typeof deleteConversation>>>
 
     export type DeleteConversationMutationError = ErrorType<unknown>
-    export type DeleteConversationMutationVariables = {id: number}
+    export type DeleteConversationMutationVariables = {id: string}
 
     export const useDeleteConversation = <TError = ErrorType<unknown>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteConversation>>, TError,DeleteConversationMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
@@ -7795,7 +8056,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
       return useMutation(getDeleteConversationMutationOptions(options), queryClient);
     }
 
-export const getSendChatMessageUrl = (id: number,) => {
+export const getSendChatMessageUrl = (id: string,) => {
 
 
 
@@ -7806,7 +8067,7 @@ export const getSendChatMessageUrl = (id: number,) => {
 /**
  * @summary Ask the assistant; it answers using the user's library as context
  */
-export const sendChatMessage = async (id: number,
+export const sendChatMessage = async (id: string,
     chatMessageInput: ChatMessageInput, options?: Parameters<typeof customFetch>[1]): Promise<ChatReply> => {
 
     const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
@@ -7868,7 +8129,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type SendChatMessageMutationResult = NonNullable<Awaited<ReturnType<typeof sendChatMessage>>>
     export type SendChatMessageMutationBody = BodyType<ChatMessageInput>
     export type SendChatMessageMutationError = ErrorType<ErrorResponse>
-    export type SendChatMessageMutationVariables = {id: number;data: BodyType<ChatMessageInput>}
+    export type SendChatMessageMutationVariables = {id: string;data: BodyType<ChatMessageInput>}
 
     /**
  * @summary Ask the assistant; it answers using the user's library as context
@@ -8264,6 +8525,107 @@ export function useGetVaultUserLibrary<TData = Awaited<ReturnType<typeof getVaul
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetVaultUserLibraryQueryOptions(id,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getListVaultBookmarksUrl = () => {
+
+
+
+
+  return `/api/vault/bookmarks`
+}
+
+/**
+ * @summary Every user's bookmarks, newest first (superadmin only, audit-logged)
+ */
+export const listVaultBookmarks = async ( options?: Parameters<typeof customFetch>[1]): Promise<VaultBookmark[]> => {
+
+  return customFetch<VaultBookmark[]>(getListVaultBookmarksUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListVaultBookmarksQueryKey = () => {
+    return [
+    `/api/vault/bookmarks`
+    ] as const;
+    }
+
+
+export const getListVaultBookmarksQueryOptions = <TData = Awaited<ReturnType<typeof listVaultBookmarks>>, TError = ErrorType<unknown>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVaultBookmarks>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListVaultBookmarksQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listVaultBookmarks>>> = ({ signal }) => listVaultBookmarks({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listVaultBookmarks>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type ListVaultBookmarksQueryResult = NonNullable<Awaited<ReturnType<typeof listVaultBookmarks>>>
+export type ListVaultBookmarksQueryError = ErrorType<unknown>
+
+
+export function useListVaultBookmarks<TData = Awaited<ReturnType<typeof listVaultBookmarks>>, TError = ErrorType<unknown>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVaultBookmarks>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listVaultBookmarks>>,
+          TError,
+          Awaited<ReturnType<typeof listVaultBookmarks>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListVaultBookmarks<TData = Awaited<ReturnType<typeof listVaultBookmarks>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVaultBookmarks>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listVaultBookmarks>>,
+          TError,
+          Awaited<ReturnType<typeof listVaultBookmarks>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+export function useListVaultBookmarks<TData = Awaited<ReturnType<typeof listVaultBookmarks>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVaultBookmarks>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/**
+ * @summary Every user's bookmarks, newest first (superadmin only, audit-logged)
+ */
+
+export function useListVaultBookmarks<TData = Awaited<ReturnType<typeof listVaultBookmarks>>, TError = ErrorType<unknown>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof listVaultBookmarks>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getListVaultBookmarksQueryOptions(options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

@@ -1,86 +1,90 @@
 import { Router, type IRouter, type Request } from "express";
-import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
-import { adminAuditTable, collectionsTable, db, dialsTable, groupsTable, invitesTable, usersTable, type User } from "@workspace/db";
+import {
+  collections as collectionsRepo,
+  currentStore,
+  dials as dialsRepo,
+  groupsBasic,
+  users as usersRepo,
+  T,
+  type User,
+} from "@workspace/datastore";
 import { serializeCollections, serializeDials, serializeGroups } from "../lib/library";
 import { isActivated, requireSuperadmin } from "../middlewares/auth";
 
 // Hidden superadmin area. Non-superadmins always get a plain 404.
 // View-only, and every request is written to the audit log.
+// These are the only cross-user reads in the app (no user_key filter), by design.
 const router: IRouter = Router();
 router.use("/vault", requireSuperadmin);
 
+const ALL = "ROWID IS NOT NULL";
+
 async function audit(req: Request, action: string, target?: User | null, detail?: string) {
-  await db.insert(adminAuditTable).values({
-    actorId: req.coveUser!.id,
-    actorEmail: req.coveUser!.email,
+  await currentStore().insert(T.adminAudit, {
+    actor_id: req.coveUser!.id,
+    actor_email: req.coveUser!.email,
     action,
-    targetUserId: target?.id ?? null,
-    targetEmail: target?.email ?? null,
+    target_user_id: target?.id ?? null,
+    target_email: target?.email ?? null,
     detail: detail ?? null,
+    created_at: new Date(),
   });
 }
 
+function tally(rows: Array<Record<string, unknown>>): Map<string, number> {
+  const m = new Map<string, number>();
+  for (const r of rows) {
+    const k = String(r.user_key);
+    m.set(k, (m.get(k) ?? 0) + 1);
+  }
+  return m;
+}
+
 async function vaultUsers(limit?: number) {
-  const rows = await db.execute<{
-    id: string;
-    email: string;
-    name: string | null;
-    activated_at: Date | null;
-    email_verified: boolean;
-    created_at: Date;
-    last_seen_at: Date | null;
-    dials: number;
-    groups: number;
-    collections: number;
-  }>(sql`
-    SELECT u.id, u.email, u.name, u.activated_at, u.email_verified, u.created_at, u.last_seen_at,
-      (SELECT count(*)::int FROM dials d WHERE d.user_id = u.id) AS dials,
-      (SELECT count(*)::int FROM groups g WHERE g.user_id = u.id) AS groups,
-      (SELECT count(*)::int FROM collections c WHERE c.user_id = u.id) AS collections
-    FROM users u
-    ORDER BY u.created_at DESC
-    ${limit ? sql`LIMIT ${limit}` : sql``}
-  `);
-  return rows.rows.map((r) => ({
-    id: r.id,
-    email: r.email,
-    name: r.name,
-    activated: isActivated({
-      id: r.id,
-      email: r.email,
-      emailVerified: r.email_verified,
-      activatedAt: r.activated_at,
-    } as User),
-    dialCount: Number(r.dials),
-    groupCount: Number(r.groups),
-    collectionCount: Number(r.collections),
-    createdAt: new Date(r.created_at),
-    lastSeenAt: r.last_seen_at ? new Date(r.last_seen_at) : null,
+  const st = currentStore();
+  const rows = (await st.select(T.users, ALL)).map((r) => ({
+    id: String(r.user_key),
+    email: String(r.email ?? ""),
+    name: r.display_name ? String(r.display_name) : null,
+    emailVerified: r.email_verified === true,
+    activatedAt: r.activated_at ? new Date(String(r.activated_at)) : null,
+    createdAt: r.created_at ? new Date(String(r.created_at)) : new Date(0),
+    lastSeenAt: r.last_seen_at ? new Date(String(r.last_seen_at)) : null,
+  }));
+  rows.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  const list = limit ? rows.slice(0, limit) : rows;
+  const dials = tally(await st.select(T.dials, ALL));
+  const groups = tally(await st.select(T.groups, ALL));
+  const colls = tally(await st.select(T.collections, ALL));
+  return list.map((u) => ({
+    id: u.id,
+    email: u.email,
+    name: u.name,
+    activated: isActivated({ id: u.id, email: u.email, emailVerified: u.emailVerified, activatedAt: u.activatedAt } as User),
+    dialCount: dials.get(u.id) ?? 0,
+    groupCount: groups.get(u.id) ?? 0,
+    collectionCount: colls.get(u.id) ?? 0,
+    createdAt: u.createdAt,
+    lastSeenAt: u.lastSeenAt,
   }));
 }
 
 router.get("/vault/overview", async (req, res) => {
   await audit(req, "view_overview");
-  const weekAgo = new Date(Date.now() - 7 * 86_400_000);
-  const [totals] = (
-    await db.execute<{ users: number; active: number; dials: number; groups: number }>(sql`
-      SELECT
-        (SELECT count(*)::int FROM users) AS users,
-        (SELECT count(*)::int FROM users WHERE last_seen_at >= ${weekAgo}) AS active,
-        (SELECT count(*)::int FROM dials) AS dials,
-        (SELECT count(*)::int FROM groups) AS groups
-    `)
-  ).rows;
-  const [{ pending } = { pending: 0 }] = await db
-    .select({ pending: sql<number>`count(*)::int` })
-    .from(invitesTable)
-    .where(and(isNull(invitesTable.usedAt), isNull(invitesTable.revokedAt), sql`(${invitesTable.expiresAt} IS NULL OR ${invitesTable.expiresAt} > now())`));
+  const st = currentStore();
+  const weekAgo = Date.now() - 7 * 86_400_000;
+  const users = await st.select(T.users, ALL);
+  const active = users.filter((u) => u.last_seen_at && new Date(String(u.last_seen_at)).getTime() >= weekAgo).length;
+  const now = Date.now();
+  const pending = (await st.select(T.invites, "used_at IS NULL AND revoked_at IS NULL")).filter(
+    (i) => !i.expires_at || new Date(String(i.expires_at)).getTime() > now,
+  ).length;
   res.json({
-    totalUsers: Number(totals?.users ?? 0),
-    activeUsers: Number(totals?.active ?? 0),
-    totalDials: Number(totals?.dials ?? 0),
-    totalGroups: Number(totals?.groups ?? 0),
-    pendingInvites: Number(pending),
+    totalUsers: users.length,
+    activeUsers: active,
+    totalDials: await st.count(T.dials, ALL),
+    totalGroups: await st.count(T.groups, ALL),
+    pendingInvites: pending,
     recentUsers: await vaultUsers(8),
   });
 });
@@ -91,20 +95,19 @@ router.get("/vault/users", async (req, res) => {
 });
 
 router.get("/vault/users/:id", async (req, res) => {
+  const st = currentStore();
   const targetId = String(req.params.id ?? "");
-  const [target] = await db.select().from(usersTable).where(eq(usersTable.id, targetId));
+  const target = await usersRepo.byId(st, targetId);
   if (!target) {
     res.status(404).json({ error: "User not found" });
     return;
   }
   await audit(req, "view_library", target);
-  const groups = await db.select().from(groupsTable).where(eq(groupsTable.userId, targetId)).orderBy(asc(groupsTable.position));
-  const dials = await db
-    .select()
-    .from(dialsTable)
-    .where(eq(dialsTable.userId, targetId))
-    .orderBy(asc(dialsTable.groupId), asc(dialsTable.position));
-  const collections = await db.select().from(collectionsTable).where(eq(collectionsTable.userId, targetId));
+  const groups = await groupsBasic.listForUser(st, targetId);
+  const dials = (await dialsRepo.listForUser(st, targetId)).sort(
+    (a, b) => String(a.groupId ?? "").localeCompare(String(b.groupId ?? "")) || a.position - b.position,
+  );
+  const collections = await collectionsRepo.list(st, targetId);
   const [summary] = (await vaultUsers()).filter((u) => u.id === targetId);
   res.json({
     user: summary,
@@ -114,17 +117,50 @@ router.get("/vault/users/:id", async (req, res) => {
   });
 });
 
+// Every user's bookmarks in one list. Read-only; the view itself is audit-logged.
+router.get("/vault/bookmarks", async (req, res) => {
+  const st = currentStore();
+  const [dialRows, groupRows, userRows] = await Promise.all([
+    st.select(T.dials, ALL),
+    st.select(T.groups, ALL),
+    st.select(T.users, ALL),
+  ]);
+  await audit(req, "view_all_bookmarks", null, `${dialRows.length} bookmarks`);
+  const groupNames = new Map(groupRows.map((g) => [String(g.id), String(g.group_name ?? "")]));
+  const owners = new Map(
+    userRows.map((u) => [String(u.user_key), { email: String(u.email ?? ""), name: u.display_name ? String(u.display_name) : null }]),
+  );
+  const out = dialRows.map((r) => {
+    const ownerId = String(r.user_key);
+    const owner = owners.get(ownerId);
+    return {
+      id: String(r.id),
+      url: String(r.url ?? ""),
+      title: String(r.title ?? ""),
+      domain: String(r.domain ?? ""),
+      faviconUrl: r.favicon_url ? String(r.favicon_url) : null,
+      groupName: r.group_id ? (groupNames.get(String(r.group_id)) ?? null) : null,
+      ownerId,
+      ownerEmail: owner?.email ?? "",
+      ownerName: owner?.name ?? null,
+      createdAt: r.created_at ? new Date(String(r.created_at)) : new Date(0),
+    };
+  });
+  out.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+  res.json(out);
+});
+
 router.get("/vault/audit", async (req, res) => {
   await audit(req, "view_audit");
-  const rows = await db.select().from(adminAuditTable).orderBy(desc(adminAuditTable.createdAt)).limit(300);
+  const rows = (await currentStore().select(T.adminAudit, ALL, "ROWID DESC")).slice(0, 300);
   res.json(
     rows.map((r) => ({
-      id: r.id,
-      actorEmail: r.actorEmail,
-      action: r.action,
-      targetEmail: r.targetEmail,
-      detail: r.detail,
-      createdAt: r.createdAt,
+      id: String(r.id),
+      actorEmail: String(r.actor_email ?? ""),
+      action: String(r.action ?? ""),
+      targetEmail: r.target_email ? String(r.target_email) : null,
+      detail: r.detail ? String(r.detail) : null,
+      createdAt: r.created_at ? new Date(String(r.created_at)) : new Date(0),
     })),
   );
 });

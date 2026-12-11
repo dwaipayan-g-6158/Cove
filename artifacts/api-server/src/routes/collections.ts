@@ -1,27 +1,31 @@
 import { Router, type IRouter } from "express";
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
-import { collectionItemsTable, collectionsTable, db, dialsTable, type Dial } from "@workspace/db";
+import { collections as collectionsRepo, currentStore, dials as dialsRepo } from "@workspace/datastore";
 import { AddCollectionItemsBody, CreateCollectionBody, RemoveCollectionItemsBody, UpdateCollectionBody } from "@workspace/api-zod";
-import { idParam, notFound, unlockTokenOf, validate } from "../lib/http";
-import { hiddenGroupIds, logActivity, ownedCollection, ownedDialIds, serializeCollections, serializeDials } from "../lib/library";
+import { notFound, rowIdParam, unlockTokenOf, validate } from "../lib/http";
+import {
+  hiddenGroupIds,
+  isVisible,
+  logActivity,
+  ownedCollection,
+  ownedDialIds,
+  serializeCollections,
+  serializeDials,
+  type Dial,
+} from "../lib/library";
 import { uid } from "../middlewares/auth";
 import { loadVisibleDials } from "./library";
 
 const router: IRouter = Router();
 
-async function collectionOut(userId: string, id: number, unlockToken: string | null) {
-  const [c] = await db.select().from(collectionsTable).where(eq(collectionsTable.id, id));
+async function collectionOut(userId: string, id: string, unlockToken: string | null) {
+  const c = await collectionsRepo.owned(currentStore(), userId, id);
   const hidden = await hiddenGroupIds(userId, unlockToken);
   return (await serializeCollections([c!], hidden))[0]!;
 }
 
 router.get("/collections", async (req, res) => {
   const userId = uid(req);
-  const rows = await db
-    .select()
-    .from(collectionsTable)
-    .where(eq(collectionsTable.userId, userId))
-    .orderBy(desc(collectionsTable.updatedAt));
+  const rows = (await collectionsRepo.list(currentStore(), userId)).sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
   res.json(await serializeCollections(rows, await hiddenGroupIds(userId, unlockTokenOf(req))));
 });
 
@@ -29,20 +33,17 @@ router.post("/collections", async (req, res) => {
   const body = validate(CreateCollectionBody, req.body, res);
   if (!body) return;
   const userId = uid(req);
-  const [c] = await db
-    .insert(collectionsTable)
-    .values({
-      userId,
-      name: body.name.trim(),
-      description: body.description?.trim() || null,
-      color: body.color ?? null,
-      icon: body.icon ?? null,
-    })
-    .returning();
+  const st = currentStore();
+  const c = await collectionsRepo.create(st, userId, {
+    name: body.name.trim(),
+    description: body.description?.trim() || null,
+    color: body.color ?? null,
+    icon: body.icon ?? null,
+  });
   const ids = await ownedDialIds(userId, body.dialIds ?? []);
-  if (ids.length) await db.insert(collectionItemsTable).values(ids.map((dialId) => ({ collectionId: c!.id, dialId })));
-  await logActivity(userId, "collection", `Created collection "${c!.name}"${ids.length ? ` with ${ids.length} links` : ""}`);
-  res.status(201).json(await collectionOut(userId, c!.id, unlockTokenOf(req)));
+  if (ids.length) await collectionsRepo.addItems(st, userId, c.id, ids);
+  await logActivity(userId, "collection", `Created collection "${c.name}"${ids.length ? ` with ${ids.length} links` : ""}`);
+  res.status(201).json(await collectionOut(userId, c.id, unlockTokenOf(req)));
 });
 
 const titleCase = (s: string) => s.replace(/[-_]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
@@ -50,7 +51,7 @@ const titleCase = (s: string) => s.replace(/[-_]+/g, " ").replace(/\b\w/g, (c) =
 router.get("/collections/suggestions", async (req, res) => {
   const userId = uid(req);
   const { dials } = await loadVisibleDials(userId, unlockTokenOf(req));
-  const existing = await db.select({ name: collectionsTable.name }).from(collectionsTable).where(eq(collectionsTable.userId, userId));
+  const existing = await collectionsRepo.list(currentStore(), userId);
   const taken = new Set(existing.map((e) => e.name.toLowerCase()));
 
   type Bucket = { key: string; name: string; basis: "tag" | "category" | "domain" | "content_type"; reason: (n: number) => string; dials: Dial[] };
@@ -92,48 +93,45 @@ router.get("/collections/suggestions", async (req, res) => {
 });
 
 router.get("/collections/:id", async (req, res) => {
-  const id = idParam(req, res);
+  const id = rowIdParam(req, res);
   if (!id) return;
   const userId = uid(req);
+  const st = currentStore();
   if (!(await ownedCollection(userId, id))) return notFound(res, "Collection not found");
   const hidden = await hiddenGroupIds(userId, unlockTokenOf(req));
-  const rows = await db
-    .select({ dial: dialsTable })
-    .from(collectionItemsTable)
-    .innerJoin(dialsTable, eq(dialsTable.id, collectionItemsTable.dialId))
-    .where(eq(collectionItemsTable.collectionId, id))
-    .orderBy(asc(collectionItemsTable.addedAt));
-  const dials = rows.map((r) => r.dial).filter((d) => d.groupId === null || !hidden.includes(d.groupId));
+  const items = await collectionsRepo.items(st, userId, { collectionIds: [id] }); // sorted by addedAt
+  const byId = new Map((await dialsRepo.byIds(st, userId, items.map((i) => i.dialId))).map((d) => [d.id, d]));
+  const dials = items.map((i) => byId.get(i.dialId)).filter((d): d is Dial => !!d && isVisible(d, hidden));
   res.json({ collection: await collectionOut(userId, id, unlockTokenOf(req)), dials: await serializeDials(dials) });
 });
 
 router.patch("/collections/:id", async (req, res) => {
-  const id = idParam(req, res);
+  const id = rowIdParam(req, res);
   if (!id) return;
   const body = validate(UpdateCollectionBody, req.body, res);
   if (!body) return;
   if (!(await ownedCollection(uid(req), id))) return notFound(res, "Collection not found");
-  const patch: Record<string, unknown> = {};
+  const patch: Parameters<typeof collectionsRepo.update>[2] = {};
   if (body.name !== undefined) patch.name = body.name.trim();
-  if (body.description !== undefined) patch.description = body.description;
-  if (body.color !== undefined) patch.color = body.color;
-  if (body.icon !== undefined) patch.icon = body.icon;
-  if (Object.keys(patch).length) await db.update(collectionsTable).set(patch).where(eq(collectionsTable.id, id));
+  if (body.description !== undefined) patch.description = body.description ?? null;
+  if (body.color !== undefined) patch.color = body.color ?? null;
+  if (body.icon !== undefined) patch.icon = body.icon ?? null;
+  if (Object.keys(patch).length) await collectionsRepo.update(currentStore(), id, patch);
   res.json(await collectionOut(uid(req), id, unlockTokenOf(req)));
 });
 
 router.delete("/collections/:id", async (req, res) => {
-  const id = idParam(req, res);
+  const id = rowIdParam(req, res);
   if (!id) return;
   const c = await ownedCollection(uid(req), id);
   if (!c) return notFound(res, "Collection not found");
-  await db.delete(collectionsTable).where(eq(collectionsTable.id, id));
+  await collectionsRepo.remove(currentStore(), uid(req), id);
   await logActivity(uid(req), "collection", `Deleted collection "${c.name}" (its links were kept)`);
   res.status(204).end();
 });
 
 router.post("/collections/:id/items", async (req, res) => {
-  const id = idParam(req, res);
+  const id = rowIdParam(req, res);
   if (!id) return;
   const body = validate(AddCollectionItemsBody, req.body, res);
   if (!body) return;
@@ -141,27 +139,23 @@ router.post("/collections/:id/items", async (req, res) => {
   if (!(await ownedCollection(userId, id))) return notFound(res, "Collection not found");
   const ids = await ownedDialIds(userId, body.dialIds);
   if (ids.length) {
-    await db
-      .insert(collectionItemsTable)
-      .values(ids.map((dialId) => ({ collectionId: id, dialId })))
-      .onConflictDoNothing();
-    await db.update(collectionsTable).set({ updatedAt: new Date() }).where(eq(collectionsTable.id, id));
+    await collectionsRepo.addItems(currentStore(), userId, id, ids);
+    await collectionsRepo.update(currentStore(), id, {}); // bumps updated_at
   }
   res.json(await collectionOut(userId, id, unlockTokenOf(req)));
 });
 
 router.post("/collections/:id/items/remove", async (req, res) => {
-  const id = idParam(req, res);
+  const id = rowIdParam(req, res);
   if (!id) return;
   const body = validate(RemoveCollectionItemsBody, req.body, res);
   if (!body) return;
   const userId = uid(req);
   if (!(await ownedCollection(userId, id))) return notFound(res, "Collection not found");
-  if (body.dialIds.length) {
-    await db
-      .delete(collectionItemsTable)
-      .where(and(eq(collectionItemsTable.collectionId, id), inArray(collectionItemsTable.dialId, body.dialIds)));
-    await db.update(collectionsTable).set({ updatedAt: new Date() }).where(eq(collectionsTable.id, id));
+  const ids = body.dialIds.map(String).filter((x) => /^\d+$/.test(x));
+  if (ids.length) {
+    await collectionsRepo.removeItems(currentStore(), userId, id, ids);
+    await collectionsRepo.update(currentStore(), id, {});
   }
   res.json(await collectionOut(userId, id, unlockTokenOf(req)));
 });

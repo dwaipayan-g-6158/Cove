@@ -267,6 +267,20 @@ export const searchPinsTable = pgTable(
   (t) => [primaryKey({ columns: [t.userId, t.queryNorm, t.dialId] })],
 );
 
+// Saved searches, synced across devices. queryNorm dedupes case/whitespace variants.
+export const savedSearchesTable = pgTable(
+  "saved_searches",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => usersTable.id, { onDelete: "cascade" }),
+    queryNorm: text("query_norm").notNull(),
+    query: text("query").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.queryNorm] }), index("saved_searches_user_idx").on(t.userId, t.createdAt)],
+);
+
 // "Never show this domain" in search.
 export const searchBlockedDomainsTable = pgTable(
   "search_blocked_domains",

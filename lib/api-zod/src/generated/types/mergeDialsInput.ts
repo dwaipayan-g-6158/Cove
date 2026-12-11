@@ -7,7 +7,8 @@
  */
 
 export interface MergeDialsInput {
-  keepId: number;
+  /** @pattern ^[0-9]{1,20}$ */
+  keepId: string;
   /** @minItems 1 */
-  mergeIds: number[];
+  mergeIds: string[];
 }

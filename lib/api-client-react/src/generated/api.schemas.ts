@@ -47,7 +47,8 @@ export const InviteStatus = {
 } as const;
 
 export interface Invite {
-  id: number;
+  /** @pattern ^[0-9]{1,20}$ */
+  id: string;
   code: string;
   /** @nullable */
   email: string | null;
@@ -82,9 +83,10 @@ export interface InviteCheck {
 }
 
 export interface Group {
-  id: number;
+  /** @pattern ^[0-9]{1,20}$ */
+  id: string;
   /** @nullable */
-  workspaceId: number | null;
+  workspaceId: string | null;
   name: string;
   /** @nullable */
   color: string | null;
@@ -115,7 +117,7 @@ export interface GroupInput {
 
 export interface GroupUpdate {
   /** Move the group to another workspace */
-  workspaceId?: number;
+  workspaceId?: string;
   /**
      * @minLength 1
      * @maxLength 80
@@ -128,7 +130,7 @@ export interface GroupUpdate {
 }
 
 export interface ReorderInput {
-  ids: number[];
+  ids: string[];
 }
 
 export interface GroupPasswordInput {
@@ -256,9 +258,10 @@ export const DialEnrichmentStatus = {
 } as const;
 
 export interface Dial {
-  id: number;
+  /** @pattern ^[0-9]{1,20}$ */
+  id: string;
   /** @nullable */
-  groupId: number | null;
+  groupId: string | null;
   /** @nullable */
   groupName: string | null;
   url: string;
@@ -324,7 +327,7 @@ export interface Dial {
      */
   healthNote: string | null;
   enrichmentStatus: DialEnrichmentStatus;
-  collectionIds: number[];
+  collectionIds: string[];
 }
 
 export interface DialPage {
@@ -336,7 +339,8 @@ export interface DialInput {
   /** @minLength 1 */
   url: string;
   title?: string;
-  groupId?: number;
+  /** @pattern ^[0-9]{1,20}$ */
+  groupId?: string;
   /** @maxLength 4000 */
   notes?: string;
   /** Save to the Inbox instead of a group */
@@ -358,7 +362,7 @@ export interface DialUpdate {
   /** false takes the link out of the Inbox */
   inbox?: boolean;
   /** @nullable */
-  groupId?: number | null;
+  groupId?: string | null;
   tags?: string[];
   /** @nullable */
   category?: string | null;
@@ -397,13 +401,15 @@ export interface DuplicateReport {
 }
 
 export interface MergeDialsInput {
-  keepId: number;
+  /** @pattern ^[0-9]{1,20}$ */
+  keepId: string;
   /** @minItems 1 */
-  mergeIds: number[];
+  mergeIds: string[];
 }
 
 export interface Workspace {
-  id: number;
+  /** @pattern ^[0-9]{1,20}$ */
+  id: string;
   name: string;
   /** @nullable */
   icon: string | null;
@@ -437,7 +443,8 @@ export interface Workspace {
 
 export interface WorkspaceList {
   items: Workspace[];
-  activeId: number;
+  /** @pattern ^[0-9]{1,20}$ */
+  activeId: string;
 }
 
 export interface WorkspaceInput {
@@ -516,7 +523,8 @@ export interface UrlPreview {
 export interface DialBulkInput {
   /** @maxItems 500 */
   urls: string[];
-  groupId?: number;
+  /** @pattern ^[0-9]{1,20}$ */
+  groupId?: string;
 }
 
 export interface SkippedUrl {
@@ -548,11 +556,12 @@ export const DialBulkActionInputAction = {
 
 export interface DialBulkActionInput {
   /** @minItems 1 */
-  ids: number[];
+  ids: string[];
   action: DialBulkActionInputAction;
   /** @nullable */
-  groupId?: number | null;
-  collectionId?: number;
+  groupId?: string | null;
+  /** @pattern ^[0-9]{1,20}$ */
+  collectionId?: string;
   tags?: string[];
 }
 
@@ -564,13 +573,13 @@ export interface RefreshLayoutsInput {
 export interface BulkActionResult {
   affected: number;
   /** @nullable */
-  jobId: number | null;
+  jobId: string | null;
 }
 
 export interface DialReorderInput {
   /** @nullable */
-  groupId?: number | null;
-  ids: number[];
+  groupId?: string | null;
+  ids: string[];
 }
 
 export interface SearchFilter {
@@ -627,13 +636,19 @@ export interface SearchHistoryInput {
   query: string;
 }
 
+export interface SavedSearch {
+  query: string;
+  createdAt: string;
+}
+
 export interface SearchPinInput {
   /**
      * @minLength 1
      * @maxLength 300
      */
   query: string;
-  dialId: number;
+  /** @pattern ^[0-9]{1,20}$ */
+  dialId: string;
 }
 
 export interface BlockDomainInput {
@@ -655,7 +670,8 @@ export interface SearchStatus {
  * Just enough of a link to search it on the device
  */
 export interface SearchIndexItem {
-  id: number;
+  /** @pattern ^[0-9]{1,20}$ */
+  id: string;
   title: string;
   url: string;
   domain: string;
@@ -702,7 +718,8 @@ export interface SearchSelectionInput {
      * @maxLength 300
      */
   query: string;
-  dialId: number;
+  /** @pattern ^[0-9]{1,20}$ */
+  dialId: string;
 }
 
 export interface FacetCount {
@@ -752,11 +769,12 @@ export const ActivityItemKind = {
 } as const;
 
 export interface ActivityItem {
-  id: number;
+  /** @pattern ^[0-9]{1,20}$ */
+  id: string;
   kind: ActivityItemKind;
   message: string;
   /** @nullable */
-  dialId: number | null;
+  dialId: string | null;
   createdAt: string;
 }
 
@@ -768,7 +786,8 @@ export interface TagRenameInput {
 }
 
 export interface Collection {
-  id: number;
+  /** @pattern ^[0-9]{1,20}$ */
+  id: string;
   name: string;
   /** @nullable */
   description: string | null;
@@ -791,7 +810,7 @@ export interface CollectionInput {
   description?: string;
   color?: string;
   icon?: string;
-  dialIds?: number[];
+  dialIds?: string[];
 }
 
 export interface CollectionUpdate {
@@ -814,7 +833,7 @@ export interface CollectionDetail {
 }
 
 export interface CollectionItemsInput {
-  dialIds: number[];
+  dialIds: string[];
 }
 
 export type CollectionSuggestionBasis = typeof CollectionSuggestionBasis[keyof typeof CollectionSuggestionBasis];
@@ -832,7 +851,7 @@ export interface CollectionSuggestion {
   name: string;
   reason: string;
   basis: CollectionSuggestionBasis;
-  dialIds: number[];
+  dialIds: string[];
   sampleThumbnails: string[];
 }
 
@@ -896,7 +915,8 @@ export const JobStatus = {
 } as const;
 
 export interface Job {
-  id: number;
+  /** @pattern ^[0-9]{1,20}$ */
+  id: string;
   kind: JobKind;
   status: JobStatus;
   total: number;
@@ -922,7 +942,7 @@ export interface HealthReport {
 }
 
 export interface HealthCheckInput {
-  dialIds?: number[];
+  dialIds?: string[];
 }
 
 export interface SnapshotCounts {
@@ -943,7 +963,8 @@ export const RestorePointKind = {
 } as const;
 
 export interface RestorePoint {
-  id: number;
+  /** @pattern ^[0-9]{1,20}$ */
+  id: string;
   name: string;
   /** @nullable */
   note: string | null;
@@ -974,7 +995,8 @@ export interface RestorePointDetail {
 
 export interface RestoreResult {
   restored: boolean;
-  safetyPointId: number;
+  /** @pattern ^[0-9]{1,20}$ */
+  safetyPointId: string;
   counts: SnapshotCounts;
 }
 
@@ -1022,7 +1044,7 @@ export interface ImportResult {
   dialsCreated: number;
   duplicatesSkipped: number;
   /** Safety restore point taken before importing */
-  restorePointId: number;
+  restorePointId: string;
 }
 
 export interface ExportBundle { [key: string]: unknown }
@@ -1345,7 +1367,8 @@ export interface FocusBlocklist {
 }
 
 export interface ApiToken {
-  id: number;
+  /** @pattern ^[0-9]{1,20}$ */
+  id: string;
   name: string;
   prefix: string;
   /** @nullable */
@@ -1368,7 +1391,8 @@ export interface ApiTokenCreated {
 }
 
 export interface Conversation {
-  id: number;
+  /** @pattern ^[0-9]{1,20}$ */
+  id: string;
   title: string;
   messageCount: number;
   createdAt: string;
@@ -1388,7 +1412,8 @@ export const ChatMessageRole = {
 } as const;
 
 export interface ChatMessage {
-  id: number;
+  /** @pattern ^[0-9]{1,20}$ */
+  id: string;
   role: ChatMessageRole;
   /** Markdown */
   content: string;
@@ -1457,6 +1482,22 @@ export interface VaultOverview {
   recentUsers: VaultUser[];
 }
 
+export interface VaultBookmark {
+  id: string;
+  url: string;
+  title: string;
+  domain: string;
+  /** @nullable */
+  faviconUrl: string | null;
+  /** @nullable */
+  groupName: string | null;
+  ownerId: string;
+  ownerEmail: string;
+  /** @nullable */
+  ownerName: string | null;
+  createdAt: string;
+}
+
 export interface VaultUserLibrary {
   user: VaultUser;
   groups: Group[];
@@ -1465,7 +1506,8 @@ export interface VaultUserLibrary {
 }
 
 export interface AuditEntry {
-  id: number;
+  /** @pattern ^[0-9]{1,20}$ */
+  id: string;
   actorEmail: string;
   action: string;
   /** @nullable */
@@ -1480,7 +1522,10 @@ all?: boolean;
 };
 
 export type ListDialsParams = {
-groupId?: number;
+/**
+ * @pattern ^[0-9]{1,20}$
+ */
+groupId?: string;
 q?: string;
 /**
  * Comma-separated tags (all must match)
@@ -1489,7 +1534,10 @@ tags?: string;
 category?: string;
 contentType?: string;
 domain?: string;
-collectionId?: number;
+/**
+ * @pattern ^[0-9]{1,20}$
+ */
+collectionId?: string;
 health?: HealthStatusValue;
 pinned?: boolean;
 /**
@@ -1531,7 +1579,14 @@ limit?: number;
 
 export type UnpinSearchResultParams = {
 query: string;
-dialId: number;
+/**
+ * @pattern ^[0-9]{1,20}$
+ */
+dialId: string;
+};
+
+export type RemoveSavedSearchParams = {
+query: string;
 };
 
 export type GetSearchIndexParams = {

@@ -9,7 +9,8 @@ import type { RestorePointKind } from './restorePointKind';
 import type { SnapshotCounts } from './snapshotCounts';
 
 export interface RestorePoint {
-  id: number;
+  /** @pattern ^[0-9]{1,20}$ */
+  id: string;
   name: string;
   /** @nullable */
   note: string | null;

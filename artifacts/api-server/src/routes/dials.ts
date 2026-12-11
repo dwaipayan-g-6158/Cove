@@ -1,6 +1,5 @@
 import { Router, type IRouter } from "express";
-import { and, asc, desc, eq, ilike, inArray, or, sql, type SQL } from "drizzle-orm";
-import { collectionItemsTable, db, dialsTable, jobsTable } from "@workspace/db";
+import { collections as collectionsRepo, currentStore, dials as dialsRepo, q, type DialPatch } from "@workspace/datastore";
 import {
   BulkDialActionBody,
   RefreshDialLayoutsBody,
@@ -13,120 +12,113 @@ import {
   ReorderDialsBody,
   UpdateDialBody,
 } from "@workspace/api-zod";
-import { cleanTags, idParam, notFound, queryBool, unlockTokenOf, validate } from "../lib/http";
+import { cleanTags, notFound, queryBool, rowIdParam, unlockTokenOf, validate } from "../lib/http";
 import { queueIndex, rankedForList } from "../lib/searchIndex";
 import {
   ensureDefaultGroup,
   hiddenGroupIds,
+  isVisible,
   logActivity,
   nextDialPosition,
   ownedCollection,
   ownedDialIds,
   ownedGroup,
+  parseId,
   serializeDials,
-  visibleDialFilter,
+  type Dial,
 } from "../lib/library";
 import { canonicalUrl, domainOf, normalizeInputUrl, titleFromUrl } from "../lib/urls";
 import { fetchPage, parseMeta } from "../lib/fetchPage";
 import { enrichDial, faviconFallback, FULL_SINGLE, LAYOUT_ONLY, markPending, queueEnrichment, queueHealthChecks } from "../lib/enrich";
-import { createJob, serializeJob } from "../lib/jobs";
+import { createJob, runningJob, serializeJob } from "../lib/jobs";
 import { captureFailureMessage, downloadImage, screenshot, storeImage, thumbnailPublicUrl } from "../lib/thumbnails";
 import type { SiteLayoutData } from "../lib/layout";
 import { deriveSiteStyle } from "../lib/color";
 import { uid } from "../middlewares/auth";
 
+// Ids arrive from the generated zod schemas, which may still type them as numbers;
+// Data Store ROWIDs are handled as digit strings throughout.
+const sid = (v: unknown): string | null => (v === undefined || v === null ? null : parseId(v));
+
 const router: IRouter = Router();
 
-async function oneDial(userId: string, id: number) {
-  const [d] = await db
-    .select()
-    .from(dialsTable)
-    .where(and(eq(dialsTable.id, id), eq(dialsTable.userId, userId)));
-  return d;
-}
+const st = () => currentStore();
+const oneDial = (userId: string, id: string) => dialsRepo.owned(st(), userId, id);
 
-async function serializeOne(id: number) {
-  const [d] = await db.select().from(dialsTable).where(eq(dialsTable.id, id));
-  return (await serializeDials([d!]))[0]!;
+async function serializeOne(d: Dial) {
+  return (await serializeDials([d]))[0]!;
 }
 
 /** Resolve the target group: the given one (if owned) or the user's first group. */
-async function resolveGroup(userId: string, groupId: number | null | undefined): Promise<number | null> {
-  if (groupId) {
-    const g = await ownedGroup(userId, groupId);
-    if (!g) return null;
-    return g.id;
-  }
+async function resolveGroup(userId: string, groupId: unknown): Promise<string | null> {
+  const gid = sid(groupId);
+  if (gid) return (await ownedGroup(userId, gid))?.id ?? null;
+  if (groupId) return null;
   return (await ensureDefaultGroup(userId)).id;
 }
 
+const time = (x: Date | null) => (x ? x.getTime() : null);
+const byId = (a: Dial, b: Dial) => (BigInt(a.id) < BigInt(b.id) ? -1 : BigInt(a.id) > BigInt(b.id) ? 1 : 0);
+const SORTS: Record<string, (a: Dial, b: Dial) => number> = {
+  manual: (a, b) => Number(b.pinned) - Number(a.pinned) || a.position - b.position || byId(a, b),
+  recent: (a, b) => b.createdAt.getTime() - a.createdAt.getTime() || byId(b, a),
+  oldest: (a, b) => a.createdAt.getTime() - b.createdAt.getTime() || byId(a, b),
+  title: (a, b) => a.title.toLowerCase().localeCompare(b.title.toLowerCase()),
+  most_visited: (a, b) => b.visitCount - a.visitCount || (time(b.lastVisitedAt) ?? 0) - (time(a.lastVisitedAt) ?? 0),
+  last_visited: (a, b) => (time(b.lastVisitedAt) ?? -Infinity) - (time(a.lastVisitedAt) ?? -Infinity) || byId(b, a),
+  least_recent_visit: (a, b) =>
+    (time(a.lastVisitedAt) ?? -Infinity) - (time(b.lastVisitedAt) ?? -Infinity) || a.createdAt.getTime() - b.createdAt.getTime(),
+};
+
 router.get("/dials", async (req, res) => {
-  const q = validate(ListDialsQueryParams, req.query, res);
-  if (!q) return;
+  const qp = validate(ListDialsQueryParams, req.query, res);
+  if (!qp) return;
   const userId = uid(req);
   const hidden = await hiddenGroupIds(userId, unlockTokenOf(req));
-  if (q.groupId && hidden.includes(q.groupId)) {
+  const groupId = sid(qp.groupId);
+  if (groupId && hidden.includes(groupId)) {
     res.json({ items: [], total: 0 });
     return;
   }
-  const conds: SQL[] = [eq(dialsTable.userId, userId), visibleDialFilter(hidden)];
-  if (q.groupId) conds.push(eq(dialsTable.groupId, q.groupId));
-  if (q.tags) {
-    const tags = q.tags
-      .split(",")
-      .map((t) => t.trim().toLowerCase())
-      .filter(Boolean);
-    if (tags.length) conds.push(sql`${dialsTable.tags} @> ARRAY[${sql.join(tags.map((t) => sql`${t}`), sql`, `)}]::text[]`);
+  // Equality filters go to ZCQL; the rest are applied in memory.
+  const where: string[] = [];
+  if (groupId) where.push(`group_id = ${q(groupId)}`);
+  if (qp.category) where.push(`category = ${q(qp.category)}`);
+  if (qp.contentType) where.push(`content_type = ${q(qp.contentType)}`);
+  if (qp.domain) where.push(`domain = ${q(qp.domain)}`);
+  if (qp.health) where.push(`health_status = ${q(qp.health)}`);
+  let pool = (await dialsRepo.listForUser(st(), userId, where.join(" AND "))).filter((d) => isVisible(d, hidden));
+
+  if (qp.tags) {
+    const tags = qp.tags.split(",").map((t) => t.trim().toLowerCase()).filter(Boolean);
+    if (tags.length) pool = pool.filter((d) => tags.every((t) => d.tags.includes(t)));
   }
-  if (q.category) conds.push(eq(dialsTable.category, q.category));
-  if (q.contentType) conds.push(eq(dialsTable.contentType, q.contentType));
-  if (q.domain) conds.push(eq(dialsTable.domain, q.domain));
-  if (q.health) conds.push(eq(dialsTable.healthStatus, q.health));
   const inbox = queryBool(req.query.inbox);
-  if (inbox !== undefined) conds.push(eq(dialsTable.inbox, inbox));
+  if (inbox !== undefined) pool = pool.filter((d) => d.inbox === inbox);
   const pinned = queryBool(req.query.pinned);
-  if (pinned !== undefined) conds.push(eq(dialsTable.pinned, pinned));
-  if (q.collectionId) {
-    if (!(await ownedCollection(userId, q.collectionId))) return notFound(res, "Collection not found");
-    conds.push(
-      inArray(
-        dialsTable.id,
-        db.select({ id: collectionItemsTable.dialId }).from(collectionItemsTable).where(eq(collectionItemsTable.collectionId, q.collectionId)),
-      ),
-    );
+  if (pinned !== undefined) pool = pool.filter((d) => d.pinned === pinned);
+  const collectionId = sid(qp.collectionId);
+  if (qp.collectionId !== undefined && qp.collectionId !== null) {
+    if (!collectionId || !(await ownedCollection(userId, collectionId))) return notFound(res, "Collection not found");
+    const inColl = new Set((await collectionsRepo.items(st(), userId, { collectionIds: [collectionId] })).map((i) => i.dialId));
+    pool = pool.filter((d) => inColl.has(d.id));
   }
-  const order = {
-    manual: [desc(dialsTable.pinned), asc(dialsTable.position), asc(dialsTable.id)],
-    recent: [desc(dialsTable.createdAt), desc(dialsTable.id)],
-    oldest: [asc(dialsTable.createdAt), asc(dialsTable.id)],
-    title: [asc(sql`lower(${dialsTable.title})`)],
-    most_visited: [desc(dialsTable.visitCount), desc(dialsTable.lastVisitedAt)],
-    last_visited: [sql`${dialsTable.lastVisitedAt} DESC NULLS LAST`, desc(dialsTable.id)],
-    least_recent_visit: [sql`${dialsTable.lastVisitedAt} ASC NULLS FIRST`, asc(dialsTable.createdAt)],
-  }[q.sort ?? "manual"];
-  // Text search uses the same engine as Spotlight (word starts, initials, typos, filters in the text).
-  // Without an explicit sort the best match comes first; with one, the matches are sorted that way.
-  const text = q.q?.trim();
+
+  const offset = qp.offset ?? 0;
+  const limit = qp.limit ?? 200;
+  // Text search uses the same engine as Spotlight. Without an explicit sort the best match comes first.
+  const text = qp.q?.trim();
   if (text) {
-    const ranked = await rankedForList(userId, and(...conds), text);
-    if (!q.sort) {
-      const offset = q.offset ?? 0;
-      const page = ranked.slice(offset, offset + (q.limit ?? 200)).map((r) => r.dial);
-      res.json({ items: await serializeDials(page), total: ranked.length });
+    const ranked = await rankedForList(userId, pool, text);
+    if (!qp.sort) {
+      res.json({ items: await serializeDials(ranked.slice(offset, offset + limit).map((r) => r.dial)), total: ranked.length });
       return;
     }
-    conds.push(ranked.length ? inArray(dialsTable.id, ranked.map((r) => r.dial.id)) : sql`FALSE`);
+    const hit = new Set(ranked.map((r) => r.dial.id));
+    pool = pool.filter((d) => hit.has(d.id));
   }
-  const where = and(...conds);
-  const [{ total } = { total: 0 }] = await db.select({ total: sql<number>`count(*)::int` }).from(dialsTable).where(where);
-  const rows = await db
-    .select()
-    .from(dialsTable)
-    .where(where)
-    .orderBy(...order)
-    .limit(q.limit ?? 200)
-    .offset(q.offset ?? 0);
-  res.json({ items: await serializeDials(rows), total: Number(total) });
+  pool.sort(SORTS[qp.sort ?? "manual"] ?? SORTS.manual!);
+  res.json({ items: await serializeDials(pool.slice(offset, offset + limit)), total: pool.length });
 });
 
 router.post("/dials", async (req, res) => {
@@ -142,26 +134,22 @@ router.post("/dials", async (req, res) => {
   const groupId = inbox ? null : await resolveGroup(userId, body.groupId);
   if (!inbox && groupId === null) return notFound(res, "Group not found");
   const title = body.title?.trim();
-  const [d] = await db
-    .insert(dialsTable)
-    .values({
-      userId,
-      groupId,
-      inbox,
-      notes: body.notes?.trim() || null,
-      url,
-      normalizedUrl: canonicalUrl(url),
-      title: title || titleFromUrl(url),
-      titleLocked: !!title,
-      domain: domainOf(url),
-      faviconUrl: faviconFallback(domainOf(url)),
-      position: await nextDialPosition(userId, groupId),
-      enrichmentStatus: "pending",
-    })
-    .returning();
-  queueEnrichment([d!.id], FULL_SINGLE);
-  await logActivity(userId, "added", `${inbox ? "Saved to Inbox" : "Saved"} ${d!.title}`, d!.id);
-  res.status(201).json(await serializeOne(d!.id));
+  const d = await dialsRepo.create(st(), userId, {
+    groupId,
+    inbox,
+    notes: body.notes?.trim() || null,
+    url,
+    normalizedUrl: canonicalUrl(url),
+    title: title || titleFromUrl(url),
+    titleLocked: !!title,
+    domain: domainOf(url),
+    faviconUrl: faviconFallback(domainOf(url)),
+    position: await nextDialPosition(userId, groupId),
+    enrichmentStatus: "pending",
+  });
+  queueEnrichment([d.id], FULL_SINGLE);
+  await logActivity(userId, "added", `${inbox ? "Saved to Inbox" : "Saved"} ${d.title}`, d.id);
+  res.status(201).json(await serializeOne(d));
 });
 
 router.post("/dials/preview", async (req, res) => {
@@ -172,11 +160,7 @@ router.post("/dials/preview", async (req, res) => {
     res.status(400).json({ error: "That doesn't look like a web address." });
     return;
   }
-  const [dup] = await db
-    .select({ id: dialsTable.id })
-    .from(dialsTable)
-    .where(and(eq(dialsTable.userId, uid(req)), eq(dialsTable.normalizedUrl, canonicalUrl(url))))
-    .limit(1);
+  const dup = await dialsRepo.byNormalizedUrl(st(), uid(req), canonicalUrl(url));
   const result = await fetchPage(url, 8000);
   const meta = result.html ? parseMeta(result.html, result.finalUrl) : null;
   res.json({
@@ -199,8 +183,7 @@ router.post("/dials/bulk", async (req, res) => {
   const userId = uid(req);
   const groupId = await resolveGroup(userId, body.groupId);
   if (groupId === null) return notFound(res, "Group not found");
-  const existing = await db.select({ n: dialsTable.normalizedUrl }).from(dialsTable).where(eq(dialsTable.userId, userId));
-  const seen = new Set(existing.map((e) => e.n));
+  const seen = new Set((await dialsRepo.listForUser(st(), userId)).map((e) => e.normalizedUrl));
   const skipped: Array<{ url: string; reason: string }> = [];
   const toInsert: Array<{ url: string; norm: string }> = [];
   for (const raw of body.urls) {
@@ -219,24 +202,20 @@ router.post("/dials/bulk", async (req, res) => {
     toInsert.push({ url, norm });
   }
   let pos = await nextDialPosition(userId, groupId);
-  const rows = toInsert.length
-    ? await db
-        .insert(dialsTable)
-        .values(
-          toInsert.map((t) => ({
-            userId,
-            groupId,
-            url: t.url,
-            normalizedUrl: t.norm,
-            title: titleFromUrl(t.url),
-            domain: domainOf(t.url),
-            faviconUrl: faviconFallback(domainOf(t.url)),
-            position: pos++,
-            enrichmentStatus: "pending",
-          })),
-        )
-        .returning()
-    : [];
+  const rows: Dial[] = [];
+  for (const t of toInsert)
+    rows.push(
+      await dialsRepo.create(st(), userId, {
+        groupId,
+        url: t.url,
+        normalizedUrl: t.norm,
+        title: titleFromUrl(t.url),
+        domain: domainOf(t.url),
+        faviconUrl: faviconFallback(domainOf(t.url)),
+        position: pos++,
+        enrichmentStatus: "pending",
+      }),
+    );
   queueEnrichment(rows.map((r) => r.id));
   if (rows.length) await logActivity(userId, "added", `Saved ${rows.length} link${rows.length === 1 ? "" : "s"} at once`);
   res.status(201).json({ created: await serializeDials(rows), skipped });
@@ -251,8 +230,7 @@ router.post("/dials/bulk-action", async (req, res) => {
     res.json({ affected: 0, jobId: null });
     return;
   }
-  const inIds = and(eq(dialsTable.userId, userId), inArray(dialsTable.id, ids));
-  let jobId: number | null = null;
+  let jobId: string | null = null;
   const plural = `${ids.length} dial${ids.length === 1 ? "" : "s"}`;
   switch (body.action) {
     case "move": {
@@ -260,19 +238,17 @@ router.post("/dials/bulk-action", async (req, res) => {
       const groupId = body.groupId === null ? null : await resolveGroup(userId, body.groupId);
       if (body.groupId !== null && groupId === null) return notFound(res, "Group not found");
       let pos = await nextDialPosition(userId, groupId);
-      await db.transaction(async (tx) => {
-        for (const id of ids) await tx.update(dialsTable).set({ groupId, inbox: false, position: pos++ }).where(eq(dialsTable.id, id));
-      });
+      for (const id of ids) await dialsRepo.update(st(), id, { groupId, inbox: false, position: pos++ });
       await logActivity(userId, "updated", `Moved ${plural}`);
       break;
     }
     case "delete":
-      await db.delete(dialsTable).where(inIds);
+      await dialsRepo.removeMany(st(), userId, ids);
       await logActivity(userId, "deleted", `Deleted ${plural}`);
       break;
     case "pin":
     case "unpin":
-      await db.update(dialsTable).set({ pinned: body.action === "pin" }).where(inIds);
+      for (const id of ids) await dialsRepo.update(st(), id, { pinned: body.action === "pin" });
       break;
     case "add_tags":
     case "remove_tags": {
@@ -281,31 +257,22 @@ router.post("/dials/bulk-action", async (req, res) => {
         res.status(400).json({ error: "Provide at least one tag." });
         return;
       }
-      const arr = sql`ARRAY[${sql.join(tags.map((t) => sql`${t}`), sql`, `)}]::text[]`;
-      await db
-        .update(dialsTable)
-        .set({
-          tags:
-            body.action === "add_tags"
-              ? sql`ARRAY(SELECT DISTINCT unnest(${dialsTable.tags} || ${arr}))`
-              : sql`ARRAY(SELECT t FROM unnest(${dialsTable.tags}) t WHERE NOT (t = ANY(${arr})))`,
-        })
-        .where(inIds);
+      for (const d of await dialsRepo.byIds(st(), userId, ids)) {
+        const next = body.action === "add_tags" ? [...new Set([...d.tags, ...tags])] : d.tags.filter((t) => !tags.includes(t));
+        await dialsRepo.update(st(), d.id, { tags: next });
+      }
+      queueIndex(userId, ids);
       break;
     }
     case "add_to_collection":
     case "remove_from_collection": {
-      if (!body.collectionId || !(await ownedCollection(userId, body.collectionId))) return notFound(res, "Collection not found");
+      const collId = sid(body.collectionId);
+      if (!collId || !(await ownedCollection(userId, collId))) return notFound(res, "Collection not found");
       if (body.action === "add_to_collection") {
-        await db
-          .insert(collectionItemsTable)
-          .values(ids.map((dialId) => ({ collectionId: body.collectionId!, dialId })))
-          .onConflictDoNothing();
+        await collectionsRepo.addItems(st(), userId, collId, ids);
         await logActivity(userId, "collection", `Added ${plural} to a collection`);
       } else {
-        await db
-          .delete(collectionItemsTable)
-          .where(and(eq(collectionItemsTable.collectionId, body.collectionId), inArray(collectionItemsTable.dialId, ids)));
+        await collectionsRepo.removeItems(st(), userId, collId, ids);
       }
       break;
     }
@@ -339,27 +306,12 @@ router.post("/dials/refresh-layouts", async (req, res) => {
   if (!body) return;
   const userId = uid(req);
   // One at a time per user: a second click returns the job that is already running.
-  const [running] = await db
-    .select()
-    .from(jobsTable)
-    .where(
-      and(
-        eq(jobsTable.userId, userId),
-        eq(jobsTable.kind, "thumbnails"),
-        eq(jobsTable.message, LAYOUT_JOB_MESSAGE),
-        inArray(jobsTable.status, ["queued", "running"]),
-      ),
-    )
-    .limit(1);
+  const running = await runningJob(userId, "thumbnails", LAYOUT_JOB_MESSAGE);
   if (running) {
     res.status(202).json(serializeJob(running));
     return;
   }
-  const rows = await db
-    .select({ id: dialsTable.id })
-    .from(dialsTable)
-    .where(body.all ? eq(dialsTable.userId, userId) : and(eq(dialsTable.userId, userId), sql`${dialsTable.siteLayout} IS NULL`));
-  const ids = rows.map((r) => r.id);
+  const ids = (await dialsRepo.listForUser(st(), userId, body.all ? "" : "site_layout IS NULL")).map((r) => r.id);
   const job = await createJob(userId, "thumbnails", ids.length, LAYOUT_JOB_MESSAGE);
   queueEnrichment(ids, { ...LAYOUT_ONLY, forceLayout: !!body.all }, job.id);
   if (ids.length) await logActivity(userId, "enriched", `Refreshing tile pictures for ${ids.length} link${ids.length === 1 ? "" : "s"}`);
@@ -370,23 +322,19 @@ router.post("/dials/reorder", async (req, res) => {
   const body = validate(ReorderDialsBody, req.body, res);
   if (!body) return;
   const userId = uid(req);
-  let groupId: number | null | undefined;
+  let groupId: string | undefined;
   if (body.groupId !== undefined && body.groupId !== null) {
-    if (!(await ownedGroup(userId, body.groupId))) return notFound(res, "Group not found");
-    groupId = body.groupId;
+    const gid = sid(body.groupId);
+    if (!gid || !(await ownedGroup(userId, gid))) return notFound(res, "Group not found");
+    groupId = gid;
   }
-  const ids = await ownedDialIds(userId, body.ids);
-  const owned = new Set(ids);
-  await db.transaction(async (tx) => {
-    let i = 0;
-    for (const id of body.ids) {
-      if (!owned.has(id)) continue;
-      await tx
-        .update(dialsTable)
-        .set(groupId ? { position: i++, groupId } : { position: i++ })
-        .where(eq(dialsTable.id, id));
-    }
-  });
+  const owned = new Set(await ownedDialIds(userId, body.ids));
+  let i = 0;
+  for (const raw of body.ids) {
+    const id = String(raw);
+    if (!owned.has(id)) continue;
+    await dialsRepo.update(st(), id, groupId ? { position: i++, groupId } : { position: i++ });
+  }
   res.json({ ok: true });
 });
 
@@ -415,12 +363,10 @@ function looseKey(url: string): string {
 router.get("/dials/duplicates", async (req, res) => {
   const userId = uid(req);
   const hidden = await hiddenGroupIds(userId, unlockTokenOf(req));
-  const rows = await db
-    .select()
-    .from(dialsTable)
-    .where(and(eq(dialsTable.userId, userId), visibleDialFilter(hidden)))
-    .orderBy(desc(dialsTable.visitCount), asc(dialsTable.createdAt));
-  const sets = new Map<string, typeof rows>();
+  const rows = (await dialsRepo.listForUser(st(), userId))
+    .filter((d) => isVisible(d, hidden))
+    .sort((a, b) => b.visitCount - a.visitCount || a.createdAt.getTime() - b.createdAt.getTime());
+  const sets = new Map<string, Dial[]>();
   for (const r of rows) {
     const k = looseKey(r.url);
     sets.set(k, [...(sets.get(k) ?? []), r]);
@@ -435,64 +381,54 @@ router.post("/dials/merge", async (req, res) => {
   const body = validate(MergeDialsBody, req.body, res);
   if (!body) return;
   const userId = uid(req);
-  const keep = await oneDial(userId, body.keepId);
+  const keepId = sid(body.keepId);
+  const keep = keepId ? await oneDial(userId, keepId) : null;
   if (!keep) return notFound(res, "Dial not found");
   const ids = (await ownedDialIds(userId, body.mergeIds)).filter((id) => id !== keep.id);
   if (!ids.length) {
-    res.json(await serializeOne(keep.id));
+    res.json(await serializeOne(keep));
     return;
   }
-  const others = await db.select().from(dialsTable).where(inArray(dialsTable.id, ids));
+  const others = await dialsRepo.byIds(st(), userId, ids);
   const all = [keep, ...others];
   const notes = [...new Set(all.map((d) => d.notes?.trim()).filter((n): n is string => !!n))].join("\n\n");
   const lastVisited = all.map((d) => d.lastVisitedAt).filter((d): d is Date => !!d).sort((a, b) => b.getTime() - a.getTime())[0] ?? null;
-  await db.transaction(async (tx) => {
-    const cols = await tx
-      .select({ c: collectionItemsTable.collectionId })
-      .from(collectionItemsTable)
-      .where(inArray(collectionItemsTable.dialId, ids));
-    if (cols.length)
-      await tx
-        .insert(collectionItemsTable)
-        .values([...new Set(cols.map((c) => c.c))].map((collectionId) => ({ collectionId, dialId: keep.id })))
-        .onConflictDoNothing();
-    await tx
-      .update(dialsTable)
-      .set({
-        tags: [...new Set(all.flatMap((d) => d.tags))].slice(0, 16),
-        notes: notes || null,
-        visitCount: all.reduce((n, d) => n + d.visitCount, 0),
-        lastVisitedAt: lastVisited,
-        pinned: all.some((d) => d.pinned),
-        inbox: keep.groupId === null && all.every((d) => d.inbox),
-        createdAt: all.reduce((m, d) => (d.createdAt < m ? d.createdAt : m), keep.createdAt),
-      })
-      .where(eq(dialsTable.id, keep.id));
-    await tx.delete(dialsTable).where(inArray(dialsTable.id, ids));
+  // No transactions: copy collection memberships and update the kept dial first, then delete the others.
+  const cols = await collectionsRepo.items(st(), userId, { dialIds: ids });
+  for (const collectionId of new Set(cols.map((c) => c.collectionId))) await collectionsRepo.addItems(st(), userId, collectionId, [keep.id]);
+  const merged = await dialsRepo.update(st(), keep.id, {
+    tags: [...new Set(all.flatMap((d) => d.tags))].slice(0, 16),
+    notes: notes || null,
+    visitCount: all.reduce((n, d) => n + d.visitCount, 0),
+    lastVisitedAt: lastVisited,
+    pinned: all.some((d) => d.pinned),
+    inbox: keep.groupId === null && all.every((d) => d.inbox),
+    createdAt: all.reduce((m, d) => (d.createdAt < m ? d.createdAt : m), keep.createdAt),
   });
+  await dialsRepo.removeMany(st(), userId, ids);
   await logActivity(userId, "updated", `Merged ${ids.length + 1} copies of ${keep.title}`, keep.id);
-  res.json(await serializeOne(keep.id));
+  res.json(await serializeOne(merged));
 });
 
 router.get("/dials/:id", async (req, res) => {
-  const id = idParam(req, res);
+  const id = rowIdParam(req, res);
   if (!id) return;
   const d = await oneDial(uid(req), id);
   if (!d) return notFound(res, "Dial not found");
   const hidden = await hiddenGroupIds(uid(req), unlockTokenOf(req));
-  if (d.groupId !== null && hidden.includes(d.groupId)) return notFound(res, "Dial not found");
-  res.json(await serializeOne(id));
+  if (!isVisible(d, hidden)) return notFound(res, "Dial not found");
+  res.json(await serializeOne(d));
 });
 
 router.patch("/dials/:id", async (req, res) => {
-  const id = idParam(req, res);
+  const id = rowIdParam(req, res);
   if (!id) return;
   const body = validate(UpdateDialBody, req.body, res);
   if (!body) return;
   const userId = uid(req);
   const d = await oneDial(userId, id);
   if (!d) return notFound(res, "Dial not found");
-  const patch: Record<string, unknown> = {};
+  const patch: DialPatch = {};
   let reEnrich = false;
   if (body.url !== undefined) {
     const url = normalizeInputUrl(body.url);
@@ -535,40 +471,38 @@ router.patch("/dials/:id", async (req, res) => {
   if (body.category !== undefined) patch.category = body.category;
   if (body.contentType !== undefined) patch.contentType = body.contentType;
   if (body.pinned !== undefined) patch.pinned = body.pinned;
-  if (Object.keys(patch).length) await db.update(dialsTable).set(patch).where(eq(dialsTable.id, id));
-  if (!reEnrich && (patch.title !== undefined || patch.notes !== undefined || patch.tags !== undefined || patch.description !== undefined)) queueIndex([id]);
+  const updated = Object.keys(patch).length ? await dialsRepo.update(st(), id, patch) : d;
+  if (!reEnrich && (patch.title !== undefined || patch.notes !== undefined || patch.tags !== undefined || patch.description !== undefined)) queueIndex(userId, [id]);
   if (reEnrich)
     queueEnrichment([id], { metadata: true, thumbnail: true, forceThumbnail: true, tags: body.tags === undefined, screenshotFirst: "if_picture_style" });
-  res.json(await serializeOne(id));
+  res.json(await serializeOne(updated));
 });
 
 router.delete("/dials/:id", async (req, res) => {
-  const id = idParam(req, res);
+  const id = rowIdParam(req, res);
   if (!id) return;
   const d = await oneDial(uid(req), id);
   if (!d) return notFound(res, "Dial not found");
-  await db.delete(dialsTable).where(eq(dialsTable.id, id));
+  await dialsRepo.removeMany(st(), uid(req), [id]);
   await logActivity(uid(req), "deleted", `Deleted ${d.title}`);
   res.status(204).end();
 });
 
 router.post("/dials/:id/visit", async (req, res) => {
-  const id = idParam(req, res);
+  const id = rowIdParam(req, res);
   if (!id) return;
   const d = await oneDial(uid(req), id);
   if (!d) return notFound(res, "Dial not found");
-  await db
-    .update(dialsTable)
-    .set({ visitCount: sql`${dialsTable.visitCount} + 1`, lastVisitedAt: new Date(), updatedAt: d.updatedAt })
-    .where(eq(dialsTable.id, id));
+  // Read-modify-write (no atomic increment); updatedAt is kept so a visit doesn't count as an edit.
+  const updated = await dialsRepo.update(st(), id, { visitCount: d.visitCount + 1, lastVisitedAt: new Date(), updatedAt: d.updatedAt });
   await logActivity(uid(req), "visited", `Opened ${d.title}`, id);
-  res.json(await serializeOne(id));
+  res.json(await serializeOne(updated));
 });
 
 const MAX_UPLOAD = 5 * 1024 * 1024;
 
 router.post("/dials/:id/thumbnail", async (req, res) => {
-  const id = idParam(req, res);
+  const id = rowIdParam(req, res);
   if (!id) return;
   const body = validate(SetDialThumbnailBody, req.body, res);
   if (!body) return;
@@ -612,13 +546,13 @@ router.post("/dials/:id/thumbnail", async (req, res) => {
       break;
     }
   }
-  await db.update(dialsTable).set(patch).where(eq(dialsTable.id, id));
+  const updated = await dialsRepo.update(st(), id, patch);
   await logActivity(uid(req), "updated", `Changed the picture for ${d.title}`, id);
-  res.json(await serializeOne(id));
+  res.json(await serializeOne(updated));
 });
 
 router.post("/dials/:id/refresh", async (req, res) => {
-  const id = idParam(req, res);
+  const id = rowIdParam(req, res);
   if (!id) return;
   const d = await oneDial(uid(req), id);
   if (!d) return notFound(res, "Dial not found");
@@ -628,7 +562,7 @@ router.post("/dials/:id/refresh", async (req, res) => {
     /* status already recorded as failed on the dial */
   }
   await logActivity(uid(req), "enriched", `Refreshed ${d.title}`, id);
-  res.json(await serializeOne(id));
+  res.json(await serializeOne((await oneDial(uid(req), id)) ?? d));
 });
 
 export default router;

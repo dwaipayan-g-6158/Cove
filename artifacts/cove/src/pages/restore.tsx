@@ -22,9 +22,9 @@ const KIND: Record<string, { label: string; icon: string; cls: string }> = {
   pre_restore: { label: "Safety net", icon: "lucide:life-buoy", cls: "bg-kelp/12 text-kelp" },
 };
 
-function Detail({ id, onClose }: { id: number | null; onClose: () => void }) {
+function Detail({ id, onClose }: { id: string | null; onClose: () => void }) {
   const qc = useQueryClient();
-  const { data, isLoading } = useGetRestorePoint(id ?? 0, { query: { enabled: !!id, queryKey: getGetRestorePointQueryKey(id ?? 0) } });
+  const { data, isLoading } = useGetRestorePoint(id ?? "", { query: { enabled: !!id, queryKey: getGetRestorePointQueryKey(id ?? "") } });
   const restore = useRestoreFromPoint();
   const [confirm, setConfirm] = useState(false);
   const doRestore = () => id && restore.mutate({ id }, {
@@ -75,7 +75,7 @@ export default function RestorePage() {
   const [newOpen, setNewOpen] = useState(false);
   const [name, setName] = useState("");
   const [note, setNote] = useState("");
-  const [detail, setDetail] = useState<number | null>(null);
+  const [detail, setDetail] = useState<string | null>(null);
   const [delRp, setDelRp] = useState<RestorePoint | null>(null);
 
   const submit = () => create.mutate({ data: { name: name.trim(), note: note.trim() || undefined } }, {

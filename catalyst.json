@@ -1,0 +1,8 @@
+{
+  "appsail": [
+    {
+      "source": "artifacts\\api-server",
+      "name": "cove"
+    }
+  ]
+}

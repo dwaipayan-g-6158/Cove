@@ -82,16 +82,16 @@ export async function copyText(text: string) {
 
 /* ---------- Hidden groups on this device ---------- */
 const HIDDEN_KEY = "cove.hiddenGroups";
-function readHidden(): number[] {
+function readHidden(): string[] {
   try {
     const v = JSON.parse(localStorage.getItem(HIDDEN_KEY) || "[]");
-    return Array.isArray(v) ? v.filter((x) => typeof x === "number") : [];
+    return Array.isArray(v) ? v.map(String).filter((x) => /^[0-9]+$/.test(x)) : [];
   } catch {
     return [];
   }
 }
 export function useHiddenGroups() {
-  const [hidden, setHidden] = useState<number[]>(readHidden);
+  const [hidden, setHidden] = useState<string[]>(readHidden);
   useEffect(() => {
     const on = () => setHidden(readHidden());
     window.addEventListener("storage", on);
@@ -101,7 +101,7 @@ export function useHiddenGroups() {
       window.removeEventListener("cove:hidden", on);
     };
   }, []);
-  const toggle = useCallback((id: number) => {
+  const toggle = useCallback((id: string) => {
     const cur = readHidden();
     const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
     localStorage.setItem(HIDDEN_KEY, JSON.stringify(next));
@@ -111,8 +111,8 @@ export function useHiddenGroups() {
 }
 
 /* ---------- Group unlock tokens ---------- */
-export const unlockKey = (id: number) => `cove.unlock.${id}`;
-export function getUnlockToken(id: number): string | undefined {
+export const unlockKey = (id: string) => `cove.unlock.${id}`;
+export function getUnlockToken(id: string): string | undefined {
   return sessionStorage.getItem(unlockKey(id)) ?? undefined;
 }
 

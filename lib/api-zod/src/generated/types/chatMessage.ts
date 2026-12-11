@@ -9,7 +9,8 @@ import type { ChatMessageRole } from './chatMessageRole';
 import type { Dial } from './dial';
 
 export interface ChatMessage {
-  id: number;
+  /** @pattern ^[0-9]{1,20}$ */
+  id: string;
   role: ChatMessageRole;
   /** Markdown */
   content: string;

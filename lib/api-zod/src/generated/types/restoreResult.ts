@@ -9,6 +9,7 @@ import type { SnapshotCounts } from './snapshotCounts';
 
 export interface RestoreResult {
   restored: boolean;
-  safetyPointId: number;
+  /** @pattern ^[0-9]{1,20}$ */
+  safetyPointId: string;
   counts: SnapshotCounts;
 }

@@ -8,6 +8,6 @@
 
 export interface DialReorderInput {
   /** @nullable */
-  groupId?: number | null;
-  ids: number[];
+  groupId?: string | null;
+  ids: string[];
 }

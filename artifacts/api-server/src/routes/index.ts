@@ -2,7 +2,7 @@ import { Router, type IRouter, type NextFunction, type Request, type Response } 
 import healthRouter from "./health";
 import desktopRouter from "./desktop";
 import publicRouter from "./public";
-import { invitesRouter, meRouter, publicInviteRouter } from "./me";
+import { authRouter, catalystStatusRouter, invitesRouter, meRouter, publicInviteRouter } from "./me";
 import vaultRouter from "./vault";
 import groupsRouter from "./groups";
 import workspacesRouter from "./workspaces";
@@ -14,7 +14,8 @@ import linkHealthRouter from "./linkHealth";
 import restoreRouter from "./restore";
 import settingsRouter from "./settings";
 import aiRouter from "./ai";
-import { requireActive, requireUser } from "../middlewares/auth";
+import { runWithStore } from "@workspace/datastore";
+import { requireActive, requireUser, sameOrigin, store } from "../middlewares/auth";
 import { maybeAutoSnapshot } from "../lib/snapshot";
 
 const router: IRouter = Router();
@@ -23,8 +24,15 @@ const router: IRouter = Router();
 router.use(healthRouter);
 // Installers are public so the download link works before signing in.
 router.use(desktopRouter);
+// Always-200 sign-in poll target; must not depend on the Data Store handle.
+router.use(catalystStatusRouter);
+// Every request below carries its Data Store / Stratus handle in async context
+// (shared groups and thumbnails are public but still read Data Store and Stratus).
+router.use((req: Request, _res: Response, next: NextFunction) => runWithStore(store(req), next));
 router.use(publicRouter);
 router.use(publicInviteRouter);
+router.use(sameOrigin);
+router.use(authRouter);
 
 // 2. Signed in (activation not required)
 router.use(requireUser);

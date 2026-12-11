@@ -1,5 +1,5 @@
-import { and, eq, inArray } from "drizzle-orm";
-import { db, dialsTable, type Dial } from "@workspace/db";
+import { currentStore, dials as dialsRepo, runWithStore, T, type DialPatch, type Store } from "@workspace/datastore";
+import type { Dial } from "./library";
 import { classify, fetchPage, parseMeta, type HealthStatus, type PageMeta } from "./fetchPage";
 import { downloadImage, screenshot, storeImage, thumbnailPublicUrl } from "./thumbnails";
 import { deriveSiteStyle, type PageStyleInput, type SiteStyle } from "./color";
@@ -108,16 +108,17 @@ async function deriveThumbnail(
 }
 
 /** Fetch the page once and derive everything Cove knows about the link. */
-export async function enrichDial(dialId: number, opts: EnrichOptions = FULL): Promise<void> {
-  const [dial] = await db.select().from(dialsTable).where(eq(dialsTable.id, dialId));
+export async function enrichDial(dialId: string, opts: EnrichOptions = FULL): Promise<void> {
+  const st = currentStore();
+  const dial = await dialsRepo.byIdAny(st, dialId);
   if (!dial) return;
-  await db.update(dialsTable).set({ enrichmentStatus: "processing" }).where(eq(dialsTable.id, dialId));
+  await dialsRepo.update(st, dialId, { enrichmentStatus: "processing" });
   try {
     const result = await fetchPage(dial.url);
     const meta = result.html ? parseMeta(result.html, result.finalUrl) : null;
     const verdict = classify(result, meta);
     const domain = domainOf(dial.url);
-    const patch: Partial<Dial> =
+    const patch: DialPatch =
       opts.health === false
         ? {}
         : {
@@ -201,82 +202,95 @@ export async function enrichDial(dialId: number, opts: EnrichOptions = FULL): Pr
     }
 
     patch.enrichmentStatus = "done";
-    await db.update(dialsTable).set(patch).where(eq(dialsTable.id, dialId));
+    await dialsRepo.update(st, dialId, patch);
   } catch (err) {
     logger.error({ err, dialId }, "Enrichment failed");
-    await db
-      .update(dialsTable)
-      .set({ enrichmentStatus: "failed", faviconUrl: dial.faviconUrl ?? faviconFallback(domainOf(dial.url)) })
-      .where(eq(dialsTable.id, dialId));
+    await dialsRepo.update(st, dialId, { enrichmentStatus: "failed", faviconUrl: dial.faviconUrl ?? faviconFallback(domainOf(dial.url)) });
     throw err;
   }
 }
 
 /** Health only: one fetch, update status fields. */
-export async function checkDialHealth(dialId: number): Promise<void> {
-  const [dial] = await db.select().from(dialsTable).where(eq(dialsTable.id, dialId));
+export async function checkDialHealth(dialId: string): Promise<void> {
+  const st = currentStore();
+  const dial = await dialsRepo.byIdAny(st, dialId);
   if (!dial) return;
   const result = await fetchPage(dial.url);
   const meta = result.html ? parseMeta(result.html, result.finalUrl) : null;
   const verdict = classify(result, meta);
-  await db
-    .update(dialsTable)
-    .set({
-      healthStatus: verdict.status,
-      healthNote: verdict.note,
-      httpStatus: result.httpStatus,
-      finalUrl: result.finalUrl !== dial.url ? result.finalUrl : null,
-      healthCheckedAt: new Date(),
-    })
-    .where(eq(dialsTable.id, dialId));
+  await dialsRepo.update(st, dialId, {
+    healthStatus: verdict.status,
+    healthNote: verdict.note,
+    httpStatus: result.httpStatus,
+    finalUrl: result.finalUrl !== dial.url ? result.finalUrl : null,
+    healthCheckedAt: new Date(),
+  });
 }
 
-export function queueEnrichment(dialIds: number[], opts: EnrichOptions = FULL, jobId?: number): void {
+/** The request's Data Store connection, kept for background work started from that request. */
+function capturedStore(): Store | null {
+  try {
+    return currentStore();
+  } catch {
+    return null;
+  }
+}
+
+export function queueEnrichment(dialIds: string[], opts: EnrichOptions = FULL, jobId?: string): void {
+  const st = capturedStore();
+  if (!st) return;
   for (const id of dialIds) {
-    enrichRunner.push(async () => {
-      let ok = true;
-      try {
-        await enrichDial(id, opts);
-      } catch {
-        ok = false;
-      }
-      queueIndex([id]);
-      if (jobId) await bumpJob(jobId, ok);
-    });
+    enrichRunner.push(() =>
+      runWithStore(st, async () => {
+        let ok = true;
+        try {
+          await enrichDial(id, opts);
+        } catch {
+          ok = false;
+        }
+        const d = await dialsRepo.byIdAny(st, id).catch(() => null);
+        if (d) queueIndex(d.userId, [id]);
+        if (jobId) await bumpJob(jobId, ok);
+      }),
+    );
   }
 }
 
-export function queueHealthChecks(dialIds: number[], jobId?: number): void {
+export function queueHealthChecks(dialIds: string[], jobId?: string): void {
+  const st = capturedStore();
+  if (!st) return;
   for (const id of dialIds) {
-    healthRunner.push(async () => {
-      let ok = true;
-      try {
-        await checkDialHealth(id);
-      } catch (err) {
-        ok = false;
-        logger.warn({ err, dialId: id }, "Health check failed");
-      }
-      if (jobId) await bumpJob(jobId, ok);
-    });
+    healthRunner.push(() =>
+      runWithStore(st, async () => {
+        let ok = true;
+        try {
+          await checkDialHealth(id);
+        } catch (err) {
+          ok = false;
+          logger.warn({ err, dialId: id }, "Health check failed");
+        }
+        if (jobId) await bumpJob(jobId, ok);
+      }),
+    );
   }
 }
 
-/** On boot, pick up links that were waiting for enrichment when the server stopped. */
-export async function resumePendingEnrichment(): Promise<void> {
-  const rows = await db
-    .select({ id: dialsTable.id })
-    .from(dialsTable)
-    .where(inArray(dialsTable.enrichmentStatus, ["pending", "processing"]));
-  if (rows.length) {
-    logger.info({ count: rows.length }, "Resuming pending enrichment");
-    queueEnrichment(rows.map((r) => r.id));
+/**
+ * Links left "pending" or "processing" when the server stopped never finish on their own. At boot
+ * (inside runWithStore with the Self Client store) re-queue every one of them, across all users.
+ */
+export async function resumePendingEnrichment(): Promise<number> {
+  const st = currentStore();
+  const rows = await st.select(T.dials, `enrichment_status IN ('pending', 'processing')`);
+  const ids = rows.map((r) => String(r.id));
+  if (ids.length) {
+    queueEnrichment(ids, FULL);
+    logger.info({ count: ids.length }, "Resumed interrupted enrichment");
   }
+  return ids.length;
 }
 
-export async function markPending(userId: string, ids: number[]): Promise<void> {
-  if (!ids.length) return;
-  await db
-    .update(dialsTable)
-    .set({ enrichmentStatus: "pending" })
-    .where(and(eq(dialsTable.userId, userId), inArray(dialsTable.id, ids)));
+export async function markPending(userId: string, ids: string[]): Promise<void> {
+  const st = currentStore();
+  for (const d of await dialsRepo.byIds(st, userId, ids)) await dialsRepo.update(st, d.id, { enrichmentStatus: "pending" });
 }

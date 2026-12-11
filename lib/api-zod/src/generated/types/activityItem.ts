@@ -8,10 +8,11 @@
 import type { ActivityItemKind } from './activityItemKind';
 
 export interface ActivityItem {
-  id: number;
+  /** @pattern ^[0-9]{1,20}$ */
+  id: string;
   kind: ActivityItemKind;
   message: string;
   /** @nullable */
-  dialId: number | null;
+  dialId: string | null;
   createdAt: Date;
 }

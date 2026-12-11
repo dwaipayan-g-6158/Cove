@@ -1,4 +1,4 @@
-import type { Dial } from "@workspace/db";
+import type { Dial } from "./library";
 import { fold, frecency, scoreToken, words, makeField, type PreparedField } from "@workspace/search-core";
 
 export { fold, words };
@@ -419,7 +419,7 @@ function indexDial(d: Dial): FieldIndex {
 }
 
 /** Structured filters that don't need text scoring (the API applies most of these in SQL too). */
-export function applyFilters(dials: Dial[], parsed: ParsedQuery, groupIdsForName: number[] | null): Dial[] {
+export function applyFilters(dials: Dial[], parsed: ParsedQuery, groupIdsForName: string[] | null): Dial[] {
   let pool = dials;
   if (parsed.createdAfter) pool = pool.filter((d) => d.createdAt >= parsed.createdAfter!);
   if (parsed.createdBefore) pool = pool.filter((d) => d.createdAt < parsed.createdBefore!);
@@ -528,11 +528,11 @@ export function sortResults(scored: ScoredDial[], sort: ParsedQuery["sort"]): Sc
   return scored.sort(sort ? by[sort]! : (a, b) => b.score - a.score);
 }
 
-export function rankDials(dials: Dial[], parsed: ParsedQuery, groupIdsForName: number[] | null, now = new Date()): ScoredDial[] {
+export function rankDials(dials: Dial[], parsed: ParsedQuery, groupIdsForName: string[] | null, now = new Date()): ScoredDial[] {
   const pool = applyFilters(dials, parsed, groupIdsForName);
   const clauses = scoringClauses(parsed);
   const hasExclusions = parsed.exclude.length > 0;
-  const indexes = new Map<number, FieldIndex>();
+  const indexes = new Map<string, FieldIndex>();
   const idxOf = (d: Dial) => {
     let i = indexes.get(d.id);
     if (!i) { i = indexDial(d); indexes.set(d.id, i); }

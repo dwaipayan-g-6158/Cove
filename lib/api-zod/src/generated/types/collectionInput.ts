@@ -15,5 +15,5 @@ export interface CollectionInput {
   description?: string;
   color?: string;
   icon?: string;
-  dialIds?: number[];
+  dialIds?: string[];
 }

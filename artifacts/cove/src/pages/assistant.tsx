@@ -58,15 +58,15 @@ export default function AssistantPage() {
   const qc = useQueryClient();
   const { settings } = useAppearance();
   const convs = useListConversations();
-  const [activeId, setActiveId] = useState<number | null>(null);
-  const conv = useGetConversation(activeId ?? 0, { query: { enabled: !!activeId, queryKey: getGetConversationQueryKey(activeId ?? 0) } });
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const conv = useGetConversation(activeId ?? "", { query: { enabled: !!activeId, queryKey: getGetConversationQueryKey(activeId ?? "") } });
   const create = useCreateConversation();
   const del = useDeleteConversation();
   const send = useSendChatMessage();
   const [text, setText] = useState("");
   const [pending, setPending] = useState<string | null>(null);
   const [noKey, setNoKey] = useState(false);
-  const [delId, setDelId] = useState<number | null>(null);
+  const [delId, setDelId] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => { if (!activeId && convs.data?.length) setActiveId(convs.data[0].id); }, [convs.data, activeId]);
@@ -75,7 +75,7 @@ export default function AssistantPage() {
   if (settings && !settings.ai.hasChatKey) return <div className="pt-10"><SetupState /></div>;
   if (noKey) return <div className="pt-10"><SetupState /></div>;
 
-  const sendTo = (id: number, content: string) => {
+  const sendTo = (id: string, content: string) => {
     setPending(content);
     send.mutate({ id, data: { content } }, {
       onSuccess: (r) => {

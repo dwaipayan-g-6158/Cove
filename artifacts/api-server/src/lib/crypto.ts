@@ -65,13 +65,13 @@ export function verifyPassword(password: string, stored: string): boolean {
 }
 
 /** Stateless signed token used to unlock a password-protected group for a short time. */
-export function signUnlockToken(userId: string, groupId: number, expiresAt: Date): string {
+export function signUnlockToken(userId: string, groupId: string, expiresAt: Date): string {
   const body = `${groupId}.${expiresAt.getTime()}`;
   const mac = crypto.createHmac("sha256", deriveKey("group-unlock")).update(`${userId}.${body}`).digest("base64url");
   return `${body}.${mac}`;
 }
 
-export function verifyUnlockToken(userId: string, token: string | undefined | null): number | null {
+export function verifyUnlockToken(userId: string, token: string | undefined | null): string | null {
   if (!token) return null;
   const parts = token.split(".");
   if (parts.length !== 3) return null;
@@ -84,6 +84,5 @@ export function verifyUnlockToken(userId: string, token: string | undefined | nu
   const b = Buffer.from(expected);
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
   if (Number(exp) < Date.now()) return null;
-  const groupId = Number(gid);
-  return Number.isInteger(groupId) ? groupId : null;
+  return /^\d+$/.test(gid) ? gid : null;
 }

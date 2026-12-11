@@ -8,9 +8,9 @@ import { BASE, invalidateLibrary } from "@/lib/cove";
 
 const UNDO_MS = 8000;
 
-type Pending = { ids: number[]; timer: ReturnType<typeof setTimeout> };
+type Pending = { ids: string[]; timer: ReturnType<typeof setTimeout> };
 const pending = new Map<string, Pending>();
-let hidden = new Set<number>();
+let hidden = new Set<string>();
 const listeners = new Set<() => void>();
 
 function emit() {
@@ -18,7 +18,7 @@ function emit() {
   listeners.forEach((l) => l());
 }
 
-function send(ids: number[], keepalive = false) {
+function send(ids: string[], keepalive = false) {
   return fetch(`${BASE}/api/dials/bulk-action`, {
     method: "POST",
     credentials: "include",
@@ -39,7 +39,7 @@ if (typeof window !== "undefined") {
 }
 
 /** Ids currently waiting to be deleted; views filter them out. */
-export function usePendingDeletes(): Set<number> {
+export function usePendingDeletes(): Set<string> {
   return useSyncExternalStore(
     (l) => {
       listeners.add(l);
@@ -49,7 +49,7 @@ export function usePendingDeletes(): Set<number> {
   );
 }
 
-export function deleteWithUndo(qc: QueryClient, ids: number[], label: string, onUndo?: () => void) {
+export function deleteWithUndo(qc: QueryClient, ids: string[], label: string, onUndo?: () => void) {
   if (!ids.length) return;
   const key = `${Date.now()}-${ids.join(",")}`;
   const commit = async () => {

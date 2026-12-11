@@ -1,20 +1,23 @@
 import { Router, type IRouter } from "express";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
-import { activityTable, collectionItemsTable, collectionsTable, db, dialsTable, groupsTable, type Dial } from "@workspace/db";
+import {
+  T,
+  collections as collectionsRepo,
+  currentStore,
+  dials as dialsRepo,
+  q as zq,
+} from "@workspace/datastore";
 import { ListActivityQueryParams, RenameTagBody } from "@workspace/api-zod";
 import { cleanTags, unlockTokenOf, validate } from "../lib/http";
-import { hiddenGroupIds, serializeDials, visibleDialFilter } from "../lib/library";
+import { hiddenGroupIds, isVisible, serializeDials, type Dial } from "../lib/library";
+import { queueIndex } from "../lib/searchIndex";
 import { uid } from "../middlewares/auth";
 
 const router: IRouter = Router();
 const DAY = 86_400_000;
 
-export async function loadVisibleDials(userId: string, unlockToken: string | null): Promise<{ dials: Dial[]; hidden: number[] }> {
+export async function loadVisibleDials(userId: string, unlockToken: string | null): Promise<{ dials: Dial[]; hidden: string[] }> {
   const hidden = await hiddenGroupIds(userId, unlockToken);
-  const dials = await db
-    .select()
-    .from(dialsTable)
-    .where(and(eq(dialsTable.userId, userId), visibleDialFilter(hidden)));
+  const dials = (await dialsRepo.listForUser(currentStore(), userId)).filter((d) => isVisible(d, hidden));
   return { dials, hidden };
 }
 
@@ -30,27 +33,16 @@ function countBy<T>(items: T[], key: (t: T) => string | string[] | null | undefi
 
 router.get("/library/facets", async (req, res) => {
   const userId = uid(req);
+  const st = currentStore();
   const { dials, hidden } = await loadVisibleDials(userId, unlockTokenOf(req));
-  const groups = await db
-    .select({ id: groupsTable.id, name: groupsTable.name })
-    .from(groupsTable)
-    .where(eq(groupsTable.userId, userId))
-    .orderBy(asc(groupsTable.position));
-  const groupCounts = new Map(countBy(dials, (d) => (d.groupId === null ? null : String(d.groupId))).map((c) => [c.value, c.count]));
-  const collections = await db
-    .select({ id: collectionsTable.id, name: collectionsTable.name })
-    .from(collectionsTable)
-    .where(eq(collectionsTable.userId, userId))
-    .orderBy(asc(collectionsTable.name));
+  const groups = (await st.select(T.groups, `user_key = ${zq(userId)}`))
+    .map((g) => ({ id: String(g.id), name: String(g.group_name ?? ""), position: Number(g.position ?? 0) }))
+    .sort((a, b) => a.position - b.position);
+  const groupCounts = new Map(countBy(dials, (d) => d.groupId).map((c) => [c.value, c.count]));
+  const collections = (await collectionsRepo.list(st, userId)).sort((a, b) => a.name.localeCompare(b.name));
   const visibleIds = new Set(dials.map((d) => d.id));
-  const items = collections.length
-    ? await db
-        .select({ collectionId: collectionItemsTable.collectionId, dialId: collectionItemsTable.dialId })
-        .from(collectionItemsTable)
-        .innerJoin(collectionsTable, eq(collectionsTable.id, collectionItemsTable.collectionId))
-        .where(eq(collectionsTable.userId, userId))
-    : [];
-  const colCounts = new Map<number, number>();
+  const items = collections.length ? await collectionsRepo.items(st, userId, { collectionIds: collections.map((c) => c.id) }) : [];
+  const colCounts = new Map<string, number>();
   for (const it of items) if (visibleIds.has(it.dialId)) colCounts.set(it.collectionId, (colCounts.get(it.collectionId) ?? 0) + 1);
   res.json({
     tags: countBy(dials, (d) => d.tags),
@@ -60,23 +52,23 @@ router.get("/library/facets", async (req, res) => {
     health: countBy(dials, (d) => d.healthStatus),
     groups: groups
       .filter((g) => !hidden.includes(g.id))
-      .map((g) => ({ value: String(g.id), label: g.name, count: groupCounts.get(String(g.id)) ?? 0 })),
-    collections: collections.map((c) => ({ value: String(c.id), label: c.name, count: colCounts.get(c.id) ?? 0 })),
+      .map((g) => ({ value: g.id, label: g.name, count: groupCounts.get(g.id) ?? 0 })),
+    collections: collections.map((c) => ({ value: c.id, label: c.name, count: colCounts.get(c.id) ?? 0 })),
   });
 });
 
 router.get("/library/summary", async (req, res) => {
   const userId = uid(req);
+  const st = currentStore();
   const { dials } = await loadVisibleDials(userId, unlockTokenOf(req));
   const weekAgo = new Date(Date.now() - 7 * DAY);
-  const [counts] = (
-    await db.execute<{ groups: number; collections: number; visits: number }>(sql`
-      SELECT
-        (SELECT count(*)::int FROM groups WHERE user_id = ${userId}) AS groups,
-        (SELECT count(*)::int FROM collections WHERE user_id = ${userId}) AS collections,
-        (SELECT count(*)::int FROM activity WHERE user_id = ${userId} AND kind = 'visited' AND created_at >= ${weekAgo}) AS visits
-    `)
-  ).rows;
+  const [totalGroups, totalCollections, visits] = await Promise.all([
+    st.count(T.groups, `user_key = ${zq(userId)}`),
+    st.count(T.collections, `user_key = ${zq(userId)}`),
+    st.select(T.activity, `user_key = ${zq(userId)} AND kind = 'visited'`).then(
+      (rows) => rows.filter((r) => new Date(String(r.created_at)) >= weekAgo).length,
+    ),
+  ]);
   const tagCounts = countBy(dials, (d) => d.tags);
   const recentlyAdded = [...dials].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()).slice(0, 8);
   const mostVisited = dials
@@ -86,11 +78,11 @@ router.get("/library/summary", async (req, res) => {
   const [ra, mv] = await Promise.all([serializeDials(recentlyAdded), serializeDials(mostVisited)]);
   res.json({
     totalDials: dials.length,
-    totalGroups: Number(counts?.groups ?? 0),
-    totalCollections: Number(counts?.collections ?? 0),
+    totalGroups,
+    totalCollections,
     totalTags: tagCounts.length,
     addedThisWeek: dials.filter((d) => d.createdAt >= weekAgo).length,
-    visitsThisWeek: Number(counts?.visits ?? 0),
+    visitsThisWeek: visits,
     healthIssues: dials.filter((d) => ["broken", "redirected", "timeout"].includes(d.healthStatus)).length,
     pendingEnrichment: dials.filter((d) => d.enrichmentStatus === "pending" || d.enrichmentStatus === "processing").length,
     topDomains: countBy(dials, (d) => d.domain).slice(0, 8),
@@ -101,15 +93,19 @@ router.get("/library/summary", async (req, res) => {
 });
 
 router.get("/library/activity", async (req, res) => {
-  const q = validate(ListActivityQueryParams, req.query, res);
-  if (!q) return;
-  const rows = await db
-    .select()
-    .from(activityTable)
-    .where(eq(activityTable.userId, uid(req)))
-    .orderBy(desc(activityTable.createdAt), desc(activityTable.id))
-    .limit(q.limit ?? 30);
-  res.json(rows.map((r) => ({ id: r.id, kind: r.kind, message: r.message, dialId: r.dialId, createdAt: r.createdAt })));
+  const query = validate(ListActivityQueryParams, req.query, res);
+  if (!query) return;
+  const rows = (await currentStore().select(T.activity, `user_key = ${zq(uid(req))}`))
+    .map((r) => ({
+      id: String(r.id),
+      kind: String(r.kind),
+      message: String(r.message ?? ""),
+      dialId: r.dial_id == null || r.dial_id === "" ? null : String(r.dial_id),
+      createdAt: new Date(String(r.created_at)),
+    }))
+    .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime() || (BigInt(b.id) > BigInt(a.id) ? 1 : -1))
+    .slice(0, query.limit ?? 30);
+  res.json(rows);
 });
 
 router.get("/tags", async (req, res) => {
@@ -126,19 +122,21 @@ router.post("/tags/rename", async (req, res) => {
     res.status(400).json({ error: "The new tag name is empty." });
     return;
   }
-  const updated = await db
-    .update(dialsTable)
-    .set({ tags: sql`ARRAY(SELECT DISTINCT unnest(array_replace(${dialsTable.tags}, ${from}, ${to})))` })
-    .where(and(eq(dialsTable.userId, uid(req)), sql`${from} = ANY(${dialsTable.tags})`))
-    .returning({ id: dialsTable.id });
-  res.json({ affected: updated.length, jobId: null });
+  const userId = uid(req);
+  const st = currentStore();
+  const affected = (await dialsRepo.listForUser(st, userId)).filter((d) => d.tags.includes(from));
+  for (const d of affected) {
+    await dialsRepo.update(st, d.id, { tags: [...new Set(d.tags.map((t) => (t === from ? to : t)))] });
+  }
+  if (affected.length) queueIndex(userId, affected.map((d) => d.id));
+  res.json({ affected: affected.length, jobId: null });
 });
 
 // ---------------------------------------------------------------- rediscover
 
 /** Stable per-day shuffle so Rediscover changes daily but not on every refresh. */
-function dailyShuffle<T extends { id: number }>(items: T[], seed: string): T[] {
-  const hash = (n: number) => {
+function dailyShuffle<T extends { id: string }>(items: T[], seed: string): T[] {
+  const hash = (n: string) => {
     let h = 2166136261;
     for (const ch of `${seed}:${n}`) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
     return h >>> 0;

@@ -94,7 +94,7 @@ function ThumbnailEditor({ dial }: { dial: Dial }) {
 
 const normalize = (u: string) => (/^[a-z]+:\/\//i.test(u.trim()) ? u.trim() : `https://${u.trim()}`);
 
-export function AddDialDialog({ open, onOpenChange, groupId }: { open: boolean; onOpenChange: (o: boolean) => void; groupId?: number }) {
+export function AddDialDialog({ open, onOpenChange, groupId }: { open: boolean; onOpenChange: (o: boolean) => void; groupId?: string }) {
   const qc = useQueryClient();
   const [url, setUrl] = useState("");
   const [title, setTitle] = useState("");
@@ -207,12 +207,12 @@ export function AddDialDialog({ open, onOpenChange, groupId }: { open: boolean; 
 }
 
 /** Pick a group or collection then run a bulk action. */
-export function MoveDialog({ ids, open, onOpenChange, onDone }: { ids: number[]; open: boolean; onOpenChange: (o: boolean) => void; onDone?: () => void }) {
+export function MoveDialog({ ids, open, onOpenChange, onDone }: { ids: string[]; open: boolean; onOpenChange: (o: boolean) => void; onDone?: () => void }) {
   const qc = useQueryClient();
   const { data: groups } = useListGroups();
   const [g, setG] = useState<string>("");
   const bulk = useBulkDialAction();
-  const go = () => bulk.mutate({ data: { ids, action: "move", groupId: g === "none" ? null : Number(g) } }, {
+  const go = () => bulk.mutate({ data: { ids, action: "move", groupId: g === "none" ? null : g } }, {
     onSuccess: (r) => { toast.success(`Moved ${r.affected} link${r.affected === 1 ? "" : "s"}`); invalidateLibrary(qc); onOpenChange(false); onDone?.(); },
     onError: (e) => toast.error(errMessage(e)),
   });
@@ -233,12 +233,12 @@ export function MoveDialog({ ids, open, onOpenChange, onDone }: { ids: number[];
   );
 }
 
-export function CollectionPickDialog({ ids, open, onOpenChange, onDone, remove }: { ids: number[]; open: boolean; onOpenChange: (o: boolean) => void; onDone?: () => void; remove?: boolean }) {
+export function CollectionPickDialog({ ids, open, onOpenChange, onDone, remove }: { ids: string[]; open: boolean; onOpenChange: (o: boolean) => void; onDone?: () => void; remove?: boolean }) {
   const qc = useQueryClient();
   const { data: cols } = useListCollections();
   const [c, setC] = useState("");
   const bulk = useBulkDialAction();
-  const go = () => bulk.mutate({ data: { ids, action: remove ? "remove_from_collection" : "add_to_collection", collectionId: Number(c) } }, {
+  const go = () => bulk.mutate({ data: { ids, action: remove ? "remove_from_collection" : "add_to_collection", collectionId: c } }, {
     onSuccess: (r) => { toast.success(`${remove ? "Removed" : "Added"} ${r.affected}`); invalidateLibrary(qc); onOpenChange(false); onDone?.(); },
     onError: (e) => toast.error(errMessage(e)),
   });
@@ -258,15 +258,15 @@ export function CollectionPickDialog({ ids, open, onOpenChange, onDone, remove }
   );
 }
 
-export function DialDrawer({ id, onOpenChange }: { id: number | null; onOpenChange: (o: boolean) => void }) {
+export function DialDrawer({ id, onOpenChange }: { id: string | null; onOpenChange: (o: boolean) => void }) {
   const qc = useQueryClient();
-  const { data: dial, isLoading } = useGetDial(id ?? 0, { query: { enabled: !!id, queryKey: getGetDialQueryKey(id ?? 0) } });
+  const { data: dial, isLoading } = useGetDial(id ?? "", { query: { enabled: !!id, queryKey: getGetDialQueryKey(id ?? "") } });
   const { data: groups } = useListGroups();
   const update = useUpdateDial();
   const refresh = useRefreshDial();
   const openDial = useOpenDial();
   const [form, setForm] = useState({ title: "", url: "", description: "", notes: "", tags: "", category: "", contentType: "", groupId: "none" });
-  const initFor = useRef<number | null>(null);
+  const initFor = useRef<string | null>(null);
 
   useEffect(() => {
     if (dial && initFor.current !== dial.id) {
@@ -288,7 +288,7 @@ export function DialDrawer({ id, onOpenChange }: { id: number | null; onOpenChan
         notes: form.notes.trim() || null,
         tags: form.tags.split(",").map((t) => t.trim()).filter(Boolean), category: form.category.trim() || null,
         contentType: form.contentType.trim() || null,
-        ...(form.groupId !== (dial.groupId ? String(dial.groupId) : "none") ? { groupId: form.groupId === "none" ? null : Number(form.groupId) } : {}),
+        ...(form.groupId !== (dial.groupId ? String(dial.groupId) : "none") ? { groupId: form.groupId === "none" ? null : form.groupId } : {}),
       },
     }, {
       onSuccess: (d) => { qc.setQueryData(getGetDialQueryKey(d.id), d); invalidateLibrary(qc); toast.success("Saved"); },

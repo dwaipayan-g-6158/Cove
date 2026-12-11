@@ -7,5 +7,5 @@
  */
 
 export interface CollectionItemsInput {
-  dialIds: number[];
+  dialIds: string[];
 }

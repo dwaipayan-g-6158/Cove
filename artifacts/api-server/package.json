@@ -10,17 +10,14 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@clerk/express": "^2.1.99",
-    "@clerk/shared": "^4.50.0",
     "@workspace/api-zod": "workspace:*",
+    "@workspace/datastore": "workspace:*",
     "@workspace/db": "workspace:*",
     "@workspace/search-core": "workspace:*",
     "cookie-parser": "^1.4.7",
     "cors": "^2.8.6",
-    "drizzle-orm": "catalog:",
     "express": "^5.3.0",
     "google-auth-library": "^11.3.4",
-    "http-proxy-middleware": "^4.2.2",
     "node-html-parser": "^9.0.7",
     "pino": "^9.14.0",
     "pino-http": "^10.5.0",

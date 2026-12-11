@@ -11,7 +11,7 @@ export interface ImportedDial {
   position: number;
   createdAt: Date | null;
   // Present for Cove exports, which already carry Cove's own metadata.
-  ref?: number;
+  ref?: string | number;
   tags?: string[];
   category?: string | null;
   contentType?: string | null;

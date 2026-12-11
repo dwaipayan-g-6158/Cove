@@ -52,8 +52,11 @@ export const ActivateMeResponse = zod.object({
 })
 
 
+export const listInvitesResponseIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const ListInvitesResponseItem = zod.object({
-  "id": zod.int(),
+  "id": zod.string().regex(listInvitesResponseIdRegExp),
   "code": zod.string(),
   "email": zod.string().nullable(),
   "note": zod.string().nullable(),
@@ -76,8 +79,11 @@ export const CreateInviteBody = zod.object({
   "expiresInDays": zod.int().min(1).max(createInviteBodyExpiresInDaysMax).optional()
 })
 
+export const createInviteResponseIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const CreateInviteResponse = zod.object({
-  "id": zod.int(),
+  "id": zod.string().regex(createInviteResponseIdRegExp),
   "code": zod.string(),
   "email": zod.string().nullable(),
   "note": zod.string().nullable(),
@@ -89,8 +95,11 @@ export const CreateInviteResponse = zod.object({
 })
 
 
+export const revokeInvitePathIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const RevokeInviteParams = zod.object({
-  "id": zod.coerce.number().int()
+  "id": zod.coerce.string().regex(revokeInvitePathIdRegExp)
 })
 
 export const RevokeInviteResponse = zod.void()
@@ -117,9 +126,12 @@ export const ListGroupsQueryParams = zod.object({
   "all": zod.coerce.boolean().optional()
 })
 
+export const listGroupsResponseIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const ListGroupsResponseItem = zod.object({
-  "id": zod.int(),
-  "workspaceId": zod.int().nullable(),
+  "id": zod.string().regex(listGroupsResponseIdRegExp),
+  "workspaceId": zod.string().nullable(),
   "name": zod.string(),
   "color": zod.string().nullable(),
   "icon": zod.string().nullable().describe('Iconify icon name, e.g. "lucide:briefcase"'),
@@ -143,9 +155,12 @@ export const CreateGroupBody = zod.object({
   "icon": zod.string().optional()
 })
 
+export const createGroupResponseIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const CreateGroupResponse = zod.object({
-  "id": zod.int(),
-  "workspaceId": zod.int().nullable(),
+  "id": zod.string().regex(createGroupResponseIdRegExp),
+  "workspaceId": zod.string().nullable(),
   "name": zod.string(),
   "color": zod.string().nullable(),
   "icon": zod.string().nullable().describe('Iconify icon name, e.g. "lucide:briefcase"'),
@@ -159,12 +174,15 @@ export const CreateGroupResponse = zod.object({
 
 
 export const ReorderGroupsBody = zod.object({
-  "ids": zod.array(zod.int())
+  "ids": zod.array(zod.string())
 })
 
+export const reorderGroupsResponseIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const ReorderGroupsResponseItem = zod.object({
-  "id": zod.int(),
-  "workspaceId": zod.int().nullable(),
+  "id": zod.string().regex(reorderGroupsResponseIdRegExp),
+  "workspaceId": zod.string().nullable(),
   "name": zod.string(),
   "color": zod.string().nullable(),
   "icon": zod.string().nullable().describe('Iconify icon name, e.g. "lucide:briefcase"'),
@@ -178,8 +196,11 @@ export const ReorderGroupsResponseItem = zod.object({
 export const ReorderGroupsResponse = zod.array(ReorderGroupsResponseItem)
 
 
+export const updateGroupPathIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const UpdateGroupParams = zod.object({
-  "id": zod.coerce.number().int()
+  "id": zod.coerce.string().regex(updateGroupPathIdRegExp)
 })
 
 export const updateGroupBodyNameMax = 80;
@@ -187,15 +208,18 @@ export const updateGroupBodyNameMax = 80;
 
 
 export const UpdateGroupBody = zod.object({
-  "workspaceId": zod.int().optional().describe('Move the group to another workspace'),
+  "workspaceId": zod.string().optional().describe('Move the group to another workspace'),
   "name": zod.string().min(1).max(updateGroupBodyNameMax).optional(),
   "color": zod.string().nullish(),
   "icon": zod.string().nullish()
 })
 
+export const updateGroupResponseIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const UpdateGroupResponse = zod.object({
-  "id": zod.int(),
-  "workspaceId": zod.int().nullable(),
+  "id": zod.string().regex(updateGroupResponseIdRegExp),
+  "workspaceId": zod.string().nullable(),
   "name": zod.string(),
   "color": zod.string().nullable(),
   "icon": zod.string().nullable().describe('Iconify icon name, e.g. "lucide:briefcase"'),
@@ -211,8 +235,11 @@ export const UpdateGroupResponse = zod.object({
 /**
  * @summary Delete a group and its dials (move dials first with bulkDialAction "move" to keep them)
  */
+export const deleteGroupPathIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const DeleteGroupParams = zod.object({
-  "id": zod.coerce.number().int()
+  "id": zod.coerce.string().regex(deleteGroupPathIdRegExp)
 })
 
 export const DeleteGroupResponse = zod.void()
@@ -221,8 +248,11 @@ export const DeleteGroupResponse = zod.void()
 /**
  * @summary Set, change or remove (password null) a group password
  */
+export const setGroupPasswordPathIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const SetGroupPasswordParams = zod.object({
-  "id": zod.coerce.number().int()
+  "id": zod.coerce.string().regex(setGroupPasswordPathIdRegExp)
 })
 
 export const SetGroupPasswordBody = zod.object({
@@ -230,9 +260,12 @@ export const SetGroupPasswordBody = zod.object({
   "currentPassword": zod.string().optional()
 })
 
+export const setGroupPasswordResponseIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const SetGroupPasswordResponse = zod.object({
-  "id": zod.int(),
-  "workspaceId": zod.int().nullable(),
+  "id": zod.string().regex(setGroupPasswordResponseIdRegExp),
+  "workspaceId": zod.string().nullable(),
   "name": zod.string(),
   "color": zod.string().nullable(),
   "icon": zod.string().nullable().describe('Iconify icon name, e.g. "lucide:briefcase"'),
@@ -248,8 +281,11 @@ export const SetGroupPasswordResponse = zod.object({
 /**
  * @summary Unlock a password-protected group; returns a short-lived token to pass as unlockToken
  */
+export const unlockGroupPathIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const UnlockGroupParams = zod.object({
-  "id": zod.coerce.number().int()
+  "id": zod.coerce.string().regex(unlockGroupPathIdRegExp)
 })
 
 export const UnlockGroupBody = zod.object({
@@ -265,17 +301,23 @@ export const UnlockGroupResponse = zod.object({
 /**
  * @summary Enable or disable a public read-only share link for a group
  */
+export const setGroupSharingPathIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const SetGroupSharingParams = zod.object({
-  "id": zod.coerce.number().int()
+  "id": zod.coerce.string().regex(setGroupSharingPathIdRegExp)
 })
 
 export const SetGroupSharingBody = zod.object({
   "enabled": zod.boolean()
 })
 
+export const setGroupSharingResponseIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const SetGroupSharingResponse = zod.object({
-  "id": zod.int(),
-  "workspaceId": zod.int().nullable(),
+  "id": zod.string().regex(setGroupSharingResponseIdRegExp),
+  "workspaceId": zod.string().nullable(),
   "name": zod.string(),
   "color": zod.string().nullable(),
   "icon": zod.string().nullable().describe('Iconify icon name, e.g. "lucide:briefcase"'),
@@ -291,6 +333,8 @@ export const SetGroupSharingResponse = zod.object({
 /**
  * @summary List/filter dials (used by the dial grid and the Library)
  */
+export const listDialsQueryGroupIdRegExp = new RegExp('^[0-9]{1,20}$');
+export const listDialsQueryCollectionIdRegExp = new RegExp('^[0-9]{1,20}$');
 export const listDialsQueryLimitMax = 500;
 
 export const listDialsQueryOffsetMin = 0;
@@ -298,13 +342,13 @@ export const listDialsQueryOffsetMin = 0;
 
 
 export const ListDialsQueryParams = zod.object({
-  "groupId": zod.coerce.number().int().optional(),
+  "groupId": zod.coerce.string().regex(listDialsQueryGroupIdRegExp).optional(),
   "q": zod.coerce.string().optional(),
   "tags": zod.coerce.string().optional().describe('Comma-separated tags (all must match)'),
   "category": zod.coerce.string().optional(),
   "contentType": zod.coerce.string().optional(),
   "domain": zod.coerce.string().optional(),
-  "collectionId": zod.coerce.number().int().optional(),
+  "collectionId": zod.coerce.string().regex(listDialsQueryCollectionIdRegExp).optional(),
   "health": zod.enum(['unchecked', 'ok', 'redirected', 'broken', 'blocked', 'unreadable', 'timeout']).optional(),
   "pinned": zod.coerce.boolean().optional(),
   "inbox": zod.coerce.boolean().optional().describe('true = only Inbox links, false = exclude them'),
@@ -314,6 +358,7 @@ export const ListDialsQueryParams = zod.object({
   "unlockToken": zod.coerce.string().optional().describe('Token from unlockGroup; required to see dials of a locked group')
 })
 
+export const listDialsResponseItemsItemIdRegExp = new RegExp('^[0-9]{1,20}$');
 export const listDialsResponseItemsItemSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const listDialsResponseItemsItemSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const listDialsResponseItemsItemSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
@@ -321,8 +366,8 @@ export const listDialsResponseItemsItemSiteLayoutOneBlocksItemCRegExp = new RegE
 
 export const ListDialsResponse = zod.object({
   "items": zod.array(zod.object({
-  "id": zod.int(),
-  "groupId": zod.int().nullable(),
+  "id": zod.string().regex(listDialsResponseItemsItemIdRegExp),
+  "groupId": zod.string().nullable(),
   "groupName": zod.string().nullable(),
   "url": zod.string(),
   "title": zod.string(),
@@ -362,7 +407,7 @@ export const ListDialsResponse = zod.object({
   "healthCheckedAt": zod.coerce.date().nullable(),
   "healthNote": zod.string().nullable().describe('Plain-language explanation of the health status'),
   "enrichmentStatus": zod.enum(['pending', 'processing', 'done', 'failed']),
-  "collectionIds": zod.array(zod.int())
+  "collectionIds": zod.array(zod.string())
 })),
   "total": zod.int()
 })
@@ -372,6 +417,7 @@ export const ListDialsResponse = zod.object({
  * @summary Save a URL. Only url (and optionally title) needed; everything else is auto-generated
  */
 
+export const createDialBodyGroupIdRegExp = new RegExp('^[0-9]{1,20}$');
 export const createDialBodyNotesMax = 4000;
 
 
@@ -379,19 +425,20 @@ export const createDialBodyNotesMax = 4000;
 export const CreateDialBody = zod.object({
   "url": zod.string().min(1),
   "title": zod.string().optional(),
-  "groupId": zod.int().optional(),
+  "groupId": zod.string().regex(createDialBodyGroupIdRegExp).optional(),
   "notes": zod.string().max(createDialBodyNotesMax).optional(),
   "inbox": zod.boolean().optional().describe('Save to the Inbox instead of a group')
 })
 
+export const createDialResponseIdRegExp = new RegExp('^[0-9]{1,20}$');
 export const createDialResponseSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const createDialResponseSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const createDialResponseSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
 
 
 export const CreateDialResponse = zod.object({
-  "id": zod.int(),
-  "groupId": zod.int().nullable(),
+  "id": zod.string().regex(createDialResponseIdRegExp),
+  "groupId": zod.string().nullable(),
   "groupName": zod.string().nullable(),
   "url": zod.string(),
   "title": zod.string(),
@@ -431,7 +478,7 @@ export const CreateDialResponse = zod.object({
   "healthCheckedAt": zod.coerce.date().nullable(),
   "healthNote": zod.string().nullable().describe('Plain-language explanation of the health status'),
   "enrichmentStatus": zod.enum(['pending', 'processing', 'done', 'failed']),
-  "collectionIds": zod.array(zod.int())
+  "collectionIds": zod.array(zod.string())
 })
 
 
@@ -464,13 +511,15 @@ export const PreviewUrlResponse = zod.object({
  */
 export const createDialsBulkBodyUrlsMax = 500;
 
+export const createDialsBulkBodyGroupIdRegExp = new RegExp('^[0-9]{1,20}$');
 
 
 export const CreateDialsBulkBody = zod.object({
   "urls": zod.array(zod.string()).max(createDialsBulkBodyUrlsMax),
-  "groupId": zod.int().optional()
+  "groupId": zod.string().regex(createDialsBulkBodyGroupIdRegExp).optional()
 })
 
+export const createDialsBulkResponseCreatedItemIdRegExp = new RegExp('^[0-9]{1,20}$');
 export const createDialsBulkResponseCreatedItemSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const createDialsBulkResponseCreatedItemSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const createDialsBulkResponseCreatedItemSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
@@ -478,8 +527,8 @@ export const createDialsBulkResponseCreatedItemSiteLayoutOneBlocksItemCRegExp = 
 
 export const CreateDialsBulkResponse = zod.object({
   "created": zod.array(zod.object({
-  "id": zod.int(),
-  "groupId": zod.int().nullable(),
+  "id": zod.string().regex(createDialsBulkResponseCreatedItemIdRegExp),
+  "groupId": zod.string().nullable(),
   "groupName": zod.string().nullable(),
   "url": zod.string(),
   "title": zod.string(),
@@ -519,7 +568,7 @@ export const CreateDialsBulkResponse = zod.object({
   "healthCheckedAt": zod.coerce.date().nullable(),
   "healthNote": zod.string().nullable().describe('Plain-language explanation of the health status'),
   "enrichmentStatus": zod.enum(['pending', 'processing', 'done', 'failed']),
-  "collectionIds": zod.array(zod.int())
+  "collectionIds": zod.array(zod.string())
 })),
   "skipped": zod.array(zod.object({
   "url": zod.string(),
@@ -532,19 +581,20 @@ export const CreateDialsBulkResponse = zod.object({
  * @summary Apply an action to many selected dials
  */
 
+export const bulkDialActionBodyCollectionIdRegExp = new RegExp('^[0-9]{1,20}$');
 
 
 export const BulkDialActionBody = zod.object({
-  "ids": zod.array(zod.int()).min(1),
+  "ids": zod.array(zod.string()).min(1),
   "action": zod.enum(['move', 'delete', 'refresh_thumbnail', 'recheck_health', 're_enrich', 'add_to_collection', 'remove_from_collection', 'add_tags', 'remove_tags', 'pin', 'unpin']),
-  "groupId": zod.int().nullish(),
-  "collectionId": zod.int().optional(),
+  "groupId": zod.string().nullish(),
+  "collectionId": zod.string().regex(bulkDialActionBodyCollectionIdRegExp).optional(),
   "tags": zod.array(zod.string()).optional()
 })
 
 export const BulkDialActionResponse = zod.object({
   "affected": zod.int(),
-  "jobId": zod.int().nullable()
+  "jobId": zod.string().nullable()
 })
 
 
@@ -555,8 +605,11 @@ export const RefreshDialLayoutsBody = zod.object({
   "all": zod.boolean().optional().describe('Also redo dials that already have a layout')
 })
 
+export const refreshDialLayoutsResponseIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const RefreshDialLayoutsResponse = zod.object({
-  "id": zod.int(),
+  "id": zod.string().regex(refreshDialLayoutsResponseIdRegExp),
   "kind": zod.enum(['import', 'health', 'enrich', 'thumbnails']),
   "status": zod.enum(['queued', 'running', 'done', 'failed']),
   "total": zod.int(),
@@ -569,8 +622,8 @@ export const RefreshDialLayoutsResponse = zod.object({
 
 
 export const ReorderDialsBody = zod.object({
-  "groupId": zod.int().nullish(),
-  "ids": zod.array(zod.int())
+  "groupId": zod.string().nullish(),
+  "ids": zod.array(zod.string())
 })
 
 export const ReorderDialsResponse = zod.object({
@@ -578,18 +631,22 @@ export const ReorderDialsResponse = zod.object({
 })
 
 
+export const getDialPathIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const GetDialParams = zod.object({
-  "id": zod.coerce.number().int()
+  "id": zod.coerce.string().regex(getDialPathIdRegExp)
 })
 
+export const getDialResponseIdRegExp = new RegExp('^[0-9]{1,20}$');
 export const getDialResponseSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const getDialResponseSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const getDialResponseSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
 
 
 export const GetDialResponse = zod.object({
-  "id": zod.int(),
-  "groupId": zod.int().nullable(),
+  "id": zod.string().regex(getDialResponseIdRegExp),
+  "groupId": zod.string().nullable(),
   "groupName": zod.string().nullable(),
   "url": zod.string(),
   "title": zod.string(),
@@ -629,12 +686,15 @@ export const GetDialResponse = zod.object({
   "healthCheckedAt": zod.coerce.date().nullable(),
   "healthNote": zod.string().nullable().describe('Plain-language explanation of the health status'),
   "enrichmentStatus": zod.enum(['pending', 'processing', 'done', 'failed']),
-  "collectionIds": zod.array(zod.int())
+  "collectionIds": zod.array(zod.string())
 })
 
 
+export const updateDialPathIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const UpdateDialParams = zod.object({
-  "id": zod.coerce.number().int()
+  "id": zod.coerce.string().regex(updateDialPathIdRegExp)
 })
 
 
@@ -649,21 +709,22 @@ export const UpdateDialBody = zod.object({
   "description": zod.string().nullish(),
   "notes": zod.string().max(updateDialBodyNotesMax).nullish(),
   "inbox": zod.boolean().optional().describe('false takes the link out of the Inbox'),
-  "groupId": zod.int().nullish(),
+  "groupId": zod.string().nullish(),
   "tags": zod.array(zod.string()).optional(),
   "category": zod.string().nullish(),
   "contentType": zod.string().nullish(),
   "pinned": zod.boolean().optional()
 })
 
+export const updateDialResponseIdRegExp = new RegExp('^[0-9]{1,20}$');
 export const updateDialResponseSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const updateDialResponseSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const updateDialResponseSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
 
 
 export const UpdateDialResponse = zod.object({
-  "id": zod.int(),
-  "groupId": zod.int().nullable(),
+  "id": zod.string().regex(updateDialResponseIdRegExp),
+  "groupId": zod.string().nullable(),
   "groupName": zod.string().nullable(),
   "url": zod.string(),
   "title": zod.string(),
@@ -703,12 +764,15 @@ export const UpdateDialResponse = zod.object({
   "healthCheckedAt": zod.coerce.date().nullable(),
   "healthNote": zod.string().nullable().describe('Plain-language explanation of the health status'),
   "enrichmentStatus": zod.enum(['pending', 'processing', 'done', 'failed']),
-  "collectionIds": zod.array(zod.int())
+  "collectionIds": zod.array(zod.string())
 })
 
 
+export const deleteDialPathIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const DeleteDialParams = zod.object({
-  "id": zod.coerce.number().int()
+  "id": zod.coerce.string().regex(deleteDialPathIdRegExp)
 })
 
 export const DeleteDialResponse = zod.void()
@@ -717,18 +781,22 @@ export const DeleteDialResponse = zod.void()
 /**
  * @summary Record that the dial was opened (click stats, rediscover)
  */
+export const recordDialVisitPathIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const RecordDialVisitParams = zod.object({
-  "id": zod.coerce.number().int()
+  "id": zod.coerce.string().regex(recordDialVisitPathIdRegExp)
 })
 
+export const recordDialVisitResponseIdRegExp = new RegExp('^[0-9]{1,20}$');
 export const recordDialVisitResponseSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const recordDialVisitResponseSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const recordDialVisitResponseSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
 
 
 export const RecordDialVisitResponse = zod.object({
-  "id": zod.int(),
-  "groupId": zod.int().nullable(),
+  "id": zod.string().regex(recordDialVisitResponseIdRegExp),
+  "groupId": zod.string().nullable(),
   "groupName": zod.string().nullable(),
   "url": zod.string(),
   "title": zod.string(),
@@ -768,13 +836,14 @@ export const RecordDialVisitResponse = zod.object({
   "healthCheckedAt": zod.coerce.date().nullable(),
   "healthNote": zod.string().nullable().describe('Plain-language explanation of the health status'),
   "enrichmentStatus": zod.enum(['pending', 'processing', 'done', 'failed']),
-  "collectionIds": zod.array(zod.int())
+  "collectionIds": zod.array(zod.string())
 })
 
 
 /**
  * @summary Sets of links that point at the same page (http/https, www, tracking params, trailing slash)
  */
+export const listDuplicatesResponseSetsItemDialsItemIdRegExp = new RegExp('^[0-9]{1,20}$');
 export const listDuplicatesResponseSetsItemDialsItemSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const listDuplicatesResponseSetsItemDialsItemSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const listDuplicatesResponseSetsItemDialsItemSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
@@ -784,8 +853,8 @@ export const ListDuplicatesResponse = zod.object({
   "sets": zod.array(zod.object({
   "key": zod.string(),
   "dials": zod.array(zod.object({
-  "id": zod.int(),
-  "groupId": zod.int().nullable(),
+  "id": zod.string().regex(listDuplicatesResponseSetsItemDialsItemIdRegExp),
+  "groupId": zod.string().nullable(),
   "groupName": zod.string().nullable(),
   "url": zod.string(),
   "title": zod.string(),
@@ -825,7 +894,7 @@ export const ListDuplicatesResponse = zod.object({
   "healthCheckedAt": zod.coerce.date().nullable(),
   "healthNote": zod.string().nullable().describe('Plain-language explanation of the health status'),
   "enrichmentStatus": zod.enum(['pending', 'processing', 'done', 'failed']),
-  "collectionIds": zod.array(zod.int())
+  "collectionIds": zod.array(zod.string())
 }))
 })),
   "extraCount": zod.int().describe('Links that would be removed by merging every set')
@@ -835,22 +904,24 @@ export const ListDuplicatesResponse = zod.object({
 /**
  * @summary Merge duplicates into one link (tags, notes, visits and collections are combined)
  */
+export const mergeDialsBodyKeepIdRegExp = new RegExp('^[0-9]{1,20}$');
 
 
 
 export const MergeDialsBody = zod.object({
-  "keepId": zod.int(),
-  "mergeIds": zod.array(zod.int()).min(1)
+  "keepId": zod.string().regex(mergeDialsBodyKeepIdRegExp),
+  "mergeIds": zod.array(zod.string()).min(1)
 })
 
+export const mergeDialsResponseIdRegExp = new RegExp('^[0-9]{1,20}$');
 export const mergeDialsResponseSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const mergeDialsResponseSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const mergeDialsResponseSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
 
 
 export const MergeDialsResponse = zod.object({
-  "id": zod.int(),
-  "groupId": zod.int().nullable(),
+  "id": zod.string().regex(mergeDialsResponseIdRegExp),
+  "groupId": zod.string().nullable(),
   "groupName": zod.string().nullable(),
   "url": zod.string(),
   "title": zod.string(),
@@ -890,15 +961,18 @@ export const MergeDialsResponse = zod.object({
   "healthCheckedAt": zod.coerce.date().nullable(),
   "healthNote": zod.string().nullable().describe('Plain-language explanation of the health status'),
   "enrichmentStatus": zod.enum(['pending', 'processing', 'done', 'failed']),
-  "collectionIds": zod.array(zod.int())
+  "collectionIds": zod.array(zod.string())
 })
 
 
 /**
  * @summary Replace the tile picture (site favicon, fresh page capture, image URL or uploaded image)
  */
+export const setDialThumbnailPathIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const SetDialThumbnailParams = zod.object({
-  "id": zod.coerce.number().int()
+  "id": zod.coerce.string().regex(setDialThumbnailPathIdRegExp)
 })
 
 export const SetDialThumbnailBody = zod.object({
@@ -907,14 +981,15 @@ export const SetDialThumbnailBody = zod.object({
   "data": zod.string().optional().describe('data:image/...;base64 URI, up to 5 MB (source "upload")')
 })
 
+export const setDialThumbnailResponseIdRegExp = new RegExp('^[0-9]{1,20}$');
 export const setDialThumbnailResponseSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const setDialThumbnailResponseSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const setDialThumbnailResponseSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
 
 
 export const SetDialThumbnailResponse = zod.object({
-  "id": zod.int(),
-  "groupId": zod.int().nullable(),
+  "id": zod.string().regex(setDialThumbnailResponseIdRegExp),
+  "groupId": zod.string().nullable(),
   "groupName": zod.string().nullable(),
   "url": zod.string(),
   "title": zod.string(),
@@ -954,25 +1029,29 @@ export const SetDialThumbnailResponse = zod.object({
   "healthCheckedAt": zod.coerce.date().nullable(),
   "healthNote": zod.string().nullable().describe('Plain-language explanation of the health status'),
   "enrichmentStatus": zod.enum(['pending', 'processing', 'done', 'failed']),
-  "collectionIds": zod.array(zod.int())
+  "collectionIds": zod.array(zod.string())
 })
 
 
 /**
  * @summary Re-fetch metadata, thumbnail, tags and health for one dial
  */
+export const refreshDialPathIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const RefreshDialParams = zod.object({
-  "id": zod.coerce.number().int()
+  "id": zod.coerce.string().regex(refreshDialPathIdRegExp)
 })
 
+export const refreshDialResponseIdRegExp = new RegExp('^[0-9]{1,20}$');
 export const refreshDialResponseSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const refreshDialResponseSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const refreshDialResponseSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
 
 
 export const RefreshDialResponse = zod.object({
-  "id": zod.int(),
-  "groupId": zod.int().nullable(),
+  "id": zod.string().regex(refreshDialResponseIdRegExp),
+  "groupId": zod.string().nullable(),
   "groupName": zod.string().nullable(),
   "url": zod.string(),
   "title": zod.string(),
@@ -1012,13 +1091,17 @@ export const RefreshDialResponse = zod.object({
   "healthCheckedAt": zod.coerce.date().nullable(),
   "healthNote": zod.string().nullable().describe('Plain-language explanation of the health status'),
   "enrichmentStatus": zod.enum(['pending', 'processing', 'done', 'failed']),
-  "collectionIds": zod.array(zod.int())
+  "collectionIds": zod.array(zod.string())
 })
+
+
+export const listWorkspacesResponseItemsItemIdRegExp = new RegExp('^[0-9]{1,20}$');
+export const listWorkspacesResponseActiveIdRegExp = new RegExp('^[0-9]{1,20}$');
 
 
 export const ListWorkspacesResponse = zod.object({
   "items": zod.array(zod.object({
-  "id": zod.int(),
+  "id": zod.string().regex(listWorkspacesResponseItemsItemIdRegExp),
   "name": zod.string(),
   "icon": zod.string().nullable(),
   "color": zod.string().nullable(),
@@ -1032,7 +1115,7 @@ export const ListWorkspacesResponse = zod.object({
   "groupCount": zod.int(),
   "createdAt": zod.coerce.date()
 })),
-  "activeId": zod.int()
+  "activeId": zod.string().regex(listWorkspacesResponseActiveIdRegExp)
 })
 
 
@@ -1046,9 +1129,13 @@ export const CreateWorkspaceBody = zod.object({
   "color": zod.string().optional()
 })
 
+export const createWorkspaceResponseItemsItemIdRegExp = new RegExp('^[0-9]{1,20}$');
+export const createWorkspaceResponseActiveIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const CreateWorkspaceResponse = zod.object({
   "items": zod.array(zod.object({
-  "id": zod.int(),
+  "id": zod.string().regex(createWorkspaceResponseItemsItemIdRegExp),
   "name": zod.string(),
   "icon": zod.string().nullable(),
   "color": zod.string().nullable(),
@@ -1062,12 +1149,15 @@ export const CreateWorkspaceResponse = zod.object({
   "groupCount": zod.int(),
   "createdAt": zod.coerce.date()
 })),
-  "activeId": zod.int()
+  "activeId": zod.string().regex(createWorkspaceResponseActiveIdRegExp)
 })
 
 
+export const updateWorkspacePathIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const UpdateWorkspaceParams = zod.object({
-  "id": zod.coerce.number().int()
+  "id": zod.coerce.string().regex(updateWorkspacePathIdRegExp)
 })
 
 export const updateWorkspaceBodyNameMax = 60;
@@ -1092,9 +1182,13 @@ export const UpdateWorkspaceBody = zod.object({
   "autoDays": zod.array(zod.int().min(updateWorkspaceBodyAutoDaysItemMin).max(updateWorkspaceBodyAutoDaysItemMax)).optional()
 })
 
+export const updateWorkspaceResponseItemsItemIdRegExp = new RegExp('^[0-9]{1,20}$');
+export const updateWorkspaceResponseActiveIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const UpdateWorkspaceResponse = zod.object({
   "items": zod.array(zod.object({
-  "id": zod.int(),
+  "id": zod.string().regex(updateWorkspaceResponseItemsItemIdRegExp),
   "name": zod.string(),
   "icon": zod.string().nullable(),
   "color": zod.string().nullable(),
@@ -1108,20 +1202,27 @@ export const UpdateWorkspaceResponse = zod.object({
   "groupCount": zod.int(),
   "createdAt": zod.coerce.date()
 })),
-  "activeId": zod.int()
+  "activeId": zod.string().regex(updateWorkspaceResponseActiveIdRegExp)
 })
 
 
 /**
  * @summary Delete a workspace; its groups move to another workspace
  */
+export const deleteWorkspacePathIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const DeleteWorkspaceParams = zod.object({
-  "id": zod.coerce.number().int()
+  "id": zod.coerce.string().regex(deleteWorkspacePathIdRegExp)
 })
+
+export const deleteWorkspaceResponseItemsItemIdRegExp = new RegExp('^[0-9]{1,20}$');
+export const deleteWorkspaceResponseActiveIdRegExp = new RegExp('^[0-9]{1,20}$');
+
 
 export const DeleteWorkspaceResponse = zod.object({
   "items": zod.array(zod.object({
-  "id": zod.int(),
+  "id": zod.string().regex(deleteWorkspaceResponseItemsItemIdRegExp),
   "name": zod.string(),
   "icon": zod.string().nullable(),
   "color": zod.string().nullable(),
@@ -1135,17 +1236,24 @@ export const DeleteWorkspaceResponse = zod.object({
   "groupCount": zod.int(),
   "createdAt": zod.coerce.date()
 })),
-  "activeId": zod.int()
+  "activeId": zod.string().regex(deleteWorkspaceResponseActiveIdRegExp)
 })
+
+
+export const activateWorkspacePathIdRegExp = new RegExp('^[0-9]{1,20}$');
 
 
 export const ActivateWorkspaceParams = zod.object({
-  "id": zod.coerce.number().int()
+  "id": zod.coerce.string().regex(activateWorkspacePathIdRegExp)
 })
+
+export const activateWorkspaceResponseItemsItemIdRegExp = new RegExp('^[0-9]{1,20}$');
+export const activateWorkspaceResponseActiveIdRegExp = new RegExp('^[0-9]{1,20}$');
+
 
 export const ActivateWorkspaceResponse = zod.object({
   "items": zod.array(zod.object({
-  "id": zod.int(),
+  "id": zod.string().regex(activateWorkspaceResponseItemsItemIdRegExp),
   "name": zod.string(),
   "icon": zod.string().nullable(),
   "color": zod.string().nullable(),
@@ -1159,7 +1267,7 @@ export const ActivateWorkspaceResponse = zod.object({
   "groupCount": zod.int(),
   "createdAt": zod.coerce.date()
 })),
-  "activeId": zod.int()
+  "activeId": zod.string().regex(activateWorkspaceResponseActiveIdRegExp)
 })
 
 
@@ -1175,6 +1283,7 @@ export const SearchDialsQueryParams = zod.object({
   "limit": zod.coerce.number().int().min(1).max(searchDialsQueryLimitMax).optional()
 })
 
+export const searchDialsResponseResultsItemDialIdRegExp = new RegExp('^[0-9]{1,20}$');
 export const searchDialsResponseResultsItemDialSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const searchDialsResponseResultsItemDialSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const searchDialsResponseResultsItemDialSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
@@ -1190,8 +1299,8 @@ export const SearchDialsResponse = zod.object({
 })),
   "results": zod.array(zod.object({
   "dial": zod.object({
-  "id": zod.int(),
-  "groupId": zod.int().nullable(),
+  "id": zod.string().regex(searchDialsResponseResultsItemDialIdRegExp),
+  "groupId": zod.string().nullable(),
   "groupName": zod.string().nullable(),
   "url": zod.string(),
   "title": zod.string(),
@@ -1231,7 +1340,7 @@ export const SearchDialsResponse = zod.object({
   "healthCheckedAt": zod.coerce.date().nullable(),
   "healthNote": zod.string().nullable().describe('Plain-language explanation of the health status'),
   "enrichmentStatus": zod.enum(['pending', 'processing', 'done', 'failed']),
-  "collectionIds": zod.array(zod.int())
+  "collectionIds": zod.array(zod.string())
 }),
   "score": zod.number(),
   "matchedOn": zod.array(zod.string()),
@@ -1291,11 +1400,12 @@ export const ClearSearchHistoryResponse = zod.object({
  */
 export const pinSearchResultBodyQueryMax = 300;
 
+export const pinSearchResultBodyDialIdRegExp = new RegExp('^[0-9]{1,20}$');
 
 
 export const PinSearchResultBody = zod.object({
   "query": zod.string().min(1).max(pinSearchResultBodyQueryMax),
-  "dialId": zod.int()
+  "dialId": zod.string().regex(pinSearchResultBodyDialIdRegExp)
 })
 
 export const PinSearchResultResponse = zod.object({
@@ -1303,12 +1413,47 @@ export const PinSearchResultResponse = zod.object({
 })
 
 
+export const unpinSearchResultQueryDialIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const UnpinSearchResultQueryParams = zod.object({
   "query": zod.coerce.string(),
-  "dialId": zod.coerce.number().int()
+  "dialId": zod.coerce.string().regex(unpinSearchResultQueryDialIdRegExp)
 })
 
 export const UnpinSearchResultResponse = zod.object({
+  "ok": zod.boolean()
+})
+
+
+/**
+ * @summary Saved searches, newest first
+ */
+export const ListSavedSearchesResponseItem = zod.object({
+  "query": zod.string(),
+  "createdAt": zod.coerce.date()
+})
+export const ListSavedSearchesResponse = zod.array(ListSavedSearchesResponseItem)
+
+
+export const addSavedSearchBodyQueryMax = 300;
+
+
+
+export const AddSavedSearchBody = zod.object({
+  "query": zod.string().min(1).max(addSavedSearchBodyQueryMax)
+})
+
+export const AddSavedSearchResponse = zod.object({
+  "ok": zod.boolean()
+})
+
+
+export const RemoveSavedSearchQueryParams = zod.object({
+  "query": zod.coerce.string()
+})
+
+export const RemoveSavedSearchResponse = zod.object({
   "ok": zod.boolean()
 })
 
@@ -1364,12 +1509,15 @@ export const GetSearchIndexQueryParams = zod.object({
   "limit": zod.coerce.number().int().min(1).max(getSearchIndexQueryLimitMax).optional()
 })
 
+export const getSearchIndexResponseItemsItemIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const GetSearchIndexResponse = zod.object({
   "version": zod.string().describe('Changes whenever the library'),
   "total": zod.int().describe('All links you can see'),
   "truncated": zod.boolean().describe('True when `items` holds only the most used part of a very large library'),
   "items": zod.array(zod.object({
-  "id": zod.int(),
+  "id": zod.string().regex(getSearchIndexResponseItemsItemIdRegExp),
   "title": zod.string(),
   "url": zod.string(),
   "domain": zod.string(),
@@ -1394,11 +1542,12 @@ export const GetSearchIndexResponse = zod.object({
  */
 export const recordSearchSelectionBodyQueryMax = 300;
 
+export const recordSearchSelectionBodyDialIdRegExp = new RegExp('^[0-9]{1,20}$');
 
 
 export const RecordSearchSelectionBody = zod.object({
   "query": zod.string().min(1).max(recordSearchSelectionBodyQueryMax),
-  "dialId": zod.int()
+  "dialId": zod.string().regex(recordSearchSelectionBodyDialIdRegExp)
 })
 
 export const RecordSearchSelectionResponse = zod.object({
@@ -1448,9 +1597,11 @@ export const GetLibraryFacetsResponse = zod.object({
 })
 
 
+export const getLibrarySummaryResponseRecentlyAddedItemIdRegExp = new RegExp('^[0-9]{1,20}$');
 export const getLibrarySummaryResponseRecentlyAddedItemSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const getLibrarySummaryResponseRecentlyAddedItemSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const getLibrarySummaryResponseRecentlyAddedItemSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const getLibrarySummaryResponseMostVisitedItemIdRegExp = new RegExp('^[0-9]{1,20}$');
 export const getLibrarySummaryResponseMostVisitedItemSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const getLibrarySummaryResponseMostVisitedItemSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const getLibrarySummaryResponseMostVisitedItemSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
@@ -1476,8 +1627,8 @@ export const GetLibrarySummaryResponse = zod.object({
   "count": zod.int()
 })),
   "recentlyAdded": zod.array(zod.object({
-  "id": zod.int(),
-  "groupId": zod.int().nullable(),
+  "id": zod.string().regex(getLibrarySummaryResponseRecentlyAddedItemIdRegExp),
+  "groupId": zod.string().nullable(),
   "groupName": zod.string().nullable(),
   "url": zod.string(),
   "title": zod.string(),
@@ -1517,11 +1668,11 @@ export const GetLibrarySummaryResponse = zod.object({
   "healthCheckedAt": zod.coerce.date().nullable(),
   "healthNote": zod.string().nullable().describe('Plain-language explanation of the health status'),
   "enrichmentStatus": zod.enum(['pending', 'processing', 'done', 'failed']),
-  "collectionIds": zod.array(zod.int())
+  "collectionIds": zod.array(zod.string())
 })),
   "mostVisited": zod.array(zod.object({
-  "id": zod.int(),
-  "groupId": zod.int().nullable(),
+  "id": zod.string().regex(getLibrarySummaryResponseMostVisitedItemIdRegExp),
+  "groupId": zod.string().nullable(),
   "groupName": zod.string().nullable(),
   "url": zod.string(),
   "title": zod.string(),
@@ -1561,7 +1712,7 @@ export const GetLibrarySummaryResponse = zod.object({
   "healthCheckedAt": zod.coerce.date().nullable(),
   "healthNote": zod.string().nullable().describe('Plain-language explanation of the health status'),
   "enrichmentStatus": zod.enum(['pending', 'processing', 'done', 'failed']),
-  "collectionIds": zod.array(zod.int())
+  "collectionIds": zod.array(zod.string())
 }))
 })
 
@@ -1574,11 +1725,14 @@ export const ListActivityQueryParams = zod.object({
   "limit": zod.coerce.number().int().min(1).max(listActivityQueryLimitMax).optional()
 })
 
+export const listActivityResponseIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const ListActivityResponseItem = zod.object({
-  "id": zod.int(),
+  "id": zod.string().regex(listActivityResponseIdRegExp),
   "kind": zod.enum(['added', 'visited', 'updated', 'deleted', 'imported', 'restored', 'health', 'collection', 'enriched']),
   "message": zod.string(),
-  "dialId": zod.int().nullable(),
+  "dialId": zod.string().nullable(),
   "createdAt": zod.coerce.date()
 })
 export const ListActivityResponse = zod.array(ListActivityResponseItem)
@@ -1606,12 +1760,15 @@ export const RenameTagBody = zod.object({
 
 export const RenameTagResponse = zod.object({
   "affected": zod.int(),
-  "jobId": zod.int().nullable()
+  "jobId": zod.string().nullable()
 })
 
 
+export const listCollectionsResponseIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const ListCollectionsResponseItem = zod.object({
-  "id": zod.int(),
+  "id": zod.string().regex(listCollectionsResponseIdRegExp),
   "name": zod.string(),
   "description": zod.string().nullable(),
   "color": zod.string().nullable(),
@@ -1633,11 +1790,14 @@ export const CreateCollectionBody = zod.object({
   "description": zod.string().optional(),
   "color": zod.string().optional(),
   "icon": zod.string().optional(),
-  "dialIds": zod.array(zod.int()).optional()
+  "dialIds": zod.array(zod.string()).optional()
 })
 
+export const createCollectionResponseIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const CreateCollectionResponse = zod.object({
-  "id": zod.int(),
+  "id": zod.string().regex(createCollectionResponseIdRegExp),
   "name": zod.string(),
   "description": zod.string().nullable(),
   "color": zod.string().nullable(),
@@ -1657,16 +1817,21 @@ export const ListCollectionSuggestionsResponseItem = zod.object({
   "name": zod.string(),
   "reason": zod.string(),
   "basis": zod.enum(['tag', 'category', 'domain', 'content_type']),
-  "dialIds": zod.array(zod.int()),
+  "dialIds": zod.array(zod.string()),
   "sampleThumbnails": zod.array(zod.string())
 })
 export const ListCollectionSuggestionsResponse = zod.array(ListCollectionSuggestionsResponseItem)
 
 
+export const getCollectionPathIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const GetCollectionParams = zod.object({
-  "id": zod.coerce.number().int()
+  "id": zod.coerce.string().regex(getCollectionPathIdRegExp)
 })
 
+export const getCollectionResponseCollectionIdRegExp = new RegExp('^[0-9]{1,20}$');
+export const getCollectionResponseDialsItemIdRegExp = new RegExp('^[0-9]{1,20}$');
 export const getCollectionResponseDialsItemSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const getCollectionResponseDialsItemSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const getCollectionResponseDialsItemSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
@@ -1674,7 +1839,7 @@ export const getCollectionResponseDialsItemSiteLayoutOneBlocksItemCRegExp = new 
 
 export const GetCollectionResponse = zod.object({
   "collection": zod.object({
-  "id": zod.int(),
+  "id": zod.string().regex(getCollectionResponseCollectionIdRegExp),
   "name": zod.string(),
   "description": zod.string().nullable(),
   "color": zod.string().nullable(),
@@ -1685,8 +1850,8 @@ export const GetCollectionResponse = zod.object({
   "updatedAt": zod.coerce.date()
 }),
   "dials": zod.array(zod.object({
-  "id": zod.int(),
-  "groupId": zod.int().nullable(),
+  "id": zod.string().regex(getCollectionResponseDialsItemIdRegExp),
+  "groupId": zod.string().nullable(),
   "groupName": zod.string().nullable(),
   "url": zod.string(),
   "title": zod.string(),
@@ -1726,13 +1891,16 @@ export const GetCollectionResponse = zod.object({
   "healthCheckedAt": zod.coerce.date().nullable(),
   "healthNote": zod.string().nullable().describe('Plain-language explanation of the health status'),
   "enrichmentStatus": zod.enum(['pending', 'processing', 'done', 'failed']),
-  "collectionIds": zod.array(zod.int())
+  "collectionIds": zod.array(zod.string())
 }))
 })
 
 
+export const updateCollectionPathIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const UpdateCollectionParams = zod.object({
-  "id": zod.coerce.number().int()
+  "id": zod.coerce.string().regex(updateCollectionPathIdRegExp)
 })
 
 export const updateCollectionBodyNameMax = 80;
@@ -1746,8 +1914,11 @@ export const UpdateCollectionBody = zod.object({
   "icon": zod.string().nullish()
 })
 
+export const updateCollectionResponseIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const UpdateCollectionResponse = zod.object({
-  "id": zod.int(),
+  "id": zod.string().regex(updateCollectionResponseIdRegExp),
   "name": zod.string(),
   "description": zod.string().nullable(),
   "color": zod.string().nullable(),
@@ -1759,23 +1930,32 @@ export const UpdateCollectionResponse = zod.object({
 })
 
 
+export const deleteCollectionPathIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const DeleteCollectionParams = zod.object({
-  "id": zod.coerce.number().int()
+  "id": zod.coerce.string().regex(deleteCollectionPathIdRegExp)
 })
 
 export const DeleteCollectionResponse = zod.void()
 
 
+export const addCollectionItemsPathIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const AddCollectionItemsParams = zod.object({
-  "id": zod.coerce.number().int()
+  "id": zod.coerce.string().regex(addCollectionItemsPathIdRegExp)
 })
 
 export const AddCollectionItemsBody = zod.object({
-  "dialIds": zod.array(zod.int())
+  "dialIds": zod.array(zod.string())
 })
 
+export const addCollectionItemsResponseIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const AddCollectionItemsResponse = zod.object({
-  "id": zod.int(),
+  "id": zod.string().regex(addCollectionItemsResponseIdRegExp),
   "name": zod.string(),
   "description": zod.string().nullable(),
   "color": zod.string().nullable(),
@@ -1787,16 +1967,22 @@ export const AddCollectionItemsResponse = zod.object({
 })
 
 
+export const removeCollectionItemsPathIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const RemoveCollectionItemsParams = zod.object({
-  "id": zod.coerce.number().int()
+  "id": zod.coerce.string().regex(removeCollectionItemsPathIdRegExp)
 })
 
 export const RemoveCollectionItemsBody = zod.object({
-  "dialIds": zod.array(zod.int())
+  "dialIds": zod.array(zod.string())
 })
 
+export const removeCollectionItemsResponseIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const RemoveCollectionItemsResponse = zod.object({
-  "id": zod.int(),
+  "id": zod.string().regex(removeCollectionItemsResponseIdRegExp),
   "name": zod.string(),
   "description": zod.string().nullable(),
   "color": zod.string().nullable(),
@@ -1811,15 +1997,19 @@ export const RemoveCollectionItemsResponse = zod.object({
 /**
  * @summary Older saves not opened in a while, never-opened saves, on-this-day, and recurring topics
  */
+export const getRediscoverResponseForgottenItemIdRegExp = new RegExp('^[0-9]{1,20}$');
 export const getRediscoverResponseForgottenItemSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const getRediscoverResponseForgottenItemSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const getRediscoverResponseForgottenItemSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const getRediscoverResponseNeverOpenedItemIdRegExp = new RegExp('^[0-9]{1,20}$');
 export const getRediscoverResponseNeverOpenedItemSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const getRediscoverResponseNeverOpenedItemSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const getRediscoverResponseNeverOpenedItemSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const getRediscoverResponseOnThisDayItemIdRegExp = new RegExp('^[0-9]{1,20}$');
 export const getRediscoverResponseOnThisDayItemSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const getRediscoverResponseOnThisDayItemSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const getRediscoverResponseOnThisDayItemSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const getRediscoverResponseTopicsItemDialsItemIdRegExp = new RegExp('^[0-9]{1,20}$');
 export const getRediscoverResponseTopicsItemDialsItemSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const getRediscoverResponseTopicsItemDialsItemSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const getRediscoverResponseTopicsItemDialsItemSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
@@ -1827,8 +2017,8 @@ export const getRediscoverResponseTopicsItemDialsItemSiteLayoutOneBlocksItemCReg
 
 export const GetRediscoverResponse = zod.object({
   "forgotten": zod.array(zod.object({
-  "id": zod.int(),
-  "groupId": zod.int().nullable(),
+  "id": zod.string().regex(getRediscoverResponseForgottenItemIdRegExp),
+  "groupId": zod.string().nullable(),
   "groupName": zod.string().nullable(),
   "url": zod.string(),
   "title": zod.string(),
@@ -1868,11 +2058,11 @@ export const GetRediscoverResponse = zod.object({
   "healthCheckedAt": zod.coerce.date().nullable(),
   "healthNote": zod.string().nullable().describe('Plain-language explanation of the health status'),
   "enrichmentStatus": zod.enum(['pending', 'processing', 'done', 'failed']),
-  "collectionIds": zod.array(zod.int())
+  "collectionIds": zod.array(zod.string())
 })).describe('Saved a while ago, not opened in 60+ days'),
   "neverOpened": zod.array(zod.object({
-  "id": zod.int(),
-  "groupId": zod.int().nullable(),
+  "id": zod.string().regex(getRediscoverResponseNeverOpenedItemIdRegExp),
+  "groupId": zod.string().nullable(),
   "groupName": zod.string().nullable(),
   "url": zod.string(),
   "title": zod.string(),
@@ -1912,11 +2102,11 @@ export const GetRediscoverResponse = zod.object({
   "healthCheckedAt": zod.coerce.date().nullable(),
   "healthNote": zod.string().nullable().describe('Plain-language explanation of the health status'),
   "enrichmentStatus": zod.enum(['pending', 'processing', 'done', 'failed']),
-  "collectionIds": zod.array(zod.int())
+  "collectionIds": zod.array(zod.string())
 })),
   "onThisDay": zod.array(zod.object({
-  "id": zod.int(),
-  "groupId": zod.int().nullable(),
+  "id": zod.string().regex(getRediscoverResponseOnThisDayItemIdRegExp),
+  "groupId": zod.string().nullable(),
   "groupName": zod.string().nullable(),
   "url": zod.string(),
   "title": zod.string(),
@@ -1956,7 +2146,7 @@ export const GetRediscoverResponse = zod.object({
   "healthCheckedAt": zod.coerce.date().nullable(),
   "healthNote": zod.string().nullable().describe('Plain-language explanation of the health status'),
   "enrichmentStatus": zod.enum(['pending', 'processing', 'done', 'failed']),
-  "collectionIds": zod.array(zod.int())
+  "collectionIds": zod.array(zod.string())
 })),
   "topics": zod.array(zod.object({
   "tag": zod.string(),
@@ -1966,8 +2156,8 @@ export const GetRediscoverResponse = zod.object({
   "firstSavedAt": zod.coerce.date(),
   "lastSavedAt": zod.coerce.date(),
   "dials": zod.array(zod.object({
-  "id": zod.int(),
-  "groupId": zod.int().nullable(),
+  "id": zod.string().regex(getRediscoverResponseTopicsItemDialsItemIdRegExp),
+  "groupId": zod.string().nullable(),
   "groupName": zod.string().nullable(),
   "url": zod.string(),
   "title": zod.string(),
@@ -2007,12 +2197,14 @@ export const GetRediscoverResponse = zod.object({
   "healthCheckedAt": zod.coerce.date().nullable(),
   "healthNote": zod.string().nullable().describe('Plain-language explanation of the health status'),
   "enrichmentStatus": zod.enum(['pending', 'processing', 'done', 'failed']),
-  "collectionIds": zod.array(zod.int())
+  "collectionIds": zod.array(zod.string())
 }))
 }))
 })
 
 
+export const getHealthReportResponseActiveJobOneIdRegExp = new RegExp('^[0-9]{1,20}$');
+export const getHealthReportResponseIssuesItemIdRegExp = new RegExp('^[0-9]{1,20}$');
 export const getHealthReportResponseIssuesItemSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const getHealthReportResponseIssuesItemSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const getHealthReportResponseIssuesItemSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
@@ -2033,7 +2225,7 @@ export const GetHealthReportResponse = zod.object({
 }),
   "lastRunAt": zod.coerce.date().nullable(),
   "activeJob": zod.union([zod.object({
-  "id": zod.int(),
+  "id": zod.string().regex(getHealthReportResponseActiveJobOneIdRegExp),
   "kind": zod.enum(['import', 'health', 'enrich', 'thumbnails']),
   "status": zod.enum(['queued', 'running', 'done', 'failed']),
   "total": zod.int(),
@@ -2044,8 +2236,8 @@ export const GetHealthReportResponse = zod.object({
   "finishedAt": zod.coerce.date().nullable()
 }),zod.null()]),
   "issues": zod.array(zod.object({
-  "id": zod.int(),
-  "groupId": zod.int().nullable(),
+  "id": zod.string().regex(getHealthReportResponseIssuesItemIdRegExp),
+  "groupId": zod.string().nullable(),
   "groupName": zod.string().nullable(),
   "url": zod.string(),
   "title": zod.string(),
@@ -2085,7 +2277,7 @@ export const GetHealthReportResponse = zod.object({
   "healthCheckedAt": zod.coerce.date().nullable(),
   "healthNote": zod.string().nullable().describe('Plain-language explanation of the health status'),
   "enrichmentStatus": zod.enum(['pending', 'processing', 'done', 'failed']),
-  "collectionIds": zod.array(zod.int())
+  "collectionIds": zod.array(zod.string())
 }))
 })
 
@@ -2094,11 +2286,14 @@ export const GetHealthReportResponse = zod.object({
  * @summary Start checking links (all when dialIds empty)
  */
 export const StartHealthCheckBody = zod.object({
-  "dialIds": zod.array(zod.int()).optional()
+  "dialIds": zod.array(zod.string()).optional()
 })
 
+export const startHealthCheckResponseIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const StartHealthCheckResponse = zod.object({
-  "id": zod.int(),
+  "id": zod.string().regex(startHealthCheckResponseIdRegExp),
   "kind": zod.enum(['import', 'health', 'enrich', 'thumbnails']),
   "status": zod.enum(['queued', 'running', 'done', 'failed']),
   "total": zod.int(),
@@ -2110,12 +2305,18 @@ export const StartHealthCheckResponse = zod.object({
 })
 
 
+export const getJobPathIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const GetJobParams = zod.object({
-  "id": zod.coerce.number().int()
+  "id": zod.coerce.string().regex(getJobPathIdRegExp)
 })
 
+export const getJobResponseIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const GetJobResponse = zod.object({
-  "id": zod.int(),
+  "id": zod.string().regex(getJobResponseIdRegExp),
   "kind": zod.enum(['import', 'health', 'enrich', 'thumbnails']),
   "status": zod.enum(['queued', 'running', 'done', 'failed']),
   "total": zod.int(),
@@ -2130,8 +2331,11 @@ export const GetJobResponse = zod.object({
 /**
  * @summary Recent background jobs (imports, health checks, enrichment)
  */
+export const listJobsResponseIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const ListJobsResponseItem = zod.object({
-  "id": zod.int(),
+  "id": zod.string().regex(listJobsResponseIdRegExp),
   "kind": zod.enum(['import', 'health', 'enrich', 'thumbnails']),
   "status": zod.enum(['queued', 'running', 'done', 'failed']),
   "total": zod.int(),
@@ -2144,8 +2348,11 @@ export const ListJobsResponseItem = zod.object({
 export const ListJobsResponse = zod.array(ListJobsResponseItem)
 
 
+export const listRestorePointsResponseIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const ListRestorePointsResponseItem = zod.object({
-  "id": zod.int(),
+  "id": zod.string().regex(listRestorePointsResponseIdRegExp),
   "name": zod.string(),
   "note": zod.string().nullable(),
   "kind": zod.enum(['manual', 'auto', 'pre_import', 'pre_restore']),
@@ -2170,8 +2377,11 @@ export const CreateRestorePointBody = zod.object({
   "note": zod.string().optional()
 })
 
+export const createRestorePointResponseIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const CreateRestorePointResponse = zod.object({
-  "id": zod.int(),
+  "id": zod.string().regex(createRestorePointResponseIdRegExp),
   "name": zod.string(),
   "note": zod.string().nullable(),
   "kind": zod.enum(['manual', 'auto', 'pre_import', 'pre_restore']),
@@ -2189,13 +2399,19 @@ export const CreateRestorePointResponse = zod.object({
 /**
  * @summary Restore point with a diff preview against the current state
  */
+export const getRestorePointPathIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const GetRestorePointParams = zod.object({
-  "id": zod.coerce.number().int()
+  "id": zod.coerce.string().regex(getRestorePointPathIdRegExp)
 })
+
+export const getRestorePointResponseRestorePointIdRegExp = new RegExp('^[0-9]{1,20}$');
+
 
 export const GetRestorePointResponse = zod.object({
   "restorePoint": zod.object({
-  "id": zod.int(),
+  "id": zod.string().regex(getRestorePointResponseRestorePointIdRegExp),
   "name": zod.string(),
   "note": zod.string().nullable(),
   "kind": zod.enum(['manual', 'auto', 'pre_import', 'pre_restore']),
@@ -2220,8 +2436,11 @@ export const GetRestorePointResponse = zod.object({
 })
 
 
+export const deleteRestorePointPathIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const DeleteRestorePointParams = zod.object({
-  "id": zod.coerce.number().int()
+  "id": zod.coerce.string().regex(deleteRestorePointPathIdRegExp)
 })
 
 export const DeleteRestorePointResponse = zod.void()
@@ -2230,13 +2449,19 @@ export const DeleteRestorePointResponse = zod.void()
 /**
  * @summary Replace the current configuration with the snapshot (a safety restore point is taken first)
  */
+export const restoreFromPointPathIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const RestoreFromPointParams = zod.object({
-  "id": zod.coerce.number().int()
+  "id": zod.coerce.string().regex(restoreFromPointPathIdRegExp)
 })
+
+export const restoreFromPointResponseSafetyPointIdRegExp = new RegExp('^[0-9]{1,20}$');
+
 
 export const RestoreFromPointResponse = zod.object({
   "restored": zod.boolean(),
-  "safetyPointId": zod.int(),
+  "safetyPointId": zod.string().regex(restoreFromPointResponseSafetyPointIdRegExp),
   "counts": zod.object({
   "groups": zod.int(),
   "dials": zod.int(),
@@ -2283,9 +2508,12 @@ export const RunImportBody = zod.object({
   "skipDuplicates": zod.boolean().optional().describe('Skip URLs already in the library (default true)')
 })
 
+export const runImportResponseJobIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const RunImportResponse = zod.object({
   "job": zod.object({
-  "id": zod.int(),
+  "id": zod.string().regex(runImportResponseJobIdRegExp),
   "kind": zod.enum(['import', 'health', 'enrich', 'thumbnails']),
   "status": zod.enum(['queued', 'running', 'done', 'failed']),
   "total": zod.int(),
@@ -2298,7 +2526,7 @@ export const RunImportResponse = zod.object({
   "groupsCreated": zod.int(),
   "dialsCreated": zod.int(),
   "duplicatesSkipped": zod.int(),
-  "restorePointId": zod.int().describe('Safety restore point taken before importing')
+  "restorePointId": zod.string().describe('Safety restore point taken before importing')
 })
 
 
@@ -2539,8 +2767,11 @@ export const GetFocusBlocklistResponse = zod.object({
 /**
  * @summary Personal access tokens used by the browser extension and desktop app
  */
+export const listApiTokensResponseIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const ListApiTokensResponseItem = zod.object({
-  "id": zod.int(),
+  "id": zod.string().regex(listApiTokensResponseIdRegExp),
   "name": zod.string(),
   "prefix": zod.string(),
   "lastUsedAt": zod.coerce.date().nullable(),
@@ -2557,9 +2788,12 @@ export const CreateApiTokenBody = zod.object({
   "name": zod.string().min(1).max(createApiTokenBodyNameMax)
 })
 
+export const createApiTokenResponseTokenIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const CreateApiTokenResponse = zod.object({
   "token": zod.object({
-  "id": zod.int(),
+  "id": zod.string().regex(createApiTokenResponseTokenIdRegExp),
   "name": zod.string(),
   "prefix": zod.string(),
   "lastUsedAt": zod.coerce.date().nullable(),
@@ -2569,15 +2803,21 @@ export const CreateApiTokenResponse = zod.object({
 })
 
 
+export const revokeApiTokenPathIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const RevokeApiTokenParams = zod.object({
-  "id": zod.coerce.number().int()
+  "id": zod.coerce.string().regex(revokeApiTokenPathIdRegExp)
 })
 
 export const RevokeApiTokenResponse = zod.void()
 
 
+export const listConversationsResponseIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const ListConversationsResponseItem = zod.object({
-  "id": zod.int(),
+  "id": zod.string().regex(listConversationsResponseIdRegExp),
   "title": zod.string(),
   "messageCount": zod.int(),
   "createdAt": zod.coerce.date(),
@@ -2590,8 +2830,11 @@ export const CreateConversationBody = zod.object({
   "title": zod.string().optional()
 })
 
+export const createConversationResponseIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const CreateConversationResponse = zod.object({
-  "id": zod.int(),
+  "id": zod.string().regex(createConversationResponseIdRegExp),
   "title": zod.string(),
   "messageCount": zod.int(),
   "createdAt": zod.coerce.date(),
@@ -2599,10 +2842,16 @@ export const CreateConversationResponse = zod.object({
 })
 
 
+export const getConversationPathIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const GetConversationParams = zod.object({
-  "id": zod.coerce.number().int()
+  "id": zod.coerce.string().regex(getConversationPathIdRegExp)
 })
 
+export const getConversationResponseConversationIdRegExp = new RegExp('^[0-9]{1,20}$');
+export const getConversationResponseMessagesItemIdRegExp = new RegExp('^[0-9]{1,20}$');
+export const getConversationResponseMessagesItemCitedDialsItemIdRegExp = new RegExp('^[0-9]{1,20}$');
 export const getConversationResponseMessagesItemCitedDialsItemSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const getConversationResponseMessagesItemCitedDialsItemSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const getConversationResponseMessagesItemCitedDialsItemSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
@@ -2610,20 +2859,20 @@ export const getConversationResponseMessagesItemCitedDialsItemSiteLayoutOneBlock
 
 export const GetConversationResponse = zod.object({
   "conversation": zod.object({
-  "id": zod.int(),
+  "id": zod.string().regex(getConversationResponseConversationIdRegExp),
   "title": zod.string(),
   "messageCount": zod.int(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 }),
   "messages": zod.array(zod.object({
-  "id": zod.int(),
+  "id": zod.string().regex(getConversationResponseMessagesItemIdRegExp),
   "role": zod.enum(['user', 'assistant']),
   "content": zod.string().describe('Markdown'),
   "createdAt": zod.coerce.date(),
   "citedDials": zod.array(zod.object({
-  "id": zod.int(),
-  "groupId": zod.int().nullable(),
+  "id": zod.string().regex(getConversationResponseMessagesItemCitedDialsItemIdRegExp),
+  "groupId": zod.string().nullable(),
   "groupName": zod.string().nullable(),
   "url": zod.string(),
   "title": zod.string(),
@@ -2663,14 +2912,17 @@ export const GetConversationResponse = zod.object({
   "healthCheckedAt": zod.coerce.date().nullable(),
   "healthNote": zod.string().nullable().describe('Plain-language explanation of the health status'),
   "enrichmentStatus": zod.enum(['pending', 'processing', 'done', 'failed']),
-  "collectionIds": zod.array(zod.int())
+  "collectionIds": zod.array(zod.string())
 }))
 }))
 })
 
 
+export const deleteConversationPathIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const DeleteConversationParams = zod.object({
-  "id": zod.coerce.number().int()
+  "id": zod.coerce.string().regex(deleteConversationPathIdRegExp)
 })
 
 export const DeleteConversationResponse = zod.void()
@@ -2679,8 +2931,11 @@ export const DeleteConversationResponse = zod.void()
 /**
  * @summary Ask the assistant; it answers using the user's library as context
  */
+export const sendChatMessagePathIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const SendChatMessageParams = zod.object({
-  "id": zod.coerce.number().int()
+  "id": zod.coerce.string().regex(sendChatMessagePathIdRegExp)
 })
 
 export const sendChatMessageBodyContentMax = 8000;
@@ -2691,9 +2946,13 @@ export const SendChatMessageBody = zod.object({
   "content": zod.string().min(1).max(sendChatMessageBodyContentMax)
 })
 
+export const sendChatMessageResponseUserMessageIdRegExp = new RegExp('^[0-9]{1,20}$');
+export const sendChatMessageResponseUserMessageCitedDialsItemIdRegExp = new RegExp('^[0-9]{1,20}$');
 export const sendChatMessageResponseUserMessageCitedDialsItemSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const sendChatMessageResponseUserMessageCitedDialsItemSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const sendChatMessageResponseUserMessageCitedDialsItemSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const sendChatMessageResponseAssistantMessageIdRegExp = new RegExp('^[0-9]{1,20}$');
+export const sendChatMessageResponseAssistantMessageCitedDialsItemIdRegExp = new RegExp('^[0-9]{1,20}$');
 export const sendChatMessageResponseAssistantMessageCitedDialsItemSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const sendChatMessageResponseAssistantMessageCitedDialsItemSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const sendChatMessageResponseAssistantMessageCitedDialsItemSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
@@ -2701,13 +2960,13 @@ export const sendChatMessageResponseAssistantMessageCitedDialsItemSiteLayoutOneB
 
 export const SendChatMessageResponse = zod.object({
   "userMessage": zod.object({
-  "id": zod.int(),
+  "id": zod.string().regex(sendChatMessageResponseUserMessageIdRegExp),
   "role": zod.enum(['user', 'assistant']),
   "content": zod.string().describe('Markdown'),
   "createdAt": zod.coerce.date(),
   "citedDials": zod.array(zod.object({
-  "id": zod.int(),
-  "groupId": zod.int().nullable(),
+  "id": zod.string().regex(sendChatMessageResponseUserMessageCitedDialsItemIdRegExp),
+  "groupId": zod.string().nullable(),
   "groupName": zod.string().nullable(),
   "url": zod.string(),
   "title": zod.string(),
@@ -2747,17 +3006,17 @@ export const SendChatMessageResponse = zod.object({
   "healthCheckedAt": zod.coerce.date().nullable(),
   "healthNote": zod.string().nullable().describe('Plain-language explanation of the health status'),
   "enrichmentStatus": zod.enum(['pending', 'processing', 'done', 'failed']),
-  "collectionIds": zod.array(zod.int())
+  "collectionIds": zod.array(zod.string())
 }))
 }),
   "assistantMessage": zod.object({
-  "id": zod.int(),
+  "id": zod.string().regex(sendChatMessageResponseAssistantMessageIdRegExp),
   "role": zod.enum(['user', 'assistant']),
   "content": zod.string().describe('Markdown'),
   "createdAt": zod.coerce.date(),
   "citedDials": zod.array(zod.object({
-  "id": zod.int(),
-  "groupId": zod.int().nullable(),
+  "id": zod.string().regex(sendChatMessageResponseAssistantMessageCitedDialsItemIdRegExp),
+  "groupId": zod.string().nullable(),
   "groupName": zod.string().nullable(),
   "url": zod.string(),
   "title": zod.string(),
@@ -2797,7 +3056,7 @@ export const SendChatMessageResponse = zod.object({
   "healthCheckedAt": zod.coerce.date().nullable(),
   "healthNote": zod.string().nullable().describe('Plain-language explanation of the health status'),
   "enrichmentStatus": zod.enum(['pending', 'processing', 'done', 'failed']),
-  "collectionIds": zod.array(zod.int())
+  "collectionIds": zod.array(zod.string())
 }))
 })
 })
@@ -2865,9 +3124,12 @@ export const GetVaultUserLibraryParams = zod.object({
   "id": zod.coerce.string()
 })
 
+export const getVaultUserLibraryResponseGroupsItemIdRegExp = new RegExp('^[0-9]{1,20}$');
+export const getVaultUserLibraryResponseDialsItemIdRegExp = new RegExp('^[0-9]{1,20}$');
 export const getVaultUserLibraryResponseDialsItemSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const getVaultUserLibraryResponseDialsItemSiteLayoutOneBgRegExp = new RegExp('^#[0-9a-f]{6}$');
 export const getVaultUserLibraryResponseDialsItemSiteLayoutOneBlocksItemCRegExp = new RegExp('^#[0-9a-f]{6}$');
+export const getVaultUserLibraryResponseCollectionsItemIdRegExp = new RegExp('^[0-9]{1,20}$');
 
 
 export const GetVaultUserLibraryResponse = zod.object({
@@ -2883,8 +3145,8 @@ export const GetVaultUserLibraryResponse = zod.object({
   "lastSeenAt": zod.coerce.date().nullable()
 }),
   "groups": zod.array(zod.object({
-  "id": zod.int(),
-  "workspaceId": zod.int().nullable(),
+  "id": zod.string().regex(getVaultUserLibraryResponseGroupsItemIdRegExp),
+  "workspaceId": zod.string().nullable(),
   "name": zod.string(),
   "color": zod.string().nullable(),
   "icon": zod.string().nullable().describe('Iconify icon name, e.g. "lucide:briefcase"'),
@@ -2896,8 +3158,8 @@ export const GetVaultUserLibraryResponse = zod.object({
   "createdAt": zod.coerce.date()
 })),
   "dials": zod.array(zod.object({
-  "id": zod.int(),
-  "groupId": zod.int().nullable(),
+  "id": zod.string().regex(getVaultUserLibraryResponseDialsItemIdRegExp),
+  "groupId": zod.string().nullable(),
   "groupName": zod.string().nullable(),
   "url": zod.string(),
   "title": zod.string(),
@@ -2937,10 +3199,10 @@ export const GetVaultUserLibraryResponse = zod.object({
   "healthCheckedAt": zod.coerce.date().nullable(),
   "healthNote": zod.string().nullable().describe('Plain-language explanation of the health status'),
   "enrichmentStatus": zod.enum(['pending', 'processing', 'done', 'failed']),
-  "collectionIds": zod.array(zod.int())
+  "collectionIds": zod.array(zod.string())
 })),
   "collections": zod.array(zod.object({
-  "id": zod.int(),
+  "id": zod.string().regex(getVaultUserLibraryResponseCollectionsItemIdRegExp),
   "name": zod.string(),
   "description": zod.string().nullable(),
   "color": zod.string().nullable(),
@@ -2953,8 +3215,29 @@ export const GetVaultUserLibraryResponse = zod.object({
 })
 
 
+/**
+ * @summary Every user's bookmarks, newest first (superadmin only, audit-logged)
+ */
+export const ListVaultBookmarksResponseItem = zod.object({
+  "id": zod.string(),
+  "url": zod.string(),
+  "title": zod.string(),
+  "domain": zod.string(),
+  "faviconUrl": zod.string().nullable(),
+  "groupName": zod.string().nullable(),
+  "ownerId": zod.string(),
+  "ownerEmail": zod.string(),
+  "ownerName": zod.string().nullable(),
+  "createdAt": zod.coerce.date()
+})
+export const ListVaultBookmarksResponse = zod.array(ListVaultBookmarksResponseItem)
+
+
+export const listVaultAuditResponseIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
 export const ListVaultAuditResponseItem = zod.object({
-  "id": zod.int(),
+  "id": zod.string().regex(listVaultAuditResponseIdRegExp),
   "actorEmail": zod.string(),
   "action": zod.string(),
   "targetEmail": zod.string().nullable(),

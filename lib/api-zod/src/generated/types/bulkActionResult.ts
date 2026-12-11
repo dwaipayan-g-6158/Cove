@@ -9,5 +9,5 @@
 export interface BulkActionResult {
   affected: number;
   /** @nullable */
-  jobId: number | null;
+  jobId: string | null;
 }

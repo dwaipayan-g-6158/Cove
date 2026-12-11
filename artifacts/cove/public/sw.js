@@ -4,7 +4,7 @@
  * - Everything else same-origin is network-first, falling back to cache; navigations fall back
  *   to the cached app shell so the SPA boots offline.
  */
-const VERSION = "cove-v1";
+const VERSION = "cove-v3";
 const SHELL = ["/", "/manifest.webmanifest", "/favicon.svg", "/icon-192.png", "/icon-512.png"];
 
 self.addEventListener("install", (event) => {
@@ -39,6 +39,8 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/api/")) return;
+  // Catalyst sign-in/sign-out markers must reach the gateway (catalyst-native-auth).
+  if (url.pathname.startsWith("/__catalyst/") || url.pathname.startsWith("/accounts/")) return;
   // Vite dev internals (HMR client / websocket pings) must stay live.
   if (url.pathname.startsWith("/@vite/") || url.searchParams.has("t") && url.pathname.startsWith("/src/")) return;
 

@@ -1,6 +1,5 @@
 import { Router, type IRouter } from "express";
-import { and, asc, eq, isNull } from "drizzle-orm";
-import { db, dialsTable, groupsTable, usersTable } from "@workspace/db";
+import { currentStore, dials as dialsRepo, groups as groupsRepo, users as usersRepo } from "@workspace/datastore";
 import { readImage } from "../lib/thumbnails";
 import { logger } from "../lib/logger";
 
@@ -9,20 +8,16 @@ const router: IRouter = Router();
 
 router.get("/share/:slug", async (req, res) => {
   const slug = String(req.params.slug ?? "");
-  const [g] = await db
-    .select()
-    .from(groupsTable)
-    .where(and(eq(groupsTable.shareSlug, slug), eq(groupsTable.shareEnabled, true), isNull(groupsTable.passwordHash)));
-  if (!g) {
+  const st = currentStore();
+  const g = /^[A-Za-z0-9_-]{1,100}$/.test(slug) ? await groupsRepo.bySlug(st, slug) : null;
+  if (!g || !g.shareEnabled || g.passwordHash) {
     res.status(404).json({ error: "This shared group doesn't exist or is no longer shared." });
     return;
   }
-  const [owner] = await db.select({ name: usersTable.name }).from(usersTable).where(eq(usersTable.id, g.userId));
-  const dials = await db
-    .select()
-    .from(dialsTable)
-    .where(eq(dialsTable.groupId, g.id))
-    .orderBy(asc(dialsTable.position), asc(dialsTable.id));
+  const owner = await usersRepo.byId(st, g.userId);
+  const dials = (await dialsRepo.inGroups(st, g.userId, [g.id])).sort(
+    (a, b) => a.position - b.position || (BigInt(a.id) < BigInt(b.id) ? -1 : 1),
+  );
   res.setHeader("cache-control", "public, max-age=60");
   res.json({
     name: g.name,

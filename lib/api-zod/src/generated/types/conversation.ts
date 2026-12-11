@@ -7,7 +7,8 @@
  */
 
 export interface Conversation {
-  id: number;
+  /** @pattern ^[0-9]{1,20}$ */
+  id: string;
   title: string;
   messageCount: number;
   createdAt: Date;

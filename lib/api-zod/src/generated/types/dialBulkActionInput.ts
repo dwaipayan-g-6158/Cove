@@ -9,10 +9,11 @@ import type { DialBulkActionInputAction } from './dialBulkActionInputAction';
 
 export interface DialBulkActionInput {
   /** @minItems 1 */
-  ids: number[];
+  ids: string[];
   action: DialBulkActionInputAction;
   /** @nullable */
-  groupId?: number | null;
-  collectionId?: number;
+  groupId?: string | null;
+  /** @pattern ^[0-9]{1,20}$ */
+  collectionId?: string;
   tags?: string[];
 }

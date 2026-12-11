@@ -100,6 +100,8 @@ async function buildAll() {
       "puppeteer",
       "puppeteer-core",
       "electron",
+      // Sloppy-mode CJS (implicit globals in its apminsight module): crashes when bundled into strict ESM.
+      "zcatalyst-sdk-node",
     ],
     sourcemap: "linked",
     plugins: [
@@ -120,7 +122,30 @@ globalThis.__dirname = __bannerPath.dirname(globalThis.__filename);
   });
 }
 
-buildAll().catch((err) => {
+async function copyWeb() {
+  // Bundle the built web app (artifacts/cove/dist/public) into dist/public for single-origin AppSail hosting.
+  const { cp, access } = await import("node:fs/promises");
+  const webDist = path.resolve(artifactDir, "../cove/dist/public");
+  try { await access(path.join(webDist, "index.html")); } catch { console.warn("web build not found, skipping:", webDist); return; }
+  await cp(webDist, path.resolve(artifactDir, "dist/public"), { recursive: true });
+}
+
+async function installRuntimeDeps() {
+  // dist/ is the AppSail build path, so externals must be installed inside it.
+  const { writeFile } = await import("node:fs/promises");
+  const { execSync } = await import("node:child_process");
+  const distDir = path.resolve(artifactDir, "dist");
+  const sdkVersion = JSON.parse(
+    await (await import("node:fs/promises")).readFile(path.resolve(artifactDir, "../../lib/datastore/package.json"), "utf8"),
+  ).dependencies["zcatalyst-sdk-node"];
+  await writeFile(
+    path.join(distDir, "package.json"),
+    JSON.stringify({ name: "cove-appsail", private: true, type: "module", dependencies: { "zcatalyst-sdk-node": sdkVersion } }, null, 2),
+  );
+  execSync("npm install --omit=dev --no-audit --no-fund --loglevel=error", { cwd: distDir, stdio: "inherit" });
+}
+
+buildAll().then(copyWeb).then(installRuntimeDeps).catch((err) => {
   console.error(err);
   process.exit(1);
 });

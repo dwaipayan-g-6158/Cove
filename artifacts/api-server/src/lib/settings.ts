@@ -1,5 +1,6 @@
-import { eq } from "drizzle-orm";
-import { db, userSettingsTable, type UserSettings } from "@workspace/db";
+import { currentStore, userSettings, type SettingsPatch, type UserSettings } from "@workspace/datastore";
+
+export type { UserSettings };
 
 export interface FocusPrefs {
   enabled: boolean;
@@ -109,12 +110,11 @@ export const FOCUS_CATEGORIES: Array<{ id: string; label: string; sites: string[
 ];
 
 export async function getSettingsRow(userId: string): Promise<UserSettings> {
-  const [row] = await db.select().from(userSettingsTable).where(eq(userSettingsTable.userId, userId));
-  if (row) return row;
-  const [created] = await db.insert(userSettingsTable).values({ userId, prefs: {} }).onConflictDoNothing().returning();
-  if (created) return created;
-  const [again] = await db.select().from(userSettingsTable).where(eq(userSettingsTable.userId, userId));
-  return again!;
+  return userSettings.get(currentStore(), userId);
+}
+
+export async function updateSettingsRow(row: UserSettings, patch: SettingsPatch): Promise<UserSettings> {
+  return userSettings.update(currentStore(), row, patch);
 }
 
 export function mergePrefs(stored: Record<string, unknown> | null | undefined): Prefs {

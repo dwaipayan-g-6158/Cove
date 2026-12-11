@@ -14,6 +14,7 @@ import { invalidateLibrary, useOpenDial } from "@/lib/cove";
 import { isDesktop, openExternal } from "@/lib/desktop";
 import { searchIndex } from "@/lib/search/index-store";
 import { rememberSelection, useIndexRevision, useLocalTop, useSearch } from "@/lib/search/use-search";
+import { removeSearch, saveSearch, useSavedSearches } from "@/lib/search/saved-searches";
 import { useSwitchWorkspace, useWorkspaces } from "@/lib/workspaces";
 import { cn } from "@/lib/utils";
 import { ActionsMenu, type SpotlightAction } from "./actions";
@@ -36,6 +37,8 @@ type Row =
   | { kind: "suggest"; key: string; s: Suggestion }
   | { kind: "command"; key: string; c: Command }
   | { kind: "recent"; key: string; query: string; j: number }
+  | { kind: "saved"; key: string; query: string; j: number }
+  | { kind: "save"; key: string; saved: boolean }
   | { kind: "try"; key: string; query: string; label: string }
   | { kind: "link"; key: string; item: DialItem; n: number };
 type Section = { id: string; title: string; rows: Row[]; aside?: ReactNode };
@@ -49,7 +52,7 @@ export type SpotlightPanelProps = {
   /** In-app only: open the "Save a link" dialog. */
   onAddLink?: () => void;
   /** In-app only: open the details drawer for a link. */
-  onEdit?: (id: number) => void;
+  onEdit?: (id: string) => void;
   /** Desktop tray window only. */
   onOpenMainWindow?: () => void;
   onChangeShortcut?: () => void;
@@ -205,7 +208,13 @@ export function SpotlightPanel({
   ]);
 
   // ---------------------------------------------------------------- sections
-  const recent = useMemo(() => (q.trim() ? [] : (history.data ?? []).map((h) => h.query)), [q, history.data]);
+  const savedSearches = useSavedSearches();
+  const isSavedQuery = useMemo(() => savedSearches.some((s) => s.toLowerCase() === trimmedQ.replace(/\s+/g, " ").toLowerCase()), [savedSearches, trimmedQ]);
+  const recent = useMemo(() => {
+    if (q.trim()) return [];
+    const saved = new Set(savedSearches.map((s) => s.toLowerCase()));
+    return (history.data ?? []).map((h) => h.query).filter((r) => !saved.has(r.toLowerCase()));
+  }, [q, history.data, savedSearches]);
   const sections: Section[] = useMemo(() => {
     const out: Section[] = [];
     const linkRows = (items: DialItem[], from = 0): Row[] => items.map((item, i) => ({ kind: "link", key: `link-${item.dial.id}`, item, n: from + i }));
@@ -217,6 +226,7 @@ export function SpotlightPanel({
       return out;
     }
     if (!q.trim()) {
+      if (savedSearches.length) out.push({ id: "saved", title: "Saved searches", rows: savedSearches.map((s, j) => ({ kind: "saved", key: `sv-${s}`, query: s, j })) });
       if (recent.length) out.push({ id: "recent", title: "Recent searches", rows: recent.map((r, j) => ({ kind: "recent", key: `r-${r}`, query: r, j })) });
       if (links.length) out.push({ id: "top", title: "Most opened", rows: linkRows(links) });
       out.push({ id: "try", title: "Try", rows: TRY_EXAMPLES.map((t) => ({ kind: "try", key: `t-${t.query}`, query: t.query, label: t.label })) });
@@ -239,9 +249,11 @@ export function SpotlightPanel({
       }
     }
     if (commandSection && bookmarksFirst) out.push(commandSection);
-    if (more.length) out.push({ id: "more", title: "More", rows: more.map((c) => ({ kind: "command", key: `c-${c.id}`, c })) });
+    const moreRows: Row[] = more.map((c) => ({ kind: "command", key: `c-${c.id}`, c }));
+    if (q.trim().length >= 2) moreRows.unshift({ kind: "save", key: "save-search", saved: isSavedQuery });
+    if (moreRows.length) out.push({ id: "more", title: "More", rows: moreRows });
     return out;
-  }, [suggestions, commandMode, commands, q, recent, links]);
+  }, [suggestions, commandMode, commands, q, recent, links, savedSearches, isSavedQuery]);
   const rows = useMemo(() => sections.flatMap((s) => s.rows), [sections]);
   const linkList = useMemo(() => rows.filter((r): r is Extract<Row, { kind: "link" }> => r.kind === "link"), [rows]);
   const current: Row | undefined = rows[Math.min(active, rows.length - 1)];
@@ -303,6 +315,11 @@ export function SpotlightPanel({
     void p.then(() => { say(pinned ? "Unpinned from this search" : `Pinned to the top for “${trimmedQ}”`); return refreshSearch(); })
       .catch(() => say("Couldn't update the pin"));
   };
+  const toggleSaved = () => {
+    if (trimmedQ.length < 2) return;
+    if (isSavedQuery) { removeSearch(trimmedQ); say("Removed from saved searches"); }
+    else { saveSearch(trimmedQ); say(`Saved “${trimmedQ}”. Find it when Spotlight opens.`); }
+  };
   const hideDomain = (d: Dial) => {
     void blockSearchDomain({ domain: d.domain })
       .then(() => { say(`${d.domain} is hidden from search. Undo in Settings → Search.`); return refreshSearch(); })
@@ -343,7 +360,9 @@ export function SpotlightPanel({
       case "link": openLink(r.item); return;
       case "suggest": setQ(r.s.query); return;
       case "recent":
+      case "saved":
       case "try": setQ(r.query); inputRef.current?.focus(); return;
+      case "save": toggleSaved(); return;
       case "command":
         if (r.c.keepOpen) { r.c.run(); return; }
         finish();
@@ -372,6 +391,8 @@ export function SpotlightPanel({
       setQ((current?.kind === "suggest" ? current.s : suggestions[0]!).query);
     }
     else if (mod && e.key === ".") { e.preventDefault(); openMenu(); }
+    else if (mod && e.key.toLowerCase() === "s" && searching) { e.preventDefault(); toggleSaved(); }
+    else if (e.key === "Delete" && current?.kind === "saved") { e.preventDefault(); removeSearch(current.query); say("Removed from saved searches"); }
     else if (e.key === "Enter") {
       e.preventDefault();
       if (!current) return;
@@ -472,6 +493,10 @@ export function SpotlightPanel({
                     return <SimpleRow key={r.key} {...base} icon={r.s.icon} label={r.s.label} hint={r.s.detail} mono="label" testId={`spotlight-suggest-${r.s.id}`} />;
                   case "recent":
                     return <SimpleRow key={r.key} {...base} icon="lucide:history" label={r.query} testId={`spotlight-recent-${r.j}`} />;
+                  case "saved":
+                    return <SimpleRow key={r.key} {...base} icon="lucide:bookmark" label={r.query} hint="Del to remove" testId={`spotlight-saved-${r.j}`} />;
+                  case "save":
+                    return <SimpleRow key={r.key} {...base} icon={r.saved ? "lucide:bookmark-minus" : "lucide:bookmark-plus"} label={r.saved ? "Remove from saved searches" : `Save search “${trimmedQ}”`} hint="Ctrl S" testId="spotlight-save-search" />;
                   case "try":
                     return <SimpleRow key={r.key} {...base} icon="lucide:lightbulb" label={r.label} hint={r.query} mono="hint" testId={`spotlight-try-${r.query}`} />;
                 }
@@ -514,6 +539,7 @@ export function SpotlightPanel({
             {current?.kind === "link" ? <Preview item={current.item} terms={terms} />
               : current?.kind === "command" ? <RowHint icon={current.c.icon} title={current.c.label} body={`${current.c.hint}. Press Enter to run it.`} />
               : current?.kind === "suggest" ? <RowHint icon={current.s.icon} title={current.s.label} body={`Only show links matching this ${current.s.detail.toLowerCase()}. Press Tab or Enter to add it.`} />
+              : current?.kind === "save" ? <RowHint icon="lucide:bookmark-plus" title={current.saved ? "Remove saved search" : "Save this search"} body="Saved searches appear at the top when Spotlight opens. Ctrl+S toggles it." />
               : current ? <RowHint icon="lucide:search" title={current.kind === "try" ? current.label : current.query} body="Press Enter to search for this." />
               : null}
           </aside>

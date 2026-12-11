@@ -1,11 +1,10 @@
 import { Router, type IRouter } from "express";
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
-import { aiConversationsTable, aiMessagesTable, db, groupsTable, type Dial } from "@workspace/db";
+import { ai as aiRepo, currentStore, T, q as zq, type ConversationRow, type MessageRow } from "@workspace/datastore";
 import { CreateConversationBody, SendChatMessageBody } from "@workspace/api-zod";
 import { decryptSecret } from "../lib/crypto";
-import { idParam, notFound, unlockTokenOf, validate } from "../lib/http";
+import { notFound, rowIdParam, unlockTokenOf, validate } from "../lib/http";
 import { AiError, chatComplete, type ChatProvider } from "../lib/ai";
-import { serializeDials, type DialDTO } from "../lib/library";
+import { serializeDials, type Dial, type DialDTO } from "../lib/library";
 import { parseQuery, rankDials } from "../lib/search";
 import { getSettingsRow } from "../lib/settings";
 import { uid } from "../middlewares/auth";
@@ -15,25 +14,8 @@ const router: IRouter = Router();
 const DEFAULT_TITLE = "New chat";
 const CONTEXT_DIALS = 40;
 
-type ConversationRow = typeof aiConversationsTable.$inferSelect;
-type MessageRow = typeof aiMessagesTable.$inferSelect;
-
-async function ownedConversation(userId: string, id: number) {
-  const [c] = await db
-    .select()
-    .from(aiConversationsTable)
-    .where(and(eq(aiConversationsTable.id, id), eq(aiConversationsTable.userId, userId)));
-  return c;
-}
-
-async function messageCounts(ids: number[]) {
-  if (!ids.length) return new Map<number, number>();
-  const rows = await db
-    .select({ id: aiMessagesTable.conversationId, n: sql<number>`count(*)::int` })
-    .from(aiMessagesTable)
-    .where(inArray(aiMessagesTable.conversationId, ids))
-    .groupBy(aiMessagesTable.conversationId);
-  return new Map(rows.map((r) => [r.id, Number(r.n)]));
+async function ownedConversation(userId: string, id: string) {
+  return (await aiRepo.owned(currentStore(), userId, id)) ?? undefined;
 }
 
 const serializeConversation = (c: ConversationRow, count: number) => ({
@@ -45,10 +27,10 @@ const serializeConversation = (c: ConversationRow, count: number) => ({
 });
 
 /** Serialize messages, resolving cited dials the user can currently see. */
-async function serializeMessages(messages: MessageRow[], visible: Map<number, Dial>) {
+async function serializeMessages(messages: MessageRow[], visible: Map<string, Dial>) {
   const allIds = [...new Set(messages.flatMap((m) => m.citedDialIds))].filter((id) => visible.has(id));
   const dtos = await serializeDials(allIds.map((id) => visible.get(id)!));
-  const byId = new Map<number, DialDTO>(dtos.map((d) => [d.id, d]));
+  const byId = new Map<string, DialDTO>(dtos.map((d) => [d.id, d]));
   return messages.map((m) => ({
     id: m.id,
     role: m.role as "user" | "assistant",
@@ -59,35 +41,25 @@ async function serializeMessages(messages: MessageRow[], visible: Map<number, Di
 }
 
 router.get("/ai/conversations", async (req, res) => {
-  const rows = await db
-    .select()
-    .from(aiConversationsTable)
-    .where(eq(aiConversationsTable.userId, uid(req)))
-    .orderBy(desc(aiConversationsTable.updatedAt));
-  const counts = await messageCounts(rows.map((r) => r.id));
+  const st = currentStore();
+  const rows = await aiRepo.list(st, uid(req));
+  const counts = await aiRepo.messageCounts(st, uid(req));
   res.json(rows.map((r) => serializeConversation(r, counts.get(r.id) ?? 0)));
 });
 
 router.post("/ai/conversations", async (req, res) => {
   const body = validate(CreateConversationBody, req.body, res);
   if (!body) return;
-  const [c] = await db
-    .insert(aiConversationsTable)
-    .values({ userId: uid(req), title: body.title?.trim() || DEFAULT_TITLE })
-    .returning();
-  res.status(201).json(serializeConversation(c!, 0));
+  const c = await aiRepo.create(currentStore(), uid(req), body.title?.trim() || DEFAULT_TITLE);
+  res.status(201).json(serializeConversation(c, 0));
 });
 
 router.get("/ai/conversations/:id", async (req, res) => {
-  const id = idParam(req, res);
+  const id = rowIdParam(req, res);
   if (!id) return;
   const c = await ownedConversation(uid(req), id);
   if (!c) return notFound(res, "Conversation not found");
-  const messages = await db
-    .select()
-    .from(aiMessagesTable)
-    .where(eq(aiMessagesTable.conversationId, id))
-    .orderBy(asc(aiMessagesTable.createdAt), asc(aiMessagesTable.id));
+  const messages = await aiRepo.messages(currentStore(), uid(req), id);
   const { dials } = await loadVisibleDials(uid(req), unlockTokenOf(req));
   res.json({
     conversation: serializeConversation(c, messages.length),
@@ -96,11 +68,11 @@ router.get("/ai/conversations/:id", async (req, res) => {
 });
 
 router.delete("/ai/conversations/:id", async (req, res) => {
-  const id = idParam(req, res);
+  const id = rowIdParam(req, res);
   if (!id) return;
   const c = await ownedConversation(uid(req), id);
   if (!c) return notFound(res, "Conversation not found");
-  await db.delete(aiConversationsTable).where(eq(aiConversationsTable.id, id));
+  await aiRepo.remove(currentStore(), uid(req), id);
   res.status(204).end();
 });
 
@@ -126,10 +98,10 @@ function dialLine(d: Dial, groupName: string | null): string {
 }
 
 /** Choose the saved links most relevant to the question, plus a library overview. */
-function buildContext(question: string, dials: Dial[], groups: Map<number, string>): { text: string } {
+function buildContext(question: string, dials: Dial[], groups: Map<string, string>): { text: string } {
   const parsed = parseQuery(question);
   const ranked = rankDials(dials, parsed, null).map((r) => r.dial);
-  const chosen = new Map<number, Dial>();
+  const chosen = new Map<string, Dial>();
   for (const d of ranked.slice(0, CONTEXT_DIALS)) chosen.set(d.id, d);
   if (chosen.size < 15) {
     const fill = [...dials].sort((a, b) => b.visitCount - a.visitCount || b.createdAt.getTime() - a.createdAt.getTime());
@@ -162,7 +134,7 @@ function buildContext(question: string, dials: Dial[], groups: Map<number, strin
 }
 
 router.post("/ai/conversations/:id/messages", async (req, res) => {
-  const id = idParam(req, res);
+  const id = rowIdParam(req, res);
   if (!id) return;
   const body = validate(SendChatMessageBody, req.body, res);
   if (!body) return;
@@ -176,15 +148,10 @@ router.post("/ai/conversations/:id/messages", async (req, res) => {
   }
 
   const { dials } = await loadVisibleDials(userId, unlockTokenOf(req));
-  const groupRows = await db.select({ id: groupsTable.id, name: groupsTable.name }).from(groupsTable).where(eq(groupsTable.userId, userId));
-  const groups = new Map(groupRows.map((g) => [g.id, g.name]));
-  const history = await db
-    .select()
-    .from(aiMessagesTable)
-    .where(eq(aiMessagesTable.conversationId, id))
-    .orderBy(desc(aiMessagesTable.createdAt), desc(aiMessagesTable.id))
-    .limit(12);
-  history.reverse();
+  const st = currentStore();
+  const groupRows = await st.select(T.groups, `user_key = ${zq(userId)}`);
+  const groups = new Map(groupRows.map((g) => [String(g.id), String(g.group_name ?? "")]));
+  const history = (await aiRepo.messages(st, userId, id)).slice(-12);
 
   const context = buildContext(body.content, dials, groups);
   const today = new Date().toISOString().slice(0, 10);
@@ -216,30 +183,25 @@ router.post("/ai/conversations/:id/messages", async (req, res) => {
   }
 
   const visible = new Map(dials.map((d) => [d.id, d]));
-  const cited: number[] = [];
+  const cited: string[] = [];
   const rendered = (answer || "I couldn't produce an answer this time. Please try again.").replace(/\[\[dial:(\d+)\]\]/g, (_m, raw: string) => {
-    const d = visible.get(Number(raw));
+    const d = visible.get(raw);
     if (!d) return "";
     if (!cited.includes(d.id)) cited.push(d.id);
     return `[${d.title.replace(/[[\]]/g, "")}](${d.url})`;
   });
 
   const now = new Date();
-  const [userMsg, assistantMsg] = await db.transaction(async (tx) => {
-    const [u] = await tx.insert(aiMessagesTable).values({ conversationId: id, role: "user", content: body.content, createdAt: now }).returning();
-    const [a] = await tx
-      .insert(aiMessagesTable)
-      .values({ conversationId: id, role: "assistant", content: rendered, citedDialIds: cited, createdAt: new Date(now.getTime() + 1) })
-      .returning();
-    await tx
-      .update(aiConversationsTable)
-      .set({
-        updatedAt: new Date(),
-        ...(conv.title === DEFAULT_TITLE && !history.length ? { title: body.content.replace(/\s+/g, " ").trim().slice(0, 60) } : {}),
-      })
-      .where(eq(aiConversationsTable.id, id));
-    return [u!, a!];
+  // No transactions in Data Store: write both messages, then bump the conversation.
+  const userMsg = await aiRepo.addMessage(st, userId, { conversationId: id, role: "user", content: body.content, createdAt: now });
+  const assistantMsg = await aiRepo.addMessage(st, userId, {
+    conversationId: id,
+    role: "assistant",
+    content: rendered,
+    citedDialIds: cited,
+    createdAt: new Date(now.getTime() + 1),
   });
+  await aiRepo.touch(st, id, conv.title === DEFAULT_TITLE && !history.length ? body.content.replace(/\s+/g, " ").trim().slice(0, 60) : undefined);
   const [u, a] = await serializeMessages([userMsg, assistantMsg], visible);
   res.json({ userMessage: u, assistantMessage: a });
 });

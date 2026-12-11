@@ -23,6 +23,16 @@ export function idParam(req: Request, res: Response, name = "id"): number | null
   return n;
 }
 
+/** Data Store ROWIDs exceed Number.MAX_SAFE_INTEGER, so they stay strings of digits. */
+export function rowIdParam(req: Request, res: Response, name = "id"): string | null {
+  const raw = String(req.params[name] ?? "");
+  if (!/^[1-9]\d{0,19}$/.test(raw)) {
+    res.status(400).json({ error: "Invalid id" });
+    return null;
+  }
+  return raw;
+}
+
 export function notFound(res: Response, what = "Not found"): void {
   res.status(404).json({ error: what });
 }

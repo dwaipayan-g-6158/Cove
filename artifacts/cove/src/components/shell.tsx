@@ -103,7 +103,10 @@ function AccountMenu({ compact }: { compact?: boolean }) {
         <DropdownMenuItem onClick={() => setLoc("/settings")} data-testid="menu-settings"><Icon icon="lucide:settings-2" />Settings</DropdownMenuItem>
         <DropdownMenuItem onClick={() => setLoc("/settings#invites")} data-testid="menu-invites"><Icon icon="lucide:mail-plus" />Invite someone</DropdownMenuItem>
         {me?.isSuperadmin && (
-          <DropdownMenuItem onClick={() => setLoc("/vault")} data-testid="menu-vault"><Icon icon="lucide:vault" />Vault</DropdownMenuItem>
+          <>
+            <DropdownMenuItem onClick={() => setLoc("/vault")} data-testid="menu-vault"><Icon icon="lucide:vault" />Vault</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => setLoc("/vault/bookmarks")} data-testid="menu-vault-bookmarks"><Icon icon="lucide:bookmark" />All bookmarks</DropdownMenuItem>
+          </>
         )}
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => signOut({ redirectUrl: BASE || "/" })} data-testid="menu-signout"><Icon icon="lucide:log-out" />Sign out</DropdownMenuItem>
@@ -182,7 +185,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [keys, setKeys] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
-  const [editId, setEditId] = useState<number | null>(null);
+  const [editId, setEditId] = useState<string | null>(null);
   const [loc, setLoc] = useLocation();
   const goPending = useRef(0);
   const isDesktopWidth = useMedia("(min-width: 1024px)");
@@ -253,7 +256,8 @@ export function AppShell({ children }: { children: ReactNode }) {
           <SidebarBody onSpotlight={() => { setMobileNav(false); setSpot(true); }} onNav={() => setMobileNav(false)} />
         </SheetContent>
       </Sheet>
-      <main className="relative z-10 pb-28 lg:pl-[248px] lg:pb-0">
+      {/* Bottom padding clears the floating "+" button (top edge ≈ 8.75rem) and the bottom nav. */}
+      <main className="relative z-10 pb-[calc(10rem+env(safe-area-inset-bottom))] lg:pl-[248px] lg:pb-0">
         {/* No AnimatePresence "wait" exit: it could stall at opacity 0 and leave a page blank until reload. */}
         <motion.div
           key={loc.split("/")[1]}
@@ -266,7 +270,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </motion.div>
       </main>
       <BottomBar onMore={() => setMobileNav(true)} onAdd={addLink} />
-      <AddDialDialog open={addOpen} onOpenChange={setAddOpen} groupId={Number(localStorage.getItem("cove.activeGroup")) || undefined} />
+      <AddDialDialog open={addOpen} onOpenChange={setAddOpen} groupId={localStorage.getItem("cove.activeGroup") || undefined} />
       <SpotlightDialog
         open={spot}
         onOpenChange={setSpot}

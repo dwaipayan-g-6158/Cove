@@ -1,11 +1,21 @@
-import type { ReactNode } from "react";
-import { Show, useClerk, useUser } from "@clerk/react";
-import { useGetMe } from "@workspace/api-client-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useGetMe, getGetMeQueryKey } from "@workspace/api-client-react";
+import { catalystSignOut, renderSignInForm } from "@/lib/catalyst-client";
+import { CoveMark } from "@/components/common";
+import { watchRecoveryFrame } from "@/lib/skip-last-password";
+import {
+  clearBounceGuard,
+  clearSigningOut,
+  markSigningOut,
+  mayPollForSession,
+  signingOutAt,
+} from "@/lib/catalyst-bounce";
+import { clearSpotlightIndex } from "@/lib/spotlight-cache";
 
 /**
- * Local dev login: when VITE_AUTH_MODE=dev in a dev server build, Clerk is skipped entirely
- * and the API signs every request in as DEV_USER_EMAIL. `import.meta.env.DEV` is false in
- * production builds, so this can never be enabled in a deployed bundle.
+ * Local dev login: when VITE_AUTH_MODE=dev in a dev server build, Catalyst is skipped and the API signs every
+ * request in as DEV_USER_EMAIL. `import.meta.env.DEV` is false in production builds.
  */
 export const DEV_AUTH = import.meta.env.DEV && import.meta.env.VITE_AUTH_MODE === "dev";
 
@@ -16,36 +26,142 @@ export interface Account {
   createdAt?: Date | null;
 }
 
-/** Drop-in for Clerk's <Show>: in dev mode the user is always signed in. */
+/** Signed-in means the Cove session cookie resolves to a user (GET /api/me answers 200). */
+function useSessionState(): "loading" | "signed-in" | "signed-out" {
+  const { isLoading, isError, data } = useGetMe({ query: { queryKey: getGetMeQueryKey(), retry: false } });
+  if (DEV_AUTH) return "signed-in";
+  if (isLoading) return "loading";
+  return !isError && data ? "signed-in" : "signed-out";
+}
+
 export function AuthShow({ when, children }: { when: "signed-in" | "signed-out"; children: ReactNode }) {
-  if (DEV_AUTH) return when === "signed-in" ? <>{children}</> : null;
-  return <Show when={when}>{children}</Show>;
+  const state = useSessionState();
+  return state === when ? <>{children}</> : null;
 }
 
-function useDevAccount(): Account {
+export function useAccount(): Account {
   const { data: me } = useGetMe();
-  return { name: me?.name || me?.email || "Dev user", email: me?.email ?? "", imageUrl: me?.imageUrl ?? undefined, createdAt: null };
+  return { name: me?.name || me?.email || "", email: me?.email ?? "", imageUrl: me?.imageUrl ?? undefined, createdAt: null };
 }
 
-function useClerkAccount(): Account {
-  const { user } = useUser();
-  return {
-    name: user?.fullName || user?.primaryEmailAddress?.emailAddress || "",
-    email: user?.primaryEmailAddress?.emailAddress ?? "",
-    imageUrl: user?.imageUrl,
-    createdAt: user?.createdAt ?? null,
+/** Sign-out order from catalyst-native-auth/sign-out.md: mark, end the Cove session, then end the Zoho session. */
+export function useSignOut() {
+  const qc = useQueryClient();
+  return async (opts?: { redirectUrl?: string }) => {
+    if (DEV_AUTH) { window.location.assign(opts?.redirectUrl || "/"); return; }
+    markSigningOut();
+    clearBounceGuard("signout");
+    try { await fetch("/api/auth/logout", { method: "POST", credentials: "include" }); } catch { /* still end Zoho */ }
+    qc.clear();
+    clearSpotlightIndex();
+    await catalystSignOut();
   };
 }
 
-/** DEV_AUTH is a build-time constant, so the hook order is stable. */
-export const useAccount: () => Account = DEV_AUTH ? useDevAccount : useClerkAccount;
-
-function useDevSignOut() {
-  return (opts?: { redirectUrl?: string }) => window.location.assign(opts?.redirectUrl || "/");
-}
-function useClerkSignOut() {
-  const { signOut } = useClerk();
-  return (opts?: { redirectUrl?: string }) => signOut(opts);
+/** Asks the always-200 status route first, so a signed-out visitor never logs 401s. */
+async function zohoSignedIn(): Promise<boolean> {
+  const res = await fetch("/api/auth/catalyst-status", { credentials: "include", cache: "no-store" });
+  if (!res.ok) return false;
+  return ((await res.json()) as { zohoSignedIn?: boolean }).zohoSignedIn === true;
 }
 
-export const useSignOut: () => (opts?: { redirectUrl?: string }) => unknown = DEV_AUTH ? useDevSignOut : useClerkSignOut;
+/** "ok" (Cove session minted), "refused" (403: not an invited App User), or "none" (no Zoho session yet). */
+async function tryExchange(): Promise<"ok" | "refused" | "none"> {
+  if (!(await zohoSignedIn())) return "none";
+  const res = await fetch("/api/auth/catalyst-session", { method: "POST", credentials: "include" });
+  return res.ok ? "ok" : res.status === 403 ? "refused" : "none";
+}
+
+async function exchangeSession(): Promise<boolean> {
+  return (await tryExchange()) === "ok";
+}
+
+/**
+ * Signed out of Cove on a protected page: if a live Zoho session exists (e.g. Zoho's login_redirect just landed here),
+ * mint the Cove session and stay; otherwise go to /sign-in. Skipped while a sign-out is in flight.
+ */
+export function SessionBridge({ fallback }: { fallback: string }) {
+  const qc = useQueryClient();
+  useEffect(() => {
+    let cancelled = false;
+    const at = signingOutAt();
+    const go = () => { if (!cancelled) window.location.replace(fallback); };
+    if (!mayPollForSession(at, performance.timeOrigin)) { go(); return; }
+    exchangeSession()
+      .then(async (ok) => {
+        if (!ok) return go();
+        clearBounceGuard("signin");
+        await qc.invalidateQueries({ queryKey: getGetMeQueryKey() });
+      })
+      .catch(go);
+    return () => { cancelled = true; };
+  }, [qc, fallback]);
+  return null;
+}
+
+/** Embedded Catalyst sign-in form plus the poll that turns a Zoho session into a Cove session. */
+export function CatalystSignIn() {
+  const qc = useQueryClient();
+  const slotRef = useRef<HTMLDivElement>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [refused, setRefused] = useState(false);
+
+  useEffect(() => {
+    let stopped = false;
+    const at = signingOutAt();
+    const mayPoll = mayPollForSession(at, performance.timeOrigin);
+    if (mayPoll && at !== null) clearSigningOut();
+
+    const done = async () => {
+      clearBounceGuard("signin");
+      await qc.invalidateQueries({ queryKey: getGetMeQueryKey() });
+      window.location.assign("/home");
+    };
+
+    const poll = async () => {
+      while (!stopped && mayPoll) {
+        try {
+          const outcome = await tryExchange();
+          if (outcome === "ok") { await done(); return; }
+          if (outcome === "refused") { setRefused(true); return; }
+        } catch { /* keep polling */ }
+        await new Promise((r) => setTimeout(r, 1500));
+      }
+    };
+
+    renderSignInForm("cove-signin-slot").catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+    void poll();
+
+    // The SDK never resizes its frame; grow the slot to the (same-origin) frame's content.
+    const sizer = window.setInterval(() => {
+      const frame = slotRef.current?.querySelector("iframe");
+      watchRecoveryFrame(frame);
+      try {
+        const h = frame?.contentDocument?.documentElement?.scrollHeight;
+        if (frame && h && h > 100) frame.style.height = `${h}px`;
+      } catch { /* cross-origin while loading */ }
+    }, 400);
+
+    return () => { stopped = true; window.clearInterval(sizer); };
+  }, [qc]);
+
+  if (refused) {
+    return <p className="text-center text-sm text-muted-foreground">This account is not allowed into Cove. Ask your admin for an invite.</p>;
+  }
+  return (
+    <div className="glass-strong mx-auto w-[440px] max-w-full rounded-3xl px-8 pb-6 pt-8 shadow-xl">
+      <div className="mb-2 flex flex-col items-center text-center">
+        <CoveMark size={44} />
+        <h1 className="mt-4 font-display text-2xl font-semibold">Welcome back to Cove</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Sign in with your invited Zoho account.</p>
+      </div>
+      <div id="cove-signin-slot" ref={slotRef} className="w-full [&_iframe]:block [&_iframe]:w-full [&_iframe]:border-0 [&_iframe]:bg-transparent" style={{ minHeight: 320 }} />
+      {error && <p className="mt-3 text-center text-sm text-destructive">{error}</p>}
+      <p className="mt-4 border-t border-border/60 pt-4 text-center text-xs text-muted-foreground">
+        New here? <a href="/welcome" className="text-primary hover:underline">Redeem an invite</a>
+        <span className="mx-2">·</span>
+        <a href="/recover" className="text-primary hover:underline" data-testid="link-reset-password">Reset password</a>
+      </p>
+    </div>
+  );
+}

@@ -398,7 +398,7 @@ function TokensSection() {
   const revoke = useRevokeApiToken();
   const [name, setName] = useState("");
   const [secret, setSecret] = useState<string | null>(null);
-  const [rev, setRev] = useState<number | null>(null);
+  const [rev, setRev] = useState<string | null>(null);
   return (
     <Section id="tokens" title="Browser extension & desktop" sub="Personal access tokens let the Cove extension and desktop app reach your library.">
       <ol className="space-y-2 rounded-2xl bg-muted/50 p-4 text-sm">
@@ -852,8 +852,12 @@ function AccountSection() {
       <div className="flex items-center gap-4">
         <Avatar className="h-14 w-14"><AvatarImage src={user.imageUrl} /><AvatarFallback>{name.slice(0, 2).toUpperCase()}</AvatarFallback></Avatar>
         <div className="flex-1"><div className="font-medium" data-testid="text-account-name">{name}</div><div className="text-sm text-muted-foreground">{user.email}</div><div className="text-xs text-muted-foreground">Member since {user.createdAt ? new Date(user.createdAt).toLocaleDateString() : "…"}</div></div>
-        <Button variant="outline" onClick={() => signOut({ redirectUrl: BASE || "/" })} data-testid="button-signout"><Icon icon="lucide:log-out" />Sign out</Button>
-      </div>
+        <Button variant="outline" onClick={() => signOut({ redirectUrl: BASE || "/" })} data-testid="button-signout"><Icon icon="lucide:log-out" />Sign out</Button></div>
+      <Row label="Password" hint="We'll email you a one-time code to set a new password.">
+        <Button variant="outline" asChild data-testid="link-reset-password">
+          <a href={`/recover${user.email ? `#login=${encodeURIComponent(user.email)}` : ""}`}><Icon icon="lucide:key-round" />Reset password</a>
+        </Button>
+      </Row>
     </Section>
   );
 }
@@ -861,7 +865,7 @@ function AccountSection() {
 function RefreshTilesRow() {
   const qc = useQueryClient();
   const start = useRefreshDialLayouts();
-  const [jobId, setJobId] = useState<number | null>(null);
+  const [jobId, setJobId] = useState<string | null>(null);
   const job = useJobPoll(jobId, (j) => {
     void qc.invalidateQueries({ queryKey: ["/api/dials"] });
     void qc.invalidateQueries({ queryKey: ["/api/groups"] });

@@ -13,5 +13,5 @@ export interface ImportResult {
   dialsCreated: number;
   duplicatesSkipped: number;
   /** Safety restore point taken before importing */
-  restorePointId: number;
+  restorePointId: string;
 }

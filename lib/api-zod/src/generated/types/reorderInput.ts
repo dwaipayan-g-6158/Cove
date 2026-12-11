@@ -7,5 +7,5 @@
  */
 
 export interface ReorderInput {
-  ids: number[];
+  ids: string[];
 }

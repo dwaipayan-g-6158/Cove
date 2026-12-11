@@ -90,7 +90,7 @@ export function isSavable(url) {
 export function saveUrl(url, title, groupId) {
   const body = { url };
   if (title && title.trim()) body.title = title.trim();
-  if (groupId) body.groupId = Number(groupId);
+  if (groupId) body.groupId = String(groupId);
   return api("/dials", { method: "POST", body: JSON.stringify(body) });
 }
 

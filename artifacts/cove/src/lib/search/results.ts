@@ -25,7 +25,7 @@ export function localItems(hits: ReadonlyArray<{ item: SearchIndexItem; matchedO
  * was showing stays on top when the server agrees it belongs near the top, so the list doesn't jump
  * when the server answer lands. A link pinned to this search always goes first.
  */
-export function mergeResults(o: { server: ResultItem[]; local: ResultItem[]; stableTopId?: number | null; limit: number }): ResultItem[] {
+export function mergeResults(o: { server: ResultItem[]; local: ResultItem[]; stableTopId?: string | null; limit: number }): ResultItem[] {
   const { server, local, stableTopId, limit } = o;
   if (!local.length) return server.slice(0, limit);
   if (!server.length) return local.slice(0, limit);

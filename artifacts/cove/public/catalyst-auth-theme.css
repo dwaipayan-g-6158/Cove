@@ -1,0 +1,86 @@
+:root { --cove-fg: #1c1917; --cove-muted: #78716c; --cove-line: #e7e5e4; --cove-accent: #1d777f; --cove-accent-h: #155c63; --cove-accent-soft: #e8f4f4; }
+/* Cove's card already says "Welcome back"; hide Zoho's duplicate title but keep its error line. */
+#headtitle, #trytitle, .signin_head .service_name { display: none !important; }
+.signin_head { margin: 0 0 8px !important; }
+
+html, body { background: transparent !important; margin: 0 !important; }
+body, input, button { font-family: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif !important; color: var(--cove-fg) !important; }
+
+/* The host page draws the card; drop Zoho's own box, shadow and logo. */
+.signin_container, .signin_box, #signin_flow, .container { box-shadow: none !important; border: 0 !important; background: transparent !important; width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 !important; min-height: 0 !important; }
+.logo_parent, .zoho_logo, .rightside_box, .banner_newtoold { display: none !important; }
+
+.signin_head { margin: 0 0 20px !important; padding: 0 !important; }
+.signin_head span, .signin_head #headtitle { font-size: 22px !important; font-weight: 600 !important; letter-spacing: -0.01em; }
+.service_name, .signin_head .service_name { color: var(--cove-muted) !important; font-size: 14px !important; }
+
+.textbox_div { margin-bottom: 14px !important; }
+.textbox, input[type="text"], input[type="email"], input[type="password"], input[type="number"] {
+  height: 44px !important; border: 1px solid var(--cove-line) !important; border-radius: 10px !important;
+  background: #fff !important; padding: 0 14px !important; font-size: 15px !important; box-shadow: none !important; transition: border-color .15s, box-shadow .15s;
+}
+.textbox:focus, input:focus { border-color: var(--cove-accent) !important; box-shadow: 0 0 0 3px rgba(29, 119, 127, .18) !important; outline: none !important; }
+
+.btn, button.btn, #nextbtn, .blue { 
+  height: 44px !important; width: 100% !important; border: 0 !important; border-radius: 10px !important;
+  background: var(--cove-accent) !important; color: #fff !important; font-size: 15px !important; font-weight: 500 !important; cursor: pointer; box-shadow: none !important;
+}
+.btn:hover, #nextbtn:hover, .blue:hover { background: var(--cove-accent-h) !important; }
+
+a, .text16, .textlink, #enableotpoption, #enableforgot, .fed_2show { color: var(--cove-accent) !important; font-size: 13px !important; }
+
+/* CAPTCHA "security check" panel (Stripe/Linear style): tinted panel, label,
+   image + square refresh on one row, full-width input below. Uses absolute
+   positioning (not flex/grid) because Zoho toggles the container's display. */
+#captcha_container {
+  position: relative !important; float: none !important; box-sizing: border-box !important;
+  margin: 4px 0 16px !important; padding: 34px 12px 66px !important;
+  background: #fafaf9 !important; border: 1px solid var(--cove-line) !important; border-radius: 12px !important;
+}
+#captcha_container::before {
+  content: "Security check"; position: absolute; top: 11px; left: 12px;
+  font-size: 12px; font-weight: 600; letter-spacing: .02em; color: var(--cove-fg);
+}
+#captcha_container::after {
+  content: "Type the characters shown"; position: absolute; top: 12px; right: 12px;
+  font-size: 11.5px; color: var(--cove-muted);
+}
+/* Image: no background shorthand overrides, so Zoho's inline image still shows. */
+#captcha_img {
+  display: flex !important; align-items: center; justify-content: center; overflow: hidden;
+  float: none !important; box-sizing: border-box !important; width: calc(100% - 52px) !important; height: 56px !important;
+  margin: 0 !important; padding: 0 !important;
+  border: 1px solid var(--cove-line) !important; border-radius: 10px !important; background-color: #fff !important;
+  background-repeat: no-repeat !important; background-position: center !important; background-size: contain !important;
+}
+#captcha_img img { max-width: 100% !important; max-height: 100% !important; object-fit: contain; display: block; }
+#captcha_container .reloadcaptcha {
+  position: absolute !important; top: 34px !important; right: 12px !important; float: none !important; margin: 0 !important;
+  box-sizing: border-box !important; width: 44px !important; height: 56px !important;
+  border: 1px solid var(--cove-line) !important; border-radius: 10px !important;
+  background: #fff !important; cursor: pointer; transition: border-color .15s, background-color .15s, transform .3s;
+}
+/* Own refresh icon (Zoho's sprite is hidden by our background). */
+#captcha_container .reloadcaptcha::before {
+  content: ""; position: absolute; inset: 0; margin: auto; width: 18px; height: 18px; background: var(--cove-muted);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 12a9 9 0 1 1-3-6.7L21 8'/%3E%3Cpath d='M21 3v5h-5'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 12a9 9 0 1 1-3-6.7L21 8'/%3E%3Cpath d='M21 3v5h-5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+#captcha_container .reloadcaptcha:hover { border-color: var(--cove-accent) !important; background: var(--cove-accent-soft) !important; }
+#captcha_container .reloadcaptcha:hover::before { background: var(--cove-accent); }
+#captcha_container .reloadcaptcha:active::before { transform: rotate(90deg); }
+#captcha {
+  /* Input comes first in Zoho's markup; pin it under the image row. */
+  position: absolute !important; left: 12px !important; right: 12px !important; bottom: 12px !important;
+  display: block !important; box-sizing: border-box !important; width: auto !important; float: none !important; margin: 0 !important;
+  font-family: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace !important; letter-spacing: .18em; text-align: center;
+}
+#captcha::placeholder { letter-spacing: normal; font-family: "Geist", ui-sans-serif, system-ui, sans-serif; color: #a8a29e; }
+/* Error sits just under the panel so it never overlaps the input. */
+#captcha_container .fielderror { position: absolute !important; left: 2px; top: calc(100% + 4px); margin: 0 !important; }
+#captcha_container .fielderror:not(:empty) { padding-left: 2px; }
+
+/* Button text in sentence case, matching Cove. */
+.btn, button.btn, #nextbtn, .blue { text-transform: none !important; letter-spacing: normal !important; }
+
+.errorlabel, .field_error, .fielderror { color: #dc2626 !important; font-size: 12.5px !important; }

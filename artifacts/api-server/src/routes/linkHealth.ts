@@ -1,9 +1,8 @@
 import { Router, type IRouter } from "express";
-import { and, desc, eq, inArray } from "drizzle-orm";
-import { db, dialsTable, jobsTable } from "@workspace/db";
+import { currentStore, T, q } from "@workspace/datastore";
 import { StartHealthCheckBody } from "@workspace/api-zod";
-import { idParam, notFound, unlockTokenOf, validate } from "../lib/http";
-import { createJob, serializeJob } from "../lib/jobs";
+import { notFound, rowIdParam, unlockTokenOf, validate } from "../lib/http";
+import { createJob, getJob, listJobs, serializeJob, type JobRow } from "../lib/jobs";
 import { queueHealthChecks } from "../lib/enrich";
 import { logActivity, ownedDialIds, serializeDials } from "../lib/library";
 import { uid } from "../middlewares/auth";
@@ -12,14 +11,8 @@ import { loadVisibleDials } from "./library";
 const router: IRouter = Router();
 const SEVERITY: Record<string, number> = { broken: 0, timeout: 1, redirected: 2, blocked: 3, unreadable: 4 };
 
-async function activeHealthJob(userId: string) {
-  const [job] = await db
-    .select()
-    .from(jobsTable)
-    .where(and(eq(jobsTable.userId, userId), eq(jobsTable.kind, "health"), inArray(jobsTable.status, ["queued", "running"])))
-    .orderBy(desc(jobsTable.createdAt))
-    .limit(1);
-  return job;
+async function activeHealthJob(userId: string): Promise<JobRow | undefined> {
+  return (await listJobs(userId, 200)).find((j) => j.kind === "health" && (j.status === "queued" || j.status === "running"));
 }
 
 router.get("/link-health", async (req, res) => {
@@ -58,9 +51,9 @@ router.post("/link-health/check", async (req, res) => {
     res.status(202).json(serializeJob(running));
     return;
   }
-  const ids = body.dialIds?.length
+  const ids: string[] = body.dialIds?.length
     ? await ownedDialIds(userId, body.dialIds)
-    : (await db.select({ id: dialsTable.id }).from(dialsTable).where(eq(dialsTable.userId, userId))).map((r) => r.id);
+    : (await currentStore().select(T.dials, `user_key = ${q(userId)}`)).map((r) => String(r.id));
   const job = await createJob(userId, "health", ids.length, `Checking ${ids.length} link${ids.length === 1 ? "" : "s"}`);
   queueHealthChecks(ids, job.id);
   if (ids.length > 1) await logActivity(userId, "health", `Started a health check of ${ids.length} links`);
@@ -68,19 +61,15 @@ router.post("/link-health/check", async (req, res) => {
 });
 
 router.get("/jobs/:id", async (req, res) => {
-  const id = idParam(req, res);
+  const id = rowIdParam(req, res);
   if (!id) return;
-  const [job] = await db
-    .select()
-    .from(jobsTable)
-    .where(and(eq(jobsTable.id, id), eq(jobsTable.userId, uid(req))));
+  const job = await getJob(uid(req), id);
   if (!job) return notFound(res, "Job not found");
   res.json(serializeJob(job));
 });
 
 router.get("/jobs", async (req, res) => {
-  const rows = await db.select().from(jobsTable).where(eq(jobsTable.userId, uid(req))).orderBy(desc(jobsTable.createdAt)).limit(20);
-  res.json(rows.map(serializeJob));
+  res.json((await listJobs(uid(req), 20)).map(serializeJob));
 });
 
 export default router;

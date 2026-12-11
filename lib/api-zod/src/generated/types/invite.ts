@@ -8,7 +8,8 @@
 import type { InviteStatus } from './inviteStatus';
 
 export interface Invite {
-  id: number;
+  /** @pattern ^[0-9]{1,20}$ */
+  id: string;
   code: string;
   /** @nullable */
   email: string | null;

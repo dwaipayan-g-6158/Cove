@@ -3,8 +3,10 @@ import { logger } from "./lib/logger";
 import { closeInterruptedJobs } from "./lib/jobs";
 import { resumePendingEnrichment } from "./lib/enrich";
 import { backfillSearchIndex } from "./lib/searchIndex";
+import { adminStore } from "./lib/catalyst-admin";
+import { runWithStore } from "@workspace/datastore";
 
-const rawPort = process.env["API_PORT"] ?? process.env["PORT"];
+const rawPort = process.env["X_ZOHO_CATALYST_LISTEN_PORT"] ?? process.env["API_PORT"] ?? process.env["PORT"];
 
 if (!rawPort) {
   throw new Error(
@@ -25,13 +27,25 @@ app.listen(port, (err) => {
   }
 
   logger.info({ port }, "Server listening");
+  // Boot recovery has no request, so it uses the Self Client credentials (skipped when they are absent).
   void (async () => {
-    try {
-      await closeInterruptedJobs();
-      await resumePendingEnrichment();
-      await backfillSearchIndex();
-    } catch (err) {
-      logger.error({ err }, "Startup recovery failed");
+    const st = await adminStore();
+    if (!st) {
+      logger.info("Startup recovery skipped: Self Client credentials not configured");
+      return;
     }
+    await runWithStore(st, async () => {
+      for (const [name, step] of [
+        ["close interrupted jobs", closeInterruptedJobs],
+        ["resume enrichment", resumePendingEnrichment],
+        ["backfill search index", backfillSearchIndex],
+      ] as const) {
+        try {
+          await step();
+        } catch (err) {
+          logger.error({ err, step: name }, "Startup recovery step failed");
+        }
+      }
+    });
   })();
 });

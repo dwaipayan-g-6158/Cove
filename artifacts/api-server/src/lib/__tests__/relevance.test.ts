@@ -54,7 +54,7 @@ const GOLDEN: Array<[string, Record<string, number>]> = [
 const BASELINE_NDCG = 0.9;
 const BASELINE_MRR = 0.9;
 
-function ndcg(ranked: number[], grades: Map<number, number>, k = 10): number {
+function ndcg(ranked: string[], grades: Map<string, number>, k = 10): number {
   const dcg = ranked.slice(0, k).reduce((s, d, i) => s + ((2 ** (grades.get(d) ?? 0) - 1) / Math.log2(i + 2)), 0);
   const ideal = [...grades.values()].sort((a, b) => b - a).slice(0, k).reduce((s, g, i) => s + ((2 ** g - 1) / Math.log2(i + 2)), 0);
   return ideal ? dcg / ideal : 0;

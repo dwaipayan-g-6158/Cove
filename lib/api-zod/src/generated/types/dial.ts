@@ -11,9 +11,10 @@ import type { HealthStatusValue } from './healthStatusValue';
 import type { SiteLayout } from './siteLayout';
 
 export interface Dial {
-  id: number;
+  /** @pattern ^[0-9]{1,20}$ */
+  id: string;
   /** @nullable */
-  groupId: number | null;
+  groupId: string | null;
   /** @nullable */
   groupName: string | null;
   url: string;
@@ -79,5 +80,5 @@ export interface Dial {
      */
   healthNote: string | null;
   enrichmentStatus: DialEnrichmentStatus;
-  collectionIds: number[];
+  collectionIds: string[];
 }

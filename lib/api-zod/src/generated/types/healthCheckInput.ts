@@ -7,5 +7,5 @@
  */
 
 export interface HealthCheckInput {
-  dialIds?: number[];
+  dialIds?: string[];
 }

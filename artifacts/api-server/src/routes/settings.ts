@@ -1,12 +1,11 @@
 import { Router, type IRouter } from "express";
-import { and, desc, eq } from "drizzle-orm";
-import { apiTokensTable, db, userSettingsTable } from "@workspace/db";
+import { apiTokens, type ApiToken } from "@workspace/datastore";
 import { CreateApiTokenBody, SetAiKeyBody, UpdateSettingsBody } from "@workspace/api-zod";
 import { decryptSecret, encryptSecret, randomString, sha256 } from "../lib/crypto";
-import { idParam, notFound, validate } from "../lib/http";
+import { notFound, rowIdParam, validate } from "../lib/http";
 import { AiError, chatComplete, keyHint, type ChatProvider } from "../lib/ai";
-import { FOCUS_CATEGORIES, aiStatus, getSettingsRow, mergePrefs, resolveBlocklist, serializeSettings } from "../lib/settings";
-import { uid } from "../middlewares/auth";
+import { FOCUS_CATEGORIES, aiStatus, getSettingsRow, mergePrefs, resolveBlocklist, serializeSettings, updateSettingsRow } from "../lib/settings";
+import { store, uid } from "../middlewares/auth";
 
 const router: IRouter = Router();
 
@@ -31,37 +30,32 @@ router.patch("/settings", async (req, res) => {
     return;
   }
   const row = await getSettingsRow(uid(req));
-  const next = mergePrefs({ ...(row.prefs ?? {}), ...body });
+  const stored = row.prefs ?? {};
+  const next = mergePrefs({ ...stored, ...body });
   next.focus.customSites = next.focus.customSites.map((s) => s.trim()).filter(Boolean).slice(0, 200);
-  const [updated] = await db
-    .update(userSettingsTable)
-    .set({ prefs: next as unknown as Record<string, unknown> })
-    .where(eq(userSettingsTable.userId, uid(req)))
-    .returning();
-  res.json(serializeSettings(updated!));
+  // Keep non-pref keys (activeWorkspaceId) that mergePrefs doesn't know about.
+  const prefs = { ...stored, ...(next as unknown as Record<string, unknown>) };
+  res.json(serializeSettings(await updateSettingsRow(row, { prefs })));
 });
 
 router.put("/settings/ai-key", async (req, res) => {
   const body = validate(SetAiKeyBody, req.body, res);
   if (!body) return;
-  await getSettingsRow(uid(req));
+  const row = await getSettingsRow(uid(req));
   const key = body.apiKey.trim();
-  const [updated] = await db
-    .update(userSettingsTable)
-    .set({ aiProvider: body.provider, aiModel: body.model?.trim() || null, aiKeyEncrypted: encryptSecret(key), aiKeyHint: keyHint(key) })
-    .where(eq(userSettingsTable.userId, uid(req)))
-    .returning();
-  res.json(aiStatus(updated!));
+  const updated = await updateSettingsRow(row, {
+    aiProvider: body.provider,
+    aiModel: body.model?.trim() || null,
+    aiKeyEncrypted: encryptSecret(key),
+    aiKeyHint: keyHint(key),
+  });
+  res.json(aiStatus(updated));
 });
 
 router.delete("/settings/ai-key", async (req, res) => {
-  await getSettingsRow(uid(req));
-  const [updated] = await db
-    .update(userSettingsTable)
-    .set({ aiProvider: null, aiModel: null, aiKeyEncrypted: null, aiKeyHint: null })
-    .where(eq(userSettingsTable.userId, uid(req)))
-    .returning();
-  res.json(aiStatus(updated!));
+  const row = await getSettingsRow(uid(req));
+  const updated = await updateSettingsRow(row, { aiProvider: null, aiModel: null, aiKeyEncrypted: null, aiKeyHint: null });
+  res.json(aiStatus(updated));
 });
 
 router.post("/settings/ai-key/test", async (req, res) => {
@@ -96,7 +90,7 @@ router.get("/focus/blocklist", async (req, res) => {
 
 // ---------------------------------------------------------------- personal tokens
 
-const serializeToken = (t: typeof apiTokensTable.$inferSelect) => ({
+const serializeToken = (t: ApiToken) => ({
   id: t.id,
   name: t.name,
   prefix: t.prefix,
@@ -105,29 +99,26 @@ const serializeToken = (t: typeof apiTokensTable.$inferSelect) => ({
 });
 
 router.get("/tokens", async (req, res) => {
-  const rows = await db.select().from(apiTokensTable).where(eq(apiTokensTable.userId, uid(req))).orderBy(desc(apiTokensTable.createdAt));
-  res.json(rows.map(serializeToken));
+  res.json((await apiTokens.list(store(req), uid(req))).map(serializeToken));
 });
 
 router.post("/tokens", async (req, res) => {
   const body = validate(CreateApiTokenBody, req.body, res);
   if (!body) return;
   const secret = `cove_${randomString(40)}`;
-  const [t] = await db
-    .insert(apiTokensTable)
-    .values({ userId: uid(req), name: body.name.trim(), prefix: `${secret.slice(0, 9)}…`, tokenHash: sha256(secret) })
-    .returning();
-  res.status(201).json({ token: serializeToken(t!), secret });
+  const t = await apiTokens.create(store(req), {
+    userKey: uid(req),
+    name: body.name.trim(),
+    prefix: `${secret.slice(0, 9)}…`,
+    tokenHash: sha256(secret),
+  });
+  res.status(201).json({ token: serializeToken(t), secret });
 });
 
 router.delete("/tokens/:id", async (req, res) => {
-  const id = idParam(req, res);
+  const id = rowIdParam(req, res);
   if (!id) return;
-  const deleted = await db
-    .delete(apiTokensTable)
-    .where(and(eq(apiTokensTable.id, id), eq(apiTokensTable.userId, uid(req))))
-    .returning({ id: apiTokensTable.id });
-  if (!deleted.length) return notFound(res, "Token not found");
+  if (!(await apiTokens.remove(store(req), uid(req), id))) return notFound(res, "Token not found");
   res.status(204).end();
 });
 

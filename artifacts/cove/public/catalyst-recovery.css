@@ -1,0 +1,20 @@
+@import url("/__catalyst/auth/static-file?file_name=embedded_password_reset.css");
+@import url("/catalyst-auth-theme.css?v=7");
+body { background: transparent !important; font-family: "Geist", system-ui, sans-serif; }
+
+/* Fixes measured in catalyst-native-auth/password-reset.md section 3 */
+.hover-tool-tip { position: static !important; width: auto !important; opacity: 1 !important; background: transparent !important; box-shadow: none !important; }
+.rec_modes_contact_support, .org_admin_content { display: none !important; }
+#password_matched_msg { position: static !important; width: auto !important; margin: 0 0 12px !important; }
+#recovery_user_info .menutext { font-size: 13px !important; word-break: normal !important; overflow-wrap: anywhere !important; }
+.recovery_container { margin-top: 0 !important; min-height: 0 !important; box-shadow: none !important; background: transparent !important; }
+.recovery_box { padding-left: 0 !important; padding-right: 0 !important; min-height: 0 !important; width: auto !important; }
+.recovery_container .logo_parent, .recovery_container .zoho_logo { display: none !important; }
+
+/* Headings and helper text in Cove's voice */
+.recovery_container .rec_head_text, .recovery_container .password_head { font-size: 18px !important; font-weight: 600 !important; color: #0f172a !important; }
+.recovery_container .head_info, .recovery_container .rec_head_info { font-size: 13px !important; color: #64748b !important; line-height: 1.5 !important; }
+
+/* Terminate Sessions: checkbox and label on one row */
+#terminate_session_div .checkbox_div { display: flex !important; align-items: flex-start !important; gap: 10px !important; position: relative !important; }
+#terminate_session_div .checkbox_div input[type="checkbox"] { position: relative !important; opacity: 1 !important; width: 16px !important; height: 16px !important; margin: 2px 0 0 !important; accent-color: #0d9488; }

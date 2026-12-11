@@ -9,7 +9,10 @@ import type { DialSort } from './dialSort';
 import type { HealthStatusValue } from './healthStatusValue';
 
 export type ListDialsParams = {
-groupId?: number;
+/**
+ * @pattern ^[0-9]{1,20}$
+ */
+groupId?: string;
 q?: string;
 /**
  * Comma-separated tags (all must match)
@@ -18,7 +21,10 @@ tags?: string;
 category?: string;
 contentType?: string;
 domain?: string;
-collectionId?: number;
+/**
+ * @pattern ^[0-9]{1,20}$
+ */
+collectionId?: string;
 health?: HealthStatusValue;
 pinned?: boolean;
 /**

@@ -9,5 +9,6 @@
 export interface DialBulkInput {
   /** @maxItems 500 */
   urls: string[];
-  groupId?: number;
+  /** @pattern ^[0-9]{1,20}$ */
+  groupId?: string;
 }

@@ -12,5 +12,6 @@ export interface SearchPinInput {
      * @maxLength 300
      */
   query: string;
-  dialId: number;
+  /** @pattern ^[0-9]{1,20}$ */
+  dialId: string;
 }

@@ -67,13 +67,13 @@ export default function InboxPage() {
   const groups = useListGroups().data ?? [];
   const update = useUpdateDial();
   const deleting = usePendingDeletes();
-  const [gone, setGone] = useState<Set<number>>(new Set());
-  const [drawer, setDrawer] = useState<number | null>(null);
+  const [gone, setGone] = useState<Set<string>>(new Set());
+  const [drawer, setDrawer] = useState<string | null>(null);
   const [, setLoc] = useLocation();
   const items = (q.data?.items ?? []).filter((d) => !deleting.has(d.id) && !gone.has(d.id));
 
-  const hide = (id: number, on: boolean) => setGone((s) => { const n = new Set(s); on ? n.add(id) : n.delete(id); return n; });
-  const patch = (d: Dial, data: { groupId: number | null; inbox: boolean }, done: string) => {
+  const hide = (id: string, on: boolean) => setGone((s) => { const n = new Set(s); on ? n.add(id) : n.delete(id); return n; });
+  const patch = (d: Dial, data: { groupId: string | null; inbox: boolean }, done: string) => {
     hide(d.id, true);
     update.mutate({ id: d.id, data }, {
       onSuccess: () => {

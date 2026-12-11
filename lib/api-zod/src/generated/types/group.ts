@@ -7,9 +7,10 @@
  */
 
 export interface Group {
-  id: number;
+  /** @pattern ^[0-9]{1,20}$ */
+  id: string;
   /** @nullable */
-  workspaceId: number | null;
+  workspaceId: string | null;
   name: string;
   /** @nullable */
   color: string | null;

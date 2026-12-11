@@ -1,24 +1,31 @@
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
 import {
-  collectionItemsTable,
-  collectionsTable,
-  db,
-  dialsTable,
-  groupsTable,
-  restorePointsTable,
-  userSettingsTable,
-  workspacesTable,
-  type RestorePointRow,
-} from "@workspace/db";
-import { getSettingsRow } from "./settings";
+  collections as collectionsRepo,
+  currentStore,
+  dials as dialsRepo,
+  groups as groupsRepo,
+  groupsBasic,
+  workspaces as workspacesRepo,
+  T,
+  q,
+  id as zid,
+} from "@workspace/datastore";
+import { getSettingsRow, updateSettingsRow } from "./settings";
 import { cleanLayout } from "./layout";
 import { listWorkspaceRows } from "./workspaces";
 import { canonicalUrl } from "./urls";
 import { normalizeHex } from "./color";
 import { logger } from "./logger";
 
+// Restore points: metadata in the `restore_points` table, the snapshot JSON in
+// Stratus at `snapshot_key` (it can be far larger than a 10k text column).
+// Refs are row ids from the account that made the snapshot (strings since the
+// Data Store move; older exports carry numbers). They only link items together.
+
+export type Ref = string | number;
+
 export interface SnapshotWorkspace {
-  ref: number;
+  ref: Ref;
   name: string;
   icon: string | null;
   color: string | null;
@@ -32,8 +39,8 @@ export interface SnapshotWorkspace {
 }
 
 export interface SnapshotGroup {
-  ref: number;
-  workspaceRef?: number | null;
+  ref: Ref;
+  workspaceRef?: Ref | null;
   name: string;
   color: string | null;
   icon: string | null;
@@ -44,8 +51,8 @@ export interface SnapshotGroup {
 }
 
 export interface SnapshotDial {
-  ref: number;
-  groupRef: number | null;
+  ref: Ref;
+  groupRef: Ref | null;
   url: string;
   title: string;
   titleLocked: boolean;
@@ -74,12 +81,12 @@ export interface SnapshotDial {
 }
 
 export interface SnapshotCollection {
-  ref: number;
+  ref: Ref;
   name: string;
   description: string | null;
   color: string | null;
   icon: string | null;
-  dialRefs: number[];
+  dialRefs: Ref[];
 }
 
 export interface Snapshot {
@@ -94,23 +101,45 @@ export interface Snapshot {
 }
 
 export type Counts = { groups: number; dials: number; collections: number; tags: number };
+export type RestoreKind = "manual" | "auto" | "pre_import" | "pre_restore";
+
+export type RestorePointRow = {
+  id: string;
+  userId: string;
+  name: string;
+  note: string | null;
+  kind: RestoreKind;
+  counts: Counts;
+  sizeBytes: number;
+  snapshotKey: string | null;
+  createdAt: Date;
+};
+
+const EMPTY_COUNTS: Counts = { groups: 0, dials: 0, collections: 0, tags: 0 };
+
+function toPoint(r: Record<string, unknown>): RestorePointRow {
+  return {
+    id: String(r.id),
+    userId: String(r.user_key),
+    name: String(r.rp_name ?? ""),
+    note: r.note == null || r.note === "" ? null : String(r.note),
+    kind: String(r.kind) as RestoreKind,
+    counts: { ...EMPTY_COUNTS, ...((r.counts as Partial<Counts> | null) ?? {}) },
+    sizeBytes: Number(r.size_bytes ?? 0),
+    snapshotKey: r.snapshot_key ? String(r.snapshot_key) : null,
+    createdAt: r.created_at ? new Date(String(r.created_at)) : new Date(0),
+  };
+}
+
+const ref = (v: Ref | null | undefined) => (v == null ? null : String(v));
 
 export async function buildSnapshot(userId: string, opts: { forExport?: boolean } = {}): Promise<Snapshot> {
+  const st = currentStore();
   const workspaces = await listWorkspaceRows(userId);
-  const groups = await db.select().from(groupsTable).where(eq(groupsTable.userId, userId)).orderBy(asc(groupsTable.position));
-  const dials = await db.select().from(dialsTable).where(eq(dialsTable.userId, userId)).orderBy(asc(dialsTable.position));
-  const collections = await db.select().from(collectionsTable).where(eq(collectionsTable.userId, userId));
-  const items = collections.length
-    ? await db
-        .select()
-        .from(collectionItemsTable)
-        .where(
-          inArray(
-            collectionItemsTable.collectionId,
-            collections.map((c) => c.id),
-          ),
-        )
-    : [];
+  const groups = await groupsBasic.listForUser(st, userId);
+  const dials = (await dialsRepo.listForUser(st, userId)).sort((a, b) => a.position - b.position);
+  const collections = await collectionsRepo.list(st, userId);
+  const items = await collectionsRepo.items(st, userId, { collectionIds: collections.map((c) => c.id) });
   const settings = await getSettingsRow(userId);
   return {
     format: "cove",
@@ -185,27 +214,47 @@ export function countSnapshot(s: Pick<Snapshot, "groups" | "dials" | "collection
   return { groups: s.groups.length, dials: s.dials.length, collections: s.collections.length, tags: tags.size };
 }
 
-export async function createRestorePoint(
-  userId: string,
-  name: string,
-  kind: "manual" | "auto" | "pre_import" | "pre_restore",
-  note?: string | null,
-): Promise<RestorePointRow> {
+// ---------------------------------------------------------------- restore point storage
+
+export async function listRestorePoints(userId: string): Promise<RestorePointRow[]> {
+  const rows = (await currentStore().select(T.restorePoints, `user_key = ${q(userId)}`)).map(toPoint);
+  return rows.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+}
+
+export async function ownedRestorePoint(userId: string, pointId: string): Promise<RestorePointRow | null> {
+  const r = await currentStore().first(T.restorePoints, `ROWID = ${zid(pointId)} AND user_key = ${q(userId)}`);
+  return r ? toPoint(r) : null;
+}
+
+export async function loadSnapshot(rp: RestorePointRow): Promise<Snapshot | null> {
+  if (!rp.snapshotKey) return null;
+  const buf = await currentStore().getObject(rp.snapshotKey);
+  return buf ? (JSON.parse(buf.toString("utf8")) as Snapshot) : null;
+}
+
+export async function deleteRestorePoint(rp: RestorePointRow): Promise<void> {
+  const st = currentStore();
+  await st.remove(T.restorePoints, `ROWID = ${zid(rp.id)} AND user_key = ${q(rp.userId)}`);
+  if (rp.snapshotKey) await st.deleteObject(rp.snapshotKey).catch((err) => logger.warn({ err }, "Snapshot object delete failed"));
+}
+
+export async function createRestorePoint(userId: string, name: string, kind: RestoreKind, note?: string | null): Promise<RestorePointRow> {
+  const st = currentStore();
   const snapshot = await buildSnapshot(userId);
   const json = JSON.stringify(snapshot);
-  const [row] = await db
-    .insert(restorePointsTable)
-    .values({
-      userId,
-      name,
-      note: note ?? null,
-      kind,
-      counts: countSnapshot(snapshot),
-      sizeBytes: Buffer.byteLength(json),
-      snapshot: snapshot as unknown as Record<string, unknown>,
-    })
-    .returning();
-  return row!;
+  const key = `restore/${userId}/${randomUUID()}.json`;
+  await st.putObject(key, json, "application/json");
+  const row = await st.insert(T.restorePoints, {
+    user_key: userId,
+    rp_name: name.slice(0, 255),
+    note: note ?? null,
+    kind,
+    counts: countSnapshot(snapshot),
+    size_bytes: Buffer.byteLength(json),
+    snapshot_key: key,
+    created_at: new Date(),
+  });
+  return toPoint({ ...row, user_key: userId });
 }
 
 export function serializeRestorePoint(r: RestorePointRow) {
@@ -213,7 +262,7 @@ export function serializeRestorePoint(r: RestorePointRow) {
     id: r.id,
     name: r.name,
     note: r.note,
-    kind: r.kind as "manual" | "auto" | "pre_import" | "pre_restore",
+    kind: r.kind,
     counts: r.counts,
     sizeBytes: r.sizeBytes,
     createdAt: r.createdAt,
@@ -221,19 +270,21 @@ export function serializeRestorePoint(r: RestorePointRow) {
 }
 
 export async function currentCounts(userId: string): Promise<Counts> {
-  const res = await db.execute<{ groups: number; dials: number; collections: number; tags: number }>(sql`
-    SELECT
-      (SELECT count(*)::int FROM groups WHERE user_id = ${userId}) AS groups,
-      (SELECT count(*)::int FROM dials WHERE user_id = ${userId}) AS dials,
-      (SELECT count(*)::int FROM collections WHERE user_id = ${userId}) AS collections,
-      (SELECT count(DISTINCT t)::int FROM dials, unnest(tags) t WHERE user_id = ${userId}) AS tags
-  `);
-  const r = res.rows[0]!;
-  return { groups: Number(r.groups), dials: Number(r.dials), collections: Number(r.collections), tags: Number(r.tags) };
+  const st = currentStore();
+  const where = `user_key = ${q(userId)}`;
+  const dials = await dialsRepo.listForUser(st, userId);
+  const tags = new Set<string>();
+  for (const d of dials) d.tags.forEach((t) => tags.add(t));
+  return {
+    groups: await st.count(T.groups, where),
+    dials: dials.length,
+    collections: await st.count(T.collections, where),
+    tags: tags.size,
+  };
 }
 
 export async function diffAgainstCurrent(userId: string, snap: Snapshot) {
-  const current = await db.select({ url: dialsTable.url }).from(dialsTable).where(eq(dialsTable.userId, userId));
+  const current = await dialsRepo.listForUser(currentStore(), userId);
   const cur = new Set(current.map((d) => canonicalUrl(d.url)));
   const snapUrls = new Set(snap.dials.map((d) => canonicalUrl(d.url)));
   let onlyInSnapshot = 0;
@@ -243,115 +294,103 @@ export async function diffAgainstCurrent(userId: string, snap: Snapshot) {
   return { dialsOnlyInSnapshot: onlyInSnapshot, dialsOnlyInCurrent: onlyInCurrent };
 }
 
-/** Replace the user's groups, dials, collections and preferences with a snapshot. */
-export async function applySnapshot(userId: string, snap: Snapshot): Promise<number[]> {
-  const pendingIds: number[] = [];
-  await db.transaction(async (tx) => {
-    await tx.delete(collectionsTable).where(eq(collectionsTable.userId, userId));
-    await tx.delete(dialsTable).where(eq(dialsTable.userId, userId));
-    await tx.delete(groupsTable).where(eq(groupsTable.userId, userId));
-    await tx.delete(workspacesTable).where(eq(workspacesTable.userId, userId));
+function domainFor(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
+}
 
-    const wsMap = new Map<number, number>();
-    const wsList = snap.workspaces?.length
-      ? snap.workspaces
-      : [{ ref: -1, name: "Personal", icon: "lucide:house", color: null, position: 0, backgroundLight: null, backgroundDark: null, autoStart: null, autoEnd: null, autoDays: [1, 2, 3, 4, 5] }];
-    for (const w of wsList) {
-      const { ref, ...vals } = w;
-      const [row] = await tx.insert(workspacesTable).values({ userId, ...vals, themeId: vals.themeId ?? null }).returning({ id: workspacesTable.id });
-      wsMap.set(ref, row!.id);
-    }
-    const firstWs = wsMap.values().next().value!;
+/**
+ * Replace the user's workspaces, groups, dials, collections and preferences with a snapshot.
+ * Data Store has no transactions: the caller takes a pre_restore point first, so a failure
+ * partway can be undone by restoring that point.
+ */
+export async function applySnapshot(userId: string, snap: Snapshot): Promise<string[]> {
+  const st = currentStore();
+  const pendingIds: string[] = [];
 
-    const groupMap = new Map<number, number>();
-    for (const g of snap.groups) {
-      const [row] = await tx
-        .insert(groupsTable)
-        .values({
-          userId,
-          workspaceId: (g.workspaceRef != null ? wsMap.get(g.workspaceRef) : undefined) ?? firstWs,
-          name: g.name,
-          color: g.color,
-          icon: g.icon,
-          position: g.position,
-          passwordHash: g.passwordHash ?? null,
-          shareEnabled: g.shareEnabled ?? false,
-          shareSlug: g.shareSlug ?? null,
-        })
-        .returning({ id: groupsTable.id });
-      groupMap.set(g.ref, row!.id);
-    }
+  // Clear current library (children first; Data Store has no cascades).
+  for (const c of await collectionsRepo.list(st, userId)) await collectionsRepo.remove(st, userId, c.id);
+  const oldDials = (await dialsRepo.listForUser(st, userId)).map((d) => d.id);
+  await dialsRepo.removeMany(st, userId, oldDials);
+  await st.remove(T.groups, `user_key = ${q(userId)}`);
+  await st.remove(T.workspaces, `user_key = ${q(userId)}`);
 
-    const dialMap = new Map<number, number>();
-    const CHUNK = 300;
-    for (let i = 0; i < snap.dials.length; i += CHUNK) {
-      const chunk = snap.dials.slice(i, i + CHUNK);
-      const rows = await tx
-        .insert(dialsTable)
-        .values(
-          chunk.map((d) => ({
-            userId,
-            groupId: d.groupRef !== null ? (groupMap.get(d.groupRef) ?? null) : null,
-            url: d.url,
-            normalizedUrl: canonicalUrl(d.url),
-            title: d.title,
-            titleLocked: d.titleLocked,
-            description: d.description,
-            notes: d.notes ?? null,
-            inbox: d.inbox ?? false,
-            domain: (() => {
-              try {
-                return new URL(d.url).hostname.replace(/^www\./, "");
-              } catch {
-                return d.url;
-              }
-            })(),
-            faviconUrl: d.faviconUrl,
-            thumbnailUrl: d.thumbnailUrl,
-            thumbnailSource: d.thumbnailSource,
-            // Restore points and exports are user-supplied JSON: only a plain #rrggbb / boolean survives.
-            siteColor: normalizeHex(d.siteColor),
-            siteDark: typeof d.siteDark === "boolean" ? d.siteDark : null,
-            siteLayout: cleanLayout(d.siteLayout),
-            category: d.category,
-            contentType: d.contentType,
-            tags: d.tags,
-            pinned: d.pinned,
-            position: d.position,
-            visitCount: d.visitCount,
-            lastVisitedAt: d.lastVisitedAt ? new Date(d.lastVisitedAt) : null,
-            healthStatus: d.healthStatus,
-            httpStatus: d.httpStatus,
-            finalUrl: d.finalUrl,
-            healthCheckedAt: d.healthCheckedAt ? new Date(d.healthCheckedAt) : null,
-            healthNote: d.healthNote,
-            enrichmentStatus: d.thumbnailUrl || d.category ? "done" : "pending",
-            createdAt: new Date(d.createdAt),
-          })),
-        )
-        .returning({ id: dialsTable.id, enrichmentStatus: dialsTable.enrichmentStatus });
-      rows.forEach((r, idx) => {
-        dialMap.set(chunk[idx]!.ref, r.id);
-        if (r.enrichmentStatus === "pending") pendingIds.push(r.id);
-      });
-    }
+  const wsMap = new Map<string, string>();
+  const wsList: SnapshotWorkspace[] = snap.workspaces?.length
+    ? snap.workspaces
+    : [{ ref: -1, name: "Personal", icon: "lucide:house", color: null, position: 0, backgroundLight: null, backgroundDark: null, autoStart: null, autoEnd: null, autoDays: [1, 2, 3, 4, 5] }];
+  for (const w of wsList) {
+    const { ref: r, ...vals } = w;
+    const row = await workspacesRepo.create(st, userId, { ...vals, themeId: vals.themeId ?? null });
+    wsMap.set(String(r), row.id);
+  }
+  const firstWs = wsMap.values().next().value!;
 
-    for (const c of snap.collections) {
-      const [row] = await tx
-        .insert(collectionsTable)
-        .values({ userId, name: c.name, description: c.description, color: c.color, icon: c.icon })
-        .returning({ id: collectionsTable.id });
-      const ids = c.dialRefs.map((r) => dialMap.get(r)).filter((x): x is number => x !== undefined);
-      if (ids.length) await tx.insert(collectionItemsTable).values(ids.map((dialId) => ({ collectionId: row!.id, dialId })));
-    }
+  const groupMap = new Map<string, string>();
+  for (const g of snap.groups) {
+    const row = await groupsRepo.create(st, userId, {
+      workspaceId: (g.workspaceRef != null ? wsMap.get(String(g.workspaceRef)) : undefined) ?? firstWs,
+      name: g.name,
+      color: g.color,
+      icon: g.icon,
+      position: g.position,
+    });
+    if (g.passwordHash || g.shareEnabled || g.shareSlug)
+      await groupsRepo.update(st, row.id, { passwordHash: g.passwordHash ?? null, shareEnabled: g.shareEnabled ?? false, shareSlug: g.shareSlug ?? null });
+    groupMap.set(String(g.ref), row.id);
+  }
 
-    const oldActive = Number((snap.settings as { activeWorkspaceId?: unknown } | undefined)?.activeWorkspaceId);
-    const prefs = { ...(snap.settings ?? {}), activeWorkspaceId: wsMap.get(oldActive) ?? firstWs };
-    await tx
-      .insert(userSettingsTable)
-      .values({ userId, prefs })
-      .onConflictDoUpdate({ target: userSettingsTable.userId, set: { prefs } });
-  });
+  const dialMap = new Map<string, string>();
+  for (const d of snap.dials) {
+    const enrichmentStatus = d.thumbnailUrl || d.category ? "done" : "pending";
+    const row = await dialsRepo.create(st, userId, {
+      groupId: d.groupRef != null ? (groupMap.get(String(d.groupRef)) ?? null) : null,
+      url: d.url,
+      normalizedUrl: canonicalUrl(d.url),
+      title: d.title,
+      titleLocked: d.titleLocked,
+      description: d.description,
+      notes: d.notes ?? null,
+      inbox: d.inbox ?? false,
+      domain: domainFor(d.url),
+      faviconUrl: d.faviconUrl,
+      thumbnailUrl: d.thumbnailUrl,
+      thumbnailSource: d.thumbnailSource,
+      // Restore points and exports are user-supplied JSON: only a plain #rrggbb / boolean survives.
+      siteColor: normalizeHex(d.siteColor),
+      siteDark: typeof d.siteDark === "boolean" ? d.siteDark : null,
+      siteLayout: cleanLayout(d.siteLayout),
+      category: d.category,
+      contentType: d.contentType,
+      tags: Array.isArray(d.tags) ? d.tags : [],
+      pinned: d.pinned,
+      position: d.position,
+      visitCount: d.visitCount,
+      lastVisitedAt: d.lastVisitedAt ? new Date(d.lastVisitedAt) : null,
+      healthStatus: d.healthStatus,
+      httpStatus: d.httpStatus,
+      finalUrl: d.finalUrl,
+      healthCheckedAt: d.healthCheckedAt ? new Date(d.healthCheckedAt) : null,
+      healthNote: d.healthNote,
+      enrichmentStatus,
+      createdAt: new Date(d.createdAt),
+    });
+    dialMap.set(String(d.ref), row.id);
+    if (enrichmentStatus === "pending") pendingIds.push(row.id);
+  }
+
+  for (const c of snap.collections) {
+    const row = await collectionsRepo.create(st, userId, { name: c.name, description: c.description, color: c.color, icon: c.icon });
+    const ids = c.dialRefs.map((r) => dialMap.get(String(r))).filter((x): x is string => x !== undefined);
+    await collectionsRepo.addItems(st, userId, row.id, ids);
+  }
+
+  const oldActive = ref((snap.settings as { activeWorkspaceId?: Ref } | undefined)?.activeWorkspaceId);
+  const prefs = { ...(snap.settings ?? {}), activeWorkspaceId: (oldActive && wsMap.get(oldActive)) || firstWs };
+  await updateSettingsRow(await getSettingsRow(userId), { prefs });
   return pendingIds;
 }
 
@@ -363,26 +402,14 @@ export async function maybeAutoSnapshot(userId: string): Promise<void> {
   try {
     const settings = await getSettingsRow(userId);
     if (settings.lastAutoSnapshotAt && Date.now() - settings.lastAutoSnapshotAt.getTime() < AUTO_INTERVAL_MS) return;
-    await db.update(userSettingsTable).set({ lastAutoSnapshotAt: new Date() }).where(eq(userSettingsTable.userId, userId));
+    await updateSettingsRow(settings, { lastAutoSnapshotAt: new Date() });
     const counts = await currentCounts(userId);
     if (counts.dials === 0 && counts.groups <= 1) return;
     const label = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
     await createRestorePoint(userId, `Daily snapshot, ${label}`, "auto");
-    const autos = await db
-      .select({ id: restorePointsTable.id })
-      .from(restorePointsTable)
-      .where(and(eq(restorePointsTable.userId, userId), eq(restorePointsTable.kind, "auto")))
-      .orderBy(desc(restorePointsTable.createdAt))
-      .offset(AUTO_KEEP);
-    if (autos.length)
-      await db.delete(restorePointsTable).where(
-        inArray(
-          restorePointsTable.id,
-          autos.map((a) => a.id),
-        ),
-      );
+    const autos = (await listRestorePoints(userId)).filter((p) => p.kind === "auto").slice(AUTO_KEEP);
+    for (const p of autos) await deleteRestorePoint(p);
   } catch (err) {
     logger.warn({ err, userId }, "Automatic restore point failed");
   }
 }
-

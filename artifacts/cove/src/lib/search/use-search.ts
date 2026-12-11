@@ -72,7 +72,7 @@ export function useSearch(o: { query: string; enabled: boolean; limit: number; r
   const settled = active && (fresh || failed);
 
   // The top result shown for this exact query, kept on top when the server's answer lands.
-  const shown = useRef<{ q: string; id: number | null }>({ q: "", id: null });
+  const shown = useRef<{ q: string; id: string | null }>({ q: "", id: null });
 
   const { items, source } = useMemo((): { items: ResultItem[]; source: SearchSource } => {
     if (!active) return { items: [], source: "none" };
@@ -129,7 +129,7 @@ export function useLocalTop(limit: number, enabled: boolean): ResultItem[] {
 }
 
 /** Remember that this link was opened for this query, so it ranks higher next time. Never blocks or throws. */
-export function rememberSelection(query: string, dialId: number): void {
+export function rememberSelection(query: string, dialId: string): void {
   const q = query.trim();
   if (!q || q.length > 300) return;
   void recordSearchSelection({ query: q, dialId }).catch(() => undefined);

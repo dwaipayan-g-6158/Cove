@@ -7,7 +7,8 @@
  */
 
 export interface AuditEntry {
-  id: number;
+  /** @pattern ^[0-9]{1,20}$ */
+  id: string;
   actorEmail: string;
   action: string;
   /** @nullable */

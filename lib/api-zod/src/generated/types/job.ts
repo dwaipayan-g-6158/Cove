@@ -9,7 +9,8 @@ import type { JobKind } from './jobKind';
 import type { JobStatus } from './jobStatus';
 
 export interface Job {
-  id: number;
+  /** @pattern ^[0-9]{1,20}$ */
+  id: string;
   kind: JobKind;
   status: JobStatus;
   total: number;

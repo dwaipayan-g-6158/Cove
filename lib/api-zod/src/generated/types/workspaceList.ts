@@ -9,5 +9,6 @@ import type { Workspace } from './workspace';
 
 export interface WorkspaceList {
   items: Workspace[];
-  activeId: number;
+  /** @pattern ^[0-9]{1,20}$ */
+  activeId: string;
 }

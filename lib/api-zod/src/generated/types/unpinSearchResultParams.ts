@@ -8,5 +8,8 @@
 
 export type UnpinSearchResultParams = {
 query: string;
-dialId: number;
+/**
+ * @pattern ^[0-9]{1,20}$
+ */
+dialId: string;
 };

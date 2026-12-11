@@ -12,6 +12,6 @@ export interface CollectionSuggestion {
   name: string;
   reason: string;
   basis: CollectionSuggestionBasis;
-  dialIds: number[];
+  dialIds: string[];
   sampleThumbnails: string[];
 }

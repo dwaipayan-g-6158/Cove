@@ -17,15 +17,15 @@ export type CommandContext = {
   /** The text to match: the whole query, or what follows ">" in command mode. */
   query: string;
   commandMode: boolean;
-  workspaces: readonly { id: number; name: string; icon?: string | null }[];
-  activeWorkspaceId?: number | null;
+  workspaces: readonly { id: string; name: string; icon?: string | null }[];
+  activeWorkspaceId?: string | null;
   themes: readonly { id: string; name: string }[];
   currentThemeId?: string | null;
   pages: readonly { href: string; label: string }[];
   /** The search finished and found nothing. */
   noResults: boolean;
   run: {
-    switchWorkspace: (id: number) => void;
+    switchWorkspace: (id: string) => void;
     setTheme: (id: string) => void;
     setMode: (mode: "dark" | "light") => void;
     saveUrl: (url: string) => void;

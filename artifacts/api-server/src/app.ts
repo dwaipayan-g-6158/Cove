@@ -1,11 +1,9 @@
 import express, { type Express, type NextFunction, type Request, type Response } from "express";
 import cors from "cors";
 import pinoHttp from "pino-http";
-import { clerkMiddleware } from "@clerk/express";
-import { publishableKeyFromHost } from "@clerk/shared/keys";
-import { CLERK_PROXY_PATH, clerkProxyMiddleware, getClerkProxyHost } from "./middlewares/clerkProxyMiddleware";
+import fs from "node:fs";
+import path from "node:path";
 import router from "./routes";
-import { DEV_AUTH } from "./middlewares/auth";
 import { logger } from "./lib/logger";
 
 const app: Express = express();
@@ -30,22 +28,30 @@ app.use(
   }),
 );
 
-app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
-
 app.use(cors({ credentials: true, origin: true }));
 // Speed Dial exports with embedded thumbnails can be large.
 app.use(express.json({ limit: "25mb" }));
 app.use(express.urlencoded({ extended: true }));
 
-if (!DEV_AUTH) {
-  app.use(
-    clerkMiddleware((req) => ({
-      publishableKey: publishableKeyFromHost(getClerkProxyHost(req) ?? "", process.env.CLERK_PUBLISHABLE_KEY),
-    })),
-  );
-}
-
 app.use("/api", router);
+
+// Single-origin hosting on AppSail: the built web app lives in dist/public next to the server bundle.
+const publicDir = path.resolve(globalThis.__dirname ?? process.cwd(), "public");
+if (fs.existsSync(path.join(publicDir, "index.html"))) {
+  app.use(express.static(publicDir, {
+    index: false,
+    setHeaders: (res, file) => {
+      // Hashed bundles never change; everything else (sw.js, auth sheets, icons) must revalidate.
+      res.setHeader("Cache-Control", file.includes(`${path.sep}assets${path.sep}`) ? "public, max-age=31536000, immutable" : "no-cache");
+    },
+  }));
+  app.get(/.*/, (req, res, next) => {
+    // Gateway-owned and API paths never get the SPA shell.
+    if (req.path.startsWith("/api/") || req.path.startsWith("/__catalyst/") || req.path.startsWith("/accounts/")) return next();
+    res.setHeader("Cache-Control", "no-cache");
+    res.sendFile(path.join(publicDir, "index.html"));
+  });
+}
 
 // eslint-disable-next-line @typescript-eslint/no-unused-vars
 app.use((err: Error & { status?: number; type?: string }, req: Request, res: Response, _next: NextFunction) => {

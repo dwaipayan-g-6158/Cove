@@ -1,9 +1,10 @@
 import type { NextFunction, Request, Response } from "express";
-import { clerkClient, getAuth } from "@clerk/express";
-import { eq } from "drizzle-orm";
-import { apiTokensTable, db, usersTable, type User } from "@workspace/db";
+import { randomBytes } from "node:crypto";
+import { Store, appFor, apiTokens, sessions, users, type User } from "@workspace/datastore";
 import { sha256 } from "../lib/crypto";
 import { logger } from "../lib/logger";
+
+export type { User };
 
 declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -11,12 +12,20 @@ declare global {
     interface Request {
       coveUser?: User;
       coveViaToken?: boolean;
+      store?: Store;
     }
   }
 }
 
-const PROFILE_REFRESH_MS = 6 * 60 * 60 * 1000;
 const SEEN_THROTTLE_MS = 5 * 60 * 1000;
+export const SESSION_COOKIE = "__Host-cove_session";
+export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** Per-request Data Store handle (admin scope; every repo query filters by user_key). */
+export function store(req: Request): Store {
+  if (!req.store) req.store = new Store(appFor(req));
+  return req.store;
+}
 
 function superadminEmails(): string[] {
   return (process.env.COVE_SUPERADMIN_EMAILS ?? "")
@@ -25,7 +34,7 @@ function superadminEmails(): string[] {
     .filter(Boolean);
 }
 
-/** Hidden platform superadmin: verified email listed in the COVE_SUPERADMIN_EMAILS secret. */
+/** Hidden platform superadmin: verified email listed in COVE_SUPERADMIN_EMAILS. */
 export function isSuperadmin(user: User | undefined): boolean {
   if (!user || !user.emailVerified) return false;
   return superadminEmails().includes(user.email.toLowerCase());
@@ -35,112 +44,90 @@ export function isActivated(user: User): boolean {
   return !!user.activatedAt || isSuperadmin(user);
 }
 
-async function fetchClerkProfile(clerkUserId: string) {
-  const cu = await clerkClient.users.getUser(clerkUserId);
-  const primary = cu.emailAddresses.find((e) => e.id === cu.primaryEmailAddressId) ?? cu.emailAddresses[0];
-  const name = [cu.firstName, cu.lastName].filter(Boolean).join(" ") || cu.username || null;
-  return {
-    email: primary?.emailAddress ?? "",
-    emailVerified: primary?.verification?.status === "verified",
-    name,
-    imageUrl: cu.imageUrl ?? null,
-  };
+function readCookie(req: Request, name: string): string | null {
+  const fromParser = (req as Request & { cookies?: Record<string, string> }).cookies?.[name];
+  if (fromParser) return fromParser;
+  const raw = req.headers.cookie ?? "";
+  for (const part of raw.split(";")) {
+    const [k, ...v] = part.trim().split("=");
+    if (k === name) return decodeURIComponent(v.join("="));
+  }
+  return null;
 }
 
-async function userFromToken(raw: string): Promise<User | null> {
-  const [tok] = await db.select().from(apiTokensTable).where(eq(apiTokensTable.tokenHash, sha256(raw)));
+async function touchSeen(st: Store, user: User): Promise<User> {
+  if (user.lastSeenAt && Date.now() - user.lastSeenAt.getTime() < SEEN_THROTTLE_MS) return user;
+  return users.update(st, user, { lastSeenAt: new Date() });
+}
+
+async function userFromToken(st: Store, raw: string): Promise<User | null> {
+  const tok = await apiTokens.byHash(st, sha256(raw));
   if (!tok) return null;
-  const [user] = await db.select().from(usersTable).where(eq(usersTable.id, tok.userId));
+  const user = await users.byId(st, tok.userId);
   if (!user) return null;
-  const now = Date.now();
-  if (!tok.lastUsedAt || now - tok.lastUsedAt.getTime() > SEEN_THROTTLE_MS) {
-    await db.update(apiTokensTable).set({ lastUsedAt: new Date() }).where(eq(apiTokensTable.id, tok.id));
-  }
-  if (!user.lastSeenAt || now - user.lastSeenAt.getTime() > SEEN_THROTTLE_MS) {
-    const [updated] = await db.update(usersTable).set({ lastSeenAt: new Date() }).where(eq(usersTable.id, user.id)).returning();
-    return updated ?? user;
-  }
-  return user;
+  if (!tok.lastUsedAt || Date.now() - tok.lastUsedAt.getTime() > SEEN_THROTTLE_MS) await apiTokens.touch(st, tok.id);
+  return touchSeen(st, user);
 }
 
-async function userFromClerk(req: Request): Promise<User | null> {
-  const auth = getAuth(req);
-  const clerkUserId = auth?.userId;
-  if (!clerkUserId) return null;
-  const claims = auth.sessionClaims as Record<string, unknown> | null | undefined;
-  const localId = (typeof claims?.userId === "string" && claims.userId) || clerkUserId;
+async function userFromSession(req: Request, st: Store): Promise<User | null> {
+  const raw = readCookie(req, SESSION_COOKIE);
+  if (!raw) return null;
+  const sess = await sessions.byHash(st, sha256(raw));
+  if (!sess || sess.expiresAt.getTime() < Date.now()) return null;
+  const user = await users.byId(st, sess.userKey);
+  return user ? touchSeen(st, user) : null;
+}
 
-  let [user] = await db.select().from(usersTable).where(eq(usersTable.id, localId));
-  if (!user) {
-    const profile = await fetchClerkProfile(clerkUserId);
-    [user] = await db
-      .insert(usersTable)
-      .values({ id: localId, ...profile, lastSeenAt: new Date() })
-      .onConflictDoNothing()
-      .returning();
-    if (!user) [user] = await db.select().from(usersTable).where(eq(usersTable.id, localId));
-    return user ?? null;
-  }
-  const now = Date.now();
-  const patch: Partial<User> = {};
-  if (now - user.profileSyncedAt.getTime() > PROFILE_REFRESH_MS) {
-    try {
-      Object.assign(patch, await fetchClerkProfile(clerkUserId), { profileSyncedAt: new Date() });
-    } catch (err) {
-      logger.warn({ err }, "Could not refresh Clerk profile");
-    }
-  }
-  if (!user.lastSeenAt || now - user.lastSeenAt.getTime() > SEEN_THROTTLE_MS) patch.lastSeenAt = new Date();
-  if (Object.keys(patch).length) {
-    [user] = await db.update(usersTable).set(patch).where(eq(usersTable.id, localId)).returning();
-  }
-  return user ?? null;
+/** Issue the app session cookie after a verified Catalyst sign-in. */
+export async function startSession(req: Request, res: Response, user: User): Promise<void> {
+  const raw = randomBytes(32).toString("base64url");
+  const expiresAt = new Date(Date.now() + SESSION_TTL_MS);
+  await sessions.create(store(req), { tokenHash: sha256(raw), userKey: user.id, expiresAt });
+  res.cookie(SESSION_COOKIE, raw, { httpOnly: true, secure: true, sameSite: "lax", path: "/", expires: expiresAt });
+}
+
+export async function endSession(req: Request, res: Response): Promise<void> {
+  const raw = readCookie(req, SESSION_COOKIE);
+  if (raw) await sessions.removeByHash(store(req), sha256(raw));
+  res.clearCookie(SESSION_COOKIE, { httpOnly: true, secure: true, sameSite: "lax", path: "/" });
 }
 
 /**
- * Local dev login (AUTH_MODE=dev): every non-token request is signed in as DEV_USER_EMAIL,
- * an activated, verified local user. Refused when NODE_ENV=production.
+ * Local dev login (AUTH_MODE=dev): every non-token request is signed in as DEV_USER_EMAIL.
+ * Refused when NODE_ENV=production. Requires Catalyst credentials for Data Store access.
  */
 export const DEV_AUTH = process.env.AUTH_MODE === "dev";
 if (DEV_AUTH && process.env.NODE_ENV === "production") {
   throw new Error("AUTH_MODE=dev must not be used with NODE_ENV=production");
 }
-if (DEV_AUTH) logger.warn("AUTH_MODE=dev: Clerk is bypassed and all requests use the local dev user");
+if (DEV_AUTH) logger.warn("AUTH_MODE=dev: Catalyst sign-in is bypassed and all requests use the local dev user");
 
-const DEV_USER_ID = "dev-local-user";
-let devUser: User | null = null;
-
-async function devLocalUser(): Promise<User | null> {
-  if (devUser) return devUser;
+async function devLocalUser(st: Store): Promise<User | null> {
   const email = (process.env.DEV_USER_EMAIL || "dev@localhost").trim().toLowerCase();
-  // DEV_USER_NAME (optional) is the display name; when set it is kept in sync on every start.
-  const configuredName = process.env.DEV_USER_NAME?.trim() || null;
-  const now = new Date();
-  [devUser] = await db
-    .insert(usersTable)
-    .values({ id: DEV_USER_ID, email, emailVerified: true, name: configuredName ?? "Dev User", activatedAt: now, lastSeenAt: now })
-    .onConflictDoUpdate({
-      target: usersTable.id,
-      set: { email, emailVerified: true, lastSeenAt: now, ...(configuredName ? { name: configuredName } : {}) },
-    })
-    .returning();
-  if (devUser && !devUser.activatedAt) {
-    [devUser] = await db.update(usersTable).set({ activatedAt: now }).where(eq(usersTable.id, DEV_USER_ID)).returning();
-  }
-  return devUser ?? null;
+  const name = process.env.DEV_USER_NAME?.trim() || "Dev User";
+  const existing = await users.byId(st, "dev-local-user");
+  if (existing) return existing.activatedAt ? existing : users.update(st, existing, { activatedAt: new Date() });
+  return users.create(st, "dev-local-user", { email, emailVerified: true, name, activatedAt: new Date() });
 }
 
-/** Accepts a Clerk session cookie (web) or a personal token "Bearer cove_..." (extension/desktop). */
+/** Accepts the Cove session cookie (web) or a personal token "Bearer cove_..." (extension/desktop). */
 export async function requireUser(req: Request, res: Response, next: NextFunction): Promise<void> {
+  const st = store(req);
   const authz = req.headers.authorization;
   let user: User | null = null;
-  if (authz?.startsWith("Bearer cove_")) {
-    user = await userFromToken(authz.slice("Bearer ".length).trim());
-    req.coveViaToken = true;
-  } else if (DEV_AUTH) {
-    user = await devLocalUser();
-  } else {
-    user = await userFromClerk(req);
+  try {
+    if (authz?.startsWith("Bearer cove_")) {
+      user = await userFromToken(st, authz.slice("Bearer ".length).trim());
+      req.coveViaToken = true;
+    } else if (DEV_AUTH) {
+      user = await devLocalUser(st);
+    } else {
+      user = await userFromSession(req, st);
+    }
+  } catch (err) {
+    logger.error({ err }, "Auth lookup failed");
+    res.status(503).json({ error: "Sign-in is temporarily unavailable" });
+    return;
   }
   if (!user) {
     res.status(401).json({ error: "Sign in required" });
@@ -148,6 +135,20 @@ export async function requireUser(req: Request, res: Response, next: NextFunctio
   }
   req.coveUser = user;
   next();
+}
+
+/** Reject cross-site state-changing requests (cookie auth). Compares host only. */
+export function sameOrigin(req: Request, res: Response, next: NextFunction): void {
+  if (["GET", "HEAD", "OPTIONS"].includes(req.method) || req.headers.authorization?.startsWith("Bearer cove_")) return next();
+  const origin = req.headers.origin;
+  if (!origin) return next();
+  try {
+    const allowed = (process.env.APP_HOST ?? req.headers.host ?? "").toLowerCase();
+    if (new URL(origin).host.toLowerCase() === allowed) return next();
+  } catch {
+    /* fall through */
+  }
+  res.status(403).json({ error: "Cross-origin request refused" });
 }
 
 export function requireActive(req: Request, res: Response, next: NextFunction): void {

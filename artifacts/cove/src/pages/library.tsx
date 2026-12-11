@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
 import { deleteWithUndo, usePendingDeletes } from "@/lib/undo";
 
 type View = "grid" | "list" | "table" | "gallery";
-type Filters = { tags: string[]; category?: string; contentType?: string; domain?: string; health?: string; groupId?: number; collectionId?: number };
+type Filters = { tags: string[]; category?: string; contentType?: string; domain?: string; health?: string; groupId?: string; collectionId?: string };
 const SORT_LABEL: Record<string, string> = { manual: "Your order", recent: "Newest", oldest: "Oldest", title: "A to Z", most_visited: "Most visited", last_visited: "Recently opened", least_recent_visit: "Longest unopened" };
 const ACTIVITY_ICON: Record<string, string> = { added: "lucide:plus", visited: "lucide:mouse-pointer-click", updated: "lucide:pencil", deleted: "lucide:trash-2", imported: "lucide:arrow-down-to-line", restored: "lucide:history", health: "lucide:heart-pulse", collection: "lucide:layers", enriched: "lucide:sparkles" };
 
@@ -108,10 +108,10 @@ export default function LibraryPage() {
   const [sort, setSort] = useState<DialSort>("recent");
   const [view, setView] = useState<View>(() => (localStorage.getItem("cove.libraryView") as View) || "grid");
   const [limit, setLimit] = useState(60);
-  const [sel, setSel] = useState<Set<number>>(new Set());
-  const [drawer, setDrawer] = useState<number | null>(null);
-  const [moveIds, setMoveIds] = useState<number[] | null>(null);
-  const [col, setCol] = useState<{ ids: number[]; remove?: boolean } | null>(null);
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const [drawer, setDrawer] = useState<string | null>(null);
+  const [moveIds, setMoveIds] = useState<string[] | null>(null);
+  const [col, setCol] = useState<{ ids: string[]; remove?: boolean } | null>(null);
   const [tagDlg, setTagDlg] = useState<"add" | "remove" | null>(null);
   const [tagsOpen, setTagsOpen] = useState(false);
   const deleting = usePendingDeletes();
@@ -138,7 +138,7 @@ export default function LibraryPage() {
     ...(f.groupId ? [{ label: facets.data?.groups.find((g) => g.value === String(f.groupId))?.label ?? "Group", clear: () => pick("groupId", undefined) }] : []),
     ...(f.collectionId ? [{ label: facets.data?.collections.find((g) => g.value === String(f.collectionId))?.label ?? "Collection", clear: () => pick("collectionId", undefined) }] : []),
   ];
-  const toggleSel = (id: number) => setSel((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  const toggleSel = (id: string) => setSel((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
   const ids = [...sel];
   const run = (action: "recheck_health" | "re_enrich" | "delete" | "add_tags" | "remove_tags" | "pin", tags?: string[]) =>
     bulk.mutate({ data: { ids, action, tags } }, {
@@ -158,8 +158,8 @@ export default function LibraryPage() {
       <FacetSection title="Categories" items={facets.data?.categories} active={(v) => f.category === v} onPick={(v) => pick("category", v)} />
       <FacetSection title="Tags" items={facets.data?.tags} active={(v) => f.tags.includes(v)} onPick={toggleTag} max={10} />
       <FacetSection title="Health" items={facets.data?.health} active={(v) => f.health === v} onPick={(v) => pick("health", v)} labelFor={(x) => HEALTH_META[x.value]?.label ?? x.value} />
-      <FacetSection title="Groups" items={facets.data?.groups} active={(v) => String(f.groupId) === v} onPick={(v) => pick("groupId", Number(v))} />
-      <FacetSection title="Collections" items={facets.data?.collections} active={(v) => String(f.collectionId) === v} onPick={(v) => pick("collectionId", Number(v))} />
+      <FacetSection title="Groups" items={facets.data?.groups} active={(v) => String(f.groupId) === v} onPick={(v) => pick("groupId", v)} />
+      <FacetSection title="Collections" items={facets.data?.collections} active={(v) => String(f.collectionId) === v} onPick={(v) => pick("collectionId", v)} />
       <FacetSection title="Sites" items={facets.data?.domains} active={(v) => f.domain === v} onPick={(v) => pick("domain", v)} />
       {facets.isLoading && <RowSkeletons n={5} />}
     </div>
@@ -285,7 +285,7 @@ export default function LibraryPage() {
   );
 }
 
-function LibraryView({ view, dials, sel, onToggle, onOpen, onDetail }: { view: View; dials: Dial[]; sel: Set<number>; onToggle: (id: number) => void; onOpen: (d: Dial) => void; onDetail: (id: number) => void }) {
+function LibraryView({ view, dials, sel, onToggle, onOpen, onDetail }: { view: View; dials: Dial[]; sel: Set<string>; onToggle: (id: string) => void; onOpen: (d: Dial) => void; onDetail: (id: string) => void }) {
   const check = (d: Dial, cls?: string) => (
     <Checkbox checked={sel.has(d.id)} onCheckedChange={() => onToggle(d.id)} onClick={(e) => e.stopPropagation()} className={cn("bg-card/80", cls)} aria-label={`Select ${d.title}`} data-testid={`check-dial-${d.id}`} />
   );
