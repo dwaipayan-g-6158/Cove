@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@iconify/react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useQueryClient } from "@tanstack/react-query";
@@ -270,6 +270,115 @@ function HealthHint() {
   );
 }
 
+// Group pill strip helpers:
+// - the vertical mouse wheel scrolls it sideways (only while it can still
+//   scroll that way, so the page scrolls normally at either end);
+// - tracks whether there is more to the left/right (edge fades + arrows);
+// - keeps the active pill in view when the group changes;
+// - scrolls along when something is dragged near its left/right edge.
+function usePillStrip<T extends HTMLElement>(activeKey: string | null | undefined, dragging: boolean) {
+  const ref = useRef<T | null>(null);
+  const [edges, setEdges] = useState({ left: false, right: false });
+
+  const measure = useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    const max = el.scrollWidth - el.clientWidth;
+    const left = el.scrollLeft > 1;
+    const right = max > 1 && el.scrollLeft < max - 1;
+    setEdges((p) => (p.left === left && p.right === right ? p : { left, right }));
+  }, []);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      const max = el.scrollWidth - el.clientWidth;
+      if (max <= 0) return;
+      const step = e.deltaMode === 1 ? e.deltaY * 32 : e.deltaY;
+      if ((el.scrollLeft <= 0 && step < 0) || (el.scrollLeft >= max - 1 && step > 0)) return;
+      e.preventDefault();
+      el.scrollLeft += step;
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    el.addEventListener("scroll", measure, { passive: true });
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    for (const c of Array.from(el.children)) ro.observe(c);
+    const mo = new MutationObserver(measure);
+    mo.observe(el, { childList: true, subtree: true });
+    measure();
+    return () => {
+      el.removeEventListener("wheel", onWheel);
+      el.removeEventListener("scroll", measure);
+      ro.disconnect();
+      mo.disconnect();
+    };
+  });
+
+  // Keep the active pill fully visible (horizontal only, never scrolls the page).
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !activeKey) return;
+    const id = requestAnimationFrame(() => {
+      const pill = el.querySelector<HTMLElement>('[role="tab"][data-active="true"]');
+      if (!pill) return;
+      const s = el.getBoundingClientRect();
+      const r = pill.getBoundingClientRect();
+      const pad = 40;
+      if (r.left < s.left + pad) el.scrollBy({ left: r.left - s.left - pad, behavior: "smooth" });
+      else if (r.right > s.right - pad) el.scrollBy({ left: r.right - s.right + pad, behavior: "smooth" });
+    });
+    return () => cancelAnimationFrame(id);
+  }, [activeKey]);
+
+  // Edge auto-scroll while dragging a pill/tile (dnd-kit) or a link from outside.
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let x = 0, y = 0, raf = 0, on = false;
+    const zone = 56;
+    const tick = () => {
+      raf = 0;
+      if (!on) return;
+      const r = el.getBoundingClientRect();
+      if (y >= r.top - 12 && y <= r.bottom + 12) {
+        let v = 0;
+        if (x < r.left + zone) v = -Math.ceil(((r.left + zone - x) / zone) * 14);
+        else if (x > r.right - zone) v = Math.ceil(((x - (r.right - zone)) / zone) * 14);
+        if (v) el.scrollLeft += v;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    const move = (e: PointerEvent | DragEvent) => {
+      x = e.clientX; y = e.clientY;
+      if (e.type === "dragover") on = true;
+      if (on && !raf) raf = requestAnimationFrame(tick);
+    };
+    const stop = () => { if (!dragging) on = false; };
+    on = dragging;
+    window.addEventListener("pointermove", move, { passive: true });
+    window.addEventListener("dragover", move, { passive: true });
+    window.addEventListener("dragend", stop);
+    window.addEventListener("drop", stop);
+    return () => {
+      on = false;
+      if (raf) cancelAnimationFrame(raf);
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("dragover", move);
+      window.removeEventListener("dragend", stop);
+      window.removeEventListener("drop", stop);
+    };
+  }, [dragging]);
+
+  const nudge = (dir: -1 | 1) => {
+    const el = ref.current;
+    if (el) el.scrollBy({ left: dir * Math.max(160, el.clientWidth * 0.6), behavior: "smooth" });
+  };
+  return { ref, edges, nudge };
+}
+
 export default function HomePage() {
   const qc = useQueryClient();
   const { settings } = useAppearance();
@@ -337,6 +446,7 @@ export default function HomePage() {
   const clearSel = () => { setSelecting(false); setSelected(new Set()); };
 
   const [dragKind, setDragKind] = useState<"tile" | "group" | null>(null);
+  const pills = usePillStrip<HTMLDivElement>(active?.id, dragKind !== null);
   // Tiles can be dropped on a group tab (pointer inside the tab) or among other tiles; tabs only reorder among tabs.
   const collision: CollisionDetection = (args) => {
     const isTile = typeof args.active.id === "number";
@@ -580,7 +690,10 @@ export default function HomePage() {
         </div>
       ) : (
         <div className="mb-6 flex items-center gap-3">
-          <div className="scroll-thin -my-1 flex min-w-0 items-center gap-1.5 overflow-x-auto py-1">
+          <div className="group/pills relative flex min-w-0 items-center">
+          {pills.edges.left && <button type="button" tabIndex={-1} aria-label="Scroll groups left" onClick={() => pills.nudge(-1)} className="absolute left-0 top-1/2 z-20 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full border bg-background/90 text-muted-foreground opacity-0 shadow-sm transition hover:text-foreground group-hover/pills:opacity-100" data-testid="button-pills-left"><Icon icon="lucide:chevron-left" className="h-4 w-4" /></button>}
+          {pills.edges.right && <button type="button" tabIndex={-1} aria-label="Scroll groups right" onClick={() => pills.nudge(1)} className="absolute right-0 top-1/2 z-20 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full border bg-background/90 text-muted-foreground opacity-0 shadow-sm transition hover:text-foreground group-hover/pills:opacity-100" data-testid="button-pills-right"><Icon icon="lucide:chevron-right" className="h-4 w-4" /></button>}
+          <div ref={pills.ref} className={cn("scroll-none -my-1 flex min-w-0 items-center gap-1.5 overflow-x-auto py-1", pills.edges.left && pills.edges.right ? "fade-x-both" : pills.edges.left ? "fade-x-left" : pills.edges.right ? "fade-x-right" : "")} data-testid="pill-strip">
             <div role="tablist" aria-label="Groups" className="contents">
               <SortableContext items={visibleGroups.map((g) => `g-${g.id}`)} strategy={dragKind === "tile" ? () => null : horizontalListSortingStrategy}>
                 {visibleGroups.map((g) => <GroupTab key={g.id} g={g} active={g.id === active?.id} onSelect={() => selectGroup(g.id)} onMenu={groupMenu(g)} />)}
@@ -595,6 +708,7 @@ export default function HomePage() {
             <button onClick={() => setGroupDlg({ open: true, group: null })} className="flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-[13px] text-muted-foreground hover:bg-muted hover:text-foreground" data-testid="button-new-group">
               <Icon icon="lucide:plus" className="h-3.5 w-3.5" />Group
             </button>
+          </div>
           </div>
           <HealthHint />
         </div>
