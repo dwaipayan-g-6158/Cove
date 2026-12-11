@@ -115,7 +115,10 @@ export function CatalystSignIn() {
     const done = async () => {
       clearBounceGuard("signin");
       await qc.invalidateQueries({ queryKey: getGetMeQueryKey() });
-      window.location.assign("/home");
+      // Return to where sign-in was asked from (e.g. the desktop Spotlight window), same-origin paths only.
+      const next = new URLSearchParams(window.location.search).get("next");
+      const safe = next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\");
+      window.location.assign(safe ? next : "/home");
     };
 
     const poll = async () => {

@@ -118,7 +118,7 @@ function Welcome() {
 function SpotlightRoute() {
   return (
     <>
-      <AuthShow when="signed-out"><Redirect to="/sign-in" /></AuthShow>
+      <AuthShow when="signed-out"><Redirect to="/sign-in?next=/spotlight" /></AuthShow>
       <AuthShow when="signed-in"><SpotlightPage /></AuthShow>
     </>
   );
