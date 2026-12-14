@@ -4,6 +4,7 @@ import { Store, appFor, apiTokens, sessions, users, type User } from "@workspace
 import { sha256 } from "../lib/crypto";
 import { logger } from "../lib/logger";
 import { isAllowedEmail } from "../lib/access";
+import { configuredHosts } from "../lib/catalyst-identity";
 
 export type { User };
 
@@ -146,8 +147,9 @@ export function sameOrigin(req: Request, res: Response, next: NextFunction): voi
   const origin = req.headers.origin;
   if (!origin) return next();
   try {
-    const allowed = (process.env.APP_HOST ?? req.headers.host ?? "").toLowerCase();
-    if (new URL(origin).host.toLowerCase() === allowed) return next();
+    const configured = configuredHosts();
+    const allowed = configured.length ? configured : [(req.headers.host ?? "").toLowerCase().replace(/:443$/, "")];
+    if (allowed.includes(new URL(origin).host.toLowerCase())) return next();
   } catch {
     /* fall through */
   }

@@ -53,6 +53,25 @@ type CurrentUser = {
 
 const CURRENT_USER_PATH = (projectId: string) => `/baas/v1/project/${projectId}/project-user/current`;
 
+/**
+ * Hosts this app is served on, from CONFIGURATION only: APP_HOST first, then APP_ALT_HOSTS (comma-separated).
+ * AppSail answers on both its custom host and its "<name>-<zaid>.*" host; Zoho cookies are per host, so the
+ * identity read must go to the host the browser actually used, but only if it is one we configured.
+ */
+export function configuredHosts(): string[] {
+  const list = [process.env["APP_HOST"] ?? "", ...(process.env["APP_ALT_HOSTS"] ?? "").split(",")]
+    .map((h) => h.trim().toLowerCase().replace(/:443$/, ""))
+    .filter(Boolean);
+  return [...new Set(list)];
+}
+
+/** The request's own host if configured, else APP_HOST. Never an unconfigured, caller-chosen host. */
+export function identityHostFor(requestHost: string | undefined): string | undefined {
+  const hosts = configuredHosts();
+  const h = (requestHost ?? "").trim().toLowerCase().replace(/:443$/, "");
+  return hosts.includes(h) ? h : hosts[0];
+}
+
 /** The Catalyst user on this request, or null when it carries no usable Catalyst session. */
 export async function catalystIdentity(req: CatalystRequestLike): Promise<CatalystIdentity | null> {
   const header = (name: string): string => {
@@ -69,7 +88,7 @@ export async function catalystIdentity(req: CatalystRequestLike): Promise<Cataly
   // x-zc-project-domain is not client-settable but is not a resolvable name either: fetch failed with
   // cause.code ENOTFOUND on every attempt until this was the real hostname. [MEASURED 2026-11-11]
   // (An early "AppSail cannot reach its own public host (hairpin)" theory was wrong: that was the ENOTFOUND.)
-  const host = process.env["APP_HOST"];
+  const host = identityHostFor(header("host"));
   if (!projectId || !host) { logRefusal("no-project"); return null; }
 
   try {

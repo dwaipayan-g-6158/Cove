@@ -31,6 +31,8 @@ const env = {
   APP_CATALYST_ENV: appSecrets.APP_CATALYST_ENV ?? "Development",
   APP_CATALYST_ZAID: appSecrets.APP_CATALYST_ZAID,
   APP_HOST: host,
+  // Extra hosts the same service answers on (e.g. cove-<zaid>.development.catalystappsail.in), comma-separated.
+  APP_ALT_HOSTS: process.argv.slice(3).map((h) => h.replace(/^https?:\/\//, "").replace(/\/.*$/, "")).join(","),
   APP_USER_ROLE_ID: appSecrets.APP_USER_ROLE_ID,
   APP_FORCE_SECURE_COOKIES: "1",
   APP_STRATUS_BUCKET: appSecrets.APP_STRATUS_BUCKET,
@@ -53,6 +55,7 @@ const env = {
 for (const k of ["BROWSER_WS_ENDPOINT", "QUICKML_ENDPOINT_KEY", "QUICKML_LLM_URL", "APP_CACHE_SEGMENT_ID", "COVE_CRON_SECRET"]) if (!env[k]) delete env[k];
 for (const k of Object.keys(env)) if (k.startsWith("X_ZOHO_") || k.includes("CATALYST_PROJECT_ID") && !k.startsWith("APP_")) throw new Error(`reserved key ${k}`);
 if (!host) delete env.APP_HOST;
+if (!env.APP_ALT_HOSTS) delete env.APP_ALT_HOSTS;
 
 const config = {
   command: "node index.mjs",
