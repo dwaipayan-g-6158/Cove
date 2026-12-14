@@ -35,7 +35,7 @@ import { NewWorkspaceDialog } from "@/components/workspace-switcher";
 const SECTIONS = [
   ["appearance", "Appearance", "lucide:palette"], ["layout", "Layout", "lucide:layout-grid"], ["workspaces", "Workspaces", "lucide:layers-2"], ["spotlight", "Spotlight & desktop", "lucide:command"], ["search", "Search", "lucide:search"],
   ["device", "This device", "lucide:monitor-smartphone"], ["ai", "AI", "lucide:sparkles"], ["focus", "Focus mode", "lucide:target"],
-  ["tokens", "Extension & tokens", "lucide:puzzle"], ["invites", "Invites", "lucide:mail-plus"], ["account", "Account", "lucide:user-round"],
+  ["tokens", "Extension & tokens", "lucide:puzzle"], ["account", "Account", "lucide:user-round"],
 ] as const;
 const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -436,47 +436,6 @@ function TokensSection() {
         </div>
       )}
       <Confirm open={rev !== null} onOpenChange={(o) => !o && setRev(null)} title="Revoke this token?" body="Anything using it will stop syncing." confirmLabel="Revoke" onConfirm={() => rev && revoke.mutate({ id: rev }, { onSuccess: () => { toast.success("Token revoked"); qc.invalidateQueries({ queryKey: getListApiTokensQueryKey() }); } })} />
-    </Section>
-  );
-}
-
-function InvitesSection() {
-  const qc = useQueryClient();
-  const list = useListInvites();
-  const create = useCreateInvite();
-  const revoke = useRevokeInvite();
-  const [email, setEmail] = useState("");
-  const [note, setNote] = useState("");
-  const [days, setDays] = useState("14");
-  const link = (code: string) => `${window.location.origin}${BASE}/invite/${code}`;
-  const tone: Record<string, string> = { pending: "bg-primary/12 text-primary", used: "bg-kelp/12 text-kelp", expired: "bg-muted text-muted-foreground", revoked: "bg-destructive/10 text-destructive" };
-  return (
-    <Section id="invites" title="Invites" sub="Anyone with a @zohocorp.com address can join Cove. An invite just sends them the sign-up email for you.">
-      <div className="grid gap-2 sm:grid-cols-[1fr_1fr_120px_auto]">
-        <Input value={email} onChange={(e) => setEmail(e.target.value)} type="email" required placeholder="name@zohocorp.com" data-testid="input-invite-email" />
-        <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note (optional)" data-testid="input-invite-note" />
-        <Select value={days} onValueChange={setDays}><SelectTrigger aria-label="Invite expiry" data-testid="select-invite-expiry"><SelectValue /></SelectTrigger><SelectContent>{["1", "7", "14", "30", "90", "365"].map((d) => <SelectItem key={d} value={d}>{d} day{d === "1" ? "" : "s"}</SelectItem>)}</SelectContent></Select>
-        <Button onClick={() => create.mutate({ data: { email: email.trim() || undefined, note: note.trim() || undefined, expiresInDays: Number(days) } }, {
-          onSuccess: () => { toast.success("Invite sent. They'll get an email to set a password."); setEmail(""); setNote(""); qc.invalidateQueries({ queryKey: getListInvitesQueryKey() }); },
-          onError: (e) => toast.error(errMessage(e)),
-        })} disabled={create.isPending || !(/^[^\s@]+@zohocorp\.com$/i.test(email.trim()) || email.trim().toLowerCase() === "dwaipayan.g@zohotest.com")} data-testid="button-create-invite"><Icon icon="lucide:mail-plus" />Invite</Button>
-      </div>
-      {list.isLoading ? <RowSkeletons n={2} /> : (
-        <div className="divide-y rounded-2xl border">
-          {list.data?.length === 0 && <div className="p-4 text-sm text-muted-foreground">No invites sent yet.</div>}
-          {list.data?.map((i) => (
-            <div key={i.id} className="flex flex-wrap items-center gap-3 p-3 text-sm" data-testid={`row-invite-${i.id}`}>
-              <span className="font-mono text-xs">{i.code}</span>
-              <Pill className={tone[i.status]}>{i.status}</Pill>
-              <span className="min-w-0 flex-1 truncate text-muted-foreground">{i.usedByEmail ? `joined as ${i.usedByEmail}` : [i.email, i.note].filter(Boolean).join(" · ")}{i.expiresAt && i.status === "pending" ? ` · expires ${ago(i.expiresAt)}` : ""}</span>
-              {i.status === "pending" && <>
-                <Button size="sm" variant="outline" onClick={() => { copyText(link(i.code)); toast.success("Invite link copied"); }} data-testid={`button-copy-invite-${i.id}`}><Icon icon="lucide:copy" />Copy link</Button>
-                <Button size="sm" variant="ghost" className="text-destructive" onClick={() => revoke.mutate({ id: i.id }, { onSuccess: () => { toast.success("Invite revoked"); qc.invalidateQueries({ queryKey: getListInvitesQueryKey() }); } })} data-testid={`button-revoke-invite-${i.id}`}>Revoke</Button>
-              </>}
-            </div>
-          ))}
-        </div>
-      )}
     </Section>
   );
 }
@@ -1002,7 +961,7 @@ export default function SettingsPage() {
         <AiSection s={s} />
         <FocusSection s={s} save={save} />
         <TokensSection />
-        <InvitesSection />
+
         <AccountSection />
       </div>
     </div>

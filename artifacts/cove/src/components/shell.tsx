@@ -101,7 +101,6 @@ function AccountMenu({ compact }: { compact?: boolean }) {
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => setLoc("/settings")} data-testid="menu-settings"><Icon icon="lucide:settings-2" />Settings</DropdownMenuItem>
-        <DropdownMenuItem onClick={() => setLoc("/settings#invites")} data-testid="menu-invites"><Icon icon="lucide:mail-plus" />Invite someone</DropdownMenuItem>
         {me?.isSuperadmin && (
           <>
             <DropdownMenuItem onClick={() => setLoc("/vault")} data-testid="menu-vault"><Icon icon="lucide:vault" />Vault</DropdownMenuItem>

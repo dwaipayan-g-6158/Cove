@@ -31,7 +31,7 @@ export function LandingPage() {
       </header>
       <section className="relative z-10 mx-auto max-w-6xl px-6 pb-24 pt-[12vh]">
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: [0.2, 0.8, 0.2, 1] }} className="max-w-3xl">
-          <div className="eyebrow mb-5 !text-foreground/70">Private · invite only</div>
+          <div className="eyebrow mb-5 !text-foreground/70">Private · for Zoho</div>
           <h1 className="font-display text-5xl font-semibold leading-[1.02] md:text-7xl">A quiet harbor for <span className="font-serif-i font-normal text-primary">everything</span> you've saved.</h1>
           <p className="mt-6 max-w-xl text-lg text-foreground/75">Cove is a speed dial you'll want to look at, a launcher that finds any link in a keystroke, and a library that tags, checks and resurfaces your links on its own.</p>
           <div className="mt-9 flex flex-wrap gap-3">
