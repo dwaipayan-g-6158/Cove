@@ -10,7 +10,6 @@ servers:
 tags:
   - name: health
   - name: me
-  - name: invites
   - name: groups
   - name: dials
   - name: search
@@ -47,83 +46,13 @@ paths:
     get:
       operationId: getMe
       tags: [me]
-      summary: Current user, activation (invite) state and role
+      summary: Current user, activation state and role
       responses:
         "200":
           description: Current user
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Me" }
-  /me/activate:
-    post:
-      operationId: activateMe
-      tags: [me]
-      summary: Redeem an invite code to activate the signed-in account
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/InviteRedeemInput" }
-      responses:
-        "200":
-          description: Activated
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Me" }
-        "400":
-          description: Invalid code
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/ErrorResponse" }
-
-  # ---------------------------------------------------------------- invites
-  /invites:
-    get:
-      operationId: listInvites
-      tags: [invites]
-      responses:
-        "200":
-          description: Invites created by the current user
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: "#/components/schemas/Invite" }
-    post:
-      operationId: createInvite
-      tags: [invites]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: "#/components/schemas/InviteInput" }
-      responses:
-        "201":
-          description: Created
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/Invite" }
-  /invites/{id}:
-    delete:
-      operationId: revokeInvite
-      tags: [invites]
-      parameters:
-        - { name: id, in: path, required: true, schema: { type: string, pattern: "^[0-9]{1,20}$" } }
-      responses:
-        "204": { description: Revoked }
-  /invites/check/{code}:
-    get:
-      operationId: checkInvite
-      tags: [invites]
-      summary: Public check whether an invite code is valid
-      parameters:
-        - { name: code, in: path, required: true, schema: { type: string } }
-      responses:
-        "200":
-          description: Invite check
-          content:
-            application/json:
-              schema: { $ref: "#/components/schemas/InviteCheck" }
 
   # ---------------------------------------------------------------- groups
   /groups:
@@ -1423,7 +1352,7 @@ components:
       properties:
         ok: { type: boolean }
 
-    # ---------- me / invites
+    # ---------- me
     Me:
       type: object
       required: [id, email, name, imageUrl, activated, isSuperadmin, createdAt]
@@ -1434,44 +1363,11 @@ components:
         imageUrl: { type: ["string", "null"] }
         activated:
           type: boolean
-          description: False until an invite code is redeemed (invite-only)
+          description: True once signed in with an allowed Zoho company address
         isSuperadmin:
           type: boolean
           description: Only true for the hidden platform superadmin. Never show any hint of this to other users.
         createdAt: { type: string, format: date-time }
-    InviteRedeemInput:
-      type: object
-      required: [code]
-      properties:
-        code: { type: string, minLength: 4 }
-    Invite:
-      type: object
-      required: [id, code, email, note, createdAt, expiresAt, usedAt, usedByEmail, status]
-      properties:
-        id: { type: string, pattern: "^[0-9]{1,20}$" }
-        code: { type: string }
-        email: { type: ["string", "null"] }
-        note: { type: ["string", "null"] }
-        createdAt: { type: string, format: date-time }
-        expiresAt: { type: ["string", "null"], format: date-time }
-        usedAt: { type: ["string", "null"], format: date-time }
-        usedByEmail: { type: ["string", "null"] }
-        status:
-          type: string
-          enum: [pending, used, expired, revoked]
-    InviteInput:
-      type: object
-      properties:
-        email: { type: string }
-        note: { type: string }
-        expiresInDays: { type: integer, minimum: 1, maximum: 365 }
-    InviteCheck:
-      type: object
-      required: [valid, reason, inviterName]
-      properties:
-        valid: { type: boolean }
-        reason: { type: ["string", "null"] }
-        inviterName: { type: ["string", "null"] }
 
     # ---------- groups
     Group:
@@ -2657,7 +2553,7 @@ components:
         lastSeenAt: { type: ["string", "null"], format: date-time }
     VaultOverview:
       type: object
-      required: [totalUsers, activeUsers, totalDials, totalGroups, pendingInvites, recentUsers]
+      required: [totalUsers, activeUsers, totalDials, totalGroups, recentUsers]
       properties:
         totalUsers: { type: integer }
         activeUsers:
@@ -2665,7 +2561,6 @@ components:
           description: Seen in the last 7 days
         totalDials: { type: integer }
         totalGroups: { type: integer }
-        pendingInvites: { type: integer }
         recentUsers:
           type: array
           items: { $ref: "#/components/schemas/VaultUser" }

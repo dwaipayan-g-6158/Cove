@@ -5,8 +5,8 @@ import { toast } from "sonner";
 import { useAccount, useSignOut } from "@/lib/auth";
 import {
   useUpdateSettings, getGetSettingsQueryKey, useSetAiKey, useDeleteAiKey, useTestAiKey, useListFocusCategories, useGetFocusBlocklist,
-  getGetFocusBlocklistQueryKey, useListApiTokens, getListApiTokensQueryKey, useCreateApiToken, useRevokeApiToken, useListInvites,
-  getListInvitesQueryKey, useCreateInvite, useRevokeInvite, useListGroups, useUpdateWorkspace, useDeleteWorkspace, getListWorkspacesQueryKey,
+  getGetFocusBlocklistQueryKey, useListApiTokens, getListApiTokensQueryKey, useCreateApiToken, useRevokeApiToken,
+  useListGroups, useUpdateWorkspace, useDeleteWorkspace, getListWorkspacesQueryKey,
   type Settings, type SettingsUpdate, type Workspace, type WorkspaceList, type WorkspaceUpdate,
   useGetSearchStatus, useListBlockedDomains, getListBlockedDomainsQueryKey, unblockSearchDomain, clearSearchHistory,
   useRefreshDialLayouts,

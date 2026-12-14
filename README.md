@@ -1,6 +1,6 @@
 # Cove
 
-Cove is a private, invite-only bookmark home in the spirit of Speed Dial 2: a visual speed dial, a searchable Library, a Spotlight launcher, AI chat over your own links, plus a Windows/macOS desktop app and a Chrome extension.
+Cove is a private bookmark home for Zoho (free for @zohocorp.com addresses) in the spirit of Speed Dial 2: a visual speed dial, a searchable Library, a Spotlight launcher, AI chat over your own links, plus a Windows/macOS desktop app and a Chrome extension.
 
 ## Run & Operate
 
@@ -18,7 +18,7 @@ Cove is a private, invite-only bookmark home in the spirit of Speed Dial 2: a vi
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate React Query hooks + Zod from `lib/api-spec/openapi.yaml` (run after every contract change).
 - `pnpm --filter @workspace/db run push` — push Drizzle schema (dev only).
 - Env/secrets: `DATABASE_URL`, `CLERK_SECRET_KEY`, `CLERK_PUBLISHABLE_KEY`, `VITE_CLERK_PUBLISHABLE_KEY`, `SESSION_SECRET`, `API_PORT`, `WEB_PORT`, optional `STORAGE_DIR` (local thumbnail folder, default `.data/storage`).
-  - `COVE_SUPERADMIN_EMAILS` — comma-separated verified emails that get the hidden, view-only `/vault` (every view is audit-logged) and bypass invites.
+  - `COVE_SUPERADMIN_EMAILS` — comma-separated verified emails that get the hidden, view-only `/vault` (every view is audit-logged).
   - `CHROMIUM_PATH` — optional; otherwise Chrome/Edge (Windows) or `chromium` on PATH is used for page screenshots.
 
 ## Stack
@@ -66,7 +66,7 @@ Cove is a private, invite-only bookmark home in the spirit of Speed Dial 2: a vi
 
 - Owner: Giri (Principal Enterprise Architect). Look: calm, minimal, Raycast/Arc feel. Use shadcn, Iconify, Google Fonts.
 - Requesty was removed on request (2026-11-28): no Requesty tagging or chat provider. Don't re-add it.
-- Invite-only; libraries are private. Superadmin is view-only and every access is logged.
+- Open to @zohocorp.com addresses (plus the dwaipayan.g@zohotest.com test account), no invites; libraries are private. Superadmin is view-only and every access is logged.
 - Final hosting: Zoho Catalyst (AppSail for the Node API); build and validate locally first. Mobile is phase 2; widgets deferred.
 
 ## Hosting URLs

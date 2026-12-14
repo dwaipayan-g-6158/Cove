@@ -39,14 +39,13 @@ export function VaultPage() {
       <PageHeader eyebrow="Platform" title="Vault" sub="View-only overview of the platform. Every look inside a library is recorded." />
       <VaultNav />
       {ov.isError ? <ErrorState onRetry={() => ov.refetch()} /> : (
-        <div className="mb-8 grid grid-cols-2 gap-3 md:grid-cols-5">
+        <div className="mb-8 grid grid-cols-2 gap-3 md:grid-cols-4">
           {ov.data ? (<>
             <StatCard label="Users" value={ov.data.totalUsers} icon="lucide:users" />
             <StatCard label="Active 7d" value={ov.data.activeUsers} icon="lucide:activity" tone="text-kelp" />
             <StatCard label="Links" value={ov.data.totalDials} icon="lucide:link" />
             <StatCard label="Groups" value={ov.data.totalGroups} icon="lucide:folder" />
-            <StatCard label="Pending invites" value={ov.data.pendingInvites} icon="lucide:mail" tone="text-dawn" />
-          </>) : Array.from({ length: 5 }).map((_, i) => <div key={i} className="shimmer h-[86px] rounded-2xl bg-muted" />)}
+          </>) : Array.from({ length: 4 }).map((_, i) => <div key={i} className="shimmer h-[86px] rounded-2xl bg-muted" />)}
         </div>
       )}
       <div className="mb-3 flex items-center justify-between gap-4">

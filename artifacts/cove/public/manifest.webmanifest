@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Cove",
   "short_name": "Cove",
-  "description": "A private, invite-only bookmark home with a visual speed dial, library and Spotlight launcher.",
+  "description": "A private bookmark home for Zoho with a visual speed dial, library and Spotlight launcher.",
   "start_url": "/home",
   "scope": "/",
   "display": "standalone",

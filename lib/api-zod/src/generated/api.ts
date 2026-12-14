@@ -17,105 +17,16 @@ export const HealthCheckResponse = zod.object({
 
 
 /**
- * @summary Current user, activation (invite) state and role
+ * @summary Current user, activation state and role
  */
 export const GetMeResponse = zod.object({
   "id": zod.string(),
   "email": zod.string(),
   "name": zod.string().nullable(),
   "imageUrl": zod.string().nullable(),
-  "activated": zod.boolean().describe('False until an invite code is redeemed (invite-only)'),
+  "activated": zod.boolean().describe('True once signed in with an allowed Zoho company address'),
   "isSuperadmin": zod.boolean().describe('Only true for the hidden platform superadmin. Never show any hint of this to other users.'),
   "createdAt": zod.coerce.date()
-})
-
-
-/**
- * @summary Redeem an invite code to activate the signed-in account
- */
-export const activateMeBodyCodeMin = 4;
-
-
-
-export const ActivateMeBody = zod.object({
-  "code": zod.string().min(activateMeBodyCodeMin)
-})
-
-export const ActivateMeResponse = zod.object({
-  "id": zod.string(),
-  "email": zod.string(),
-  "name": zod.string().nullable(),
-  "imageUrl": zod.string().nullable(),
-  "activated": zod.boolean().describe('False until an invite code is redeemed (invite-only)'),
-  "isSuperadmin": zod.boolean().describe('Only true for the hidden platform superadmin. Never show any hint of this to other users.'),
-  "createdAt": zod.coerce.date()
-})
-
-
-export const listInvitesResponseIdRegExp = new RegExp('^[0-9]{1,20}$');
-
-
-export const ListInvitesResponseItem = zod.object({
-  "id": zod.string().regex(listInvitesResponseIdRegExp),
-  "code": zod.string(),
-  "email": zod.string().nullable(),
-  "note": zod.string().nullable(),
-  "createdAt": zod.coerce.date(),
-  "expiresAt": zod.coerce.date().nullable(),
-  "usedAt": zod.coerce.date().nullable(),
-  "usedByEmail": zod.string().nullable(),
-  "status": zod.enum(['pending', 'used', 'expired', 'revoked'])
-})
-export const ListInvitesResponse = zod.array(ListInvitesResponseItem)
-
-
-export const createInviteBodyExpiresInDaysMax = 365;
-
-
-
-export const CreateInviteBody = zod.object({
-  "email": zod.string().optional(),
-  "note": zod.string().optional(),
-  "expiresInDays": zod.int().min(1).max(createInviteBodyExpiresInDaysMax).optional()
-})
-
-export const createInviteResponseIdRegExp = new RegExp('^[0-9]{1,20}$');
-
-
-export const CreateInviteResponse = zod.object({
-  "id": zod.string().regex(createInviteResponseIdRegExp),
-  "code": zod.string(),
-  "email": zod.string().nullable(),
-  "note": zod.string().nullable(),
-  "createdAt": zod.coerce.date(),
-  "expiresAt": zod.coerce.date().nullable(),
-  "usedAt": zod.coerce.date().nullable(),
-  "usedByEmail": zod.string().nullable(),
-  "status": zod.enum(['pending', 'used', 'expired', 'revoked'])
-})
-
-
-export const revokeInvitePathIdRegExp = new RegExp('^[0-9]{1,20}$');
-
-
-export const RevokeInviteParams = zod.object({
-  "id": zod.coerce.string().regex(revokeInvitePathIdRegExp)
-})
-
-export const RevokeInviteResponse = zod.void()
-
-
-/**
- * @summary Public check whether an invite code is valid
- */
-export const CheckInviteParams = zod.object({
-  "code": zod.coerce.string()
-})
-
-export const CheckInviteResponse = zod.object({
-  "valid": zod.boolean(),
-  "reason": zod.string().nullable(),
-  "inviterName": zod.string().nullable()
 })
 
 
@@ -3097,7 +3008,6 @@ export const GetVaultOverviewResponse = zod.object({
   "activeUsers": zod.int().describe('Seen in the last 7 days'),
   "totalDials": zod.int(),
   "totalGroups": zod.int(),
-  "pendingInvites": zod.int(),
   "recentUsers": zod.array(zod.object({
   "id": zod.string(),
   "email": zod.string(),

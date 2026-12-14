@@ -2,7 +2,7 @@ import { Router, type IRouter, type NextFunction, type Request, type Response } 
 import healthRouter from "./health";
 import desktopRouter from "./desktop";
 import publicRouter from "./public";
-import { authRouter, catalystStatusRouter, invitesRouter, meRouter, publicInviteRouter } from "./me";
+import { authRouter, catalystStatusRouter, meRouter, publicJoinRouter } from "./me";
 import vaultRouter from "./vault";
 import groupsRouter from "./groups";
 import workspacesRouter from "./workspaces";
@@ -33,7 +33,7 @@ router.use(internalRouter);
 // (shared groups and thumbnails are public but still read Data Store and Stratus).
 router.use((req: Request, _res: Response, next: NextFunction) => runWithStore(store(req), next));
 router.use(publicRouter);
-router.use(publicInviteRouter);
+router.use(publicJoinRouter);
 router.use(sameOrigin);
 router.use(authRouter);
 
@@ -41,7 +41,6 @@ router.use(authRouter);
 router.use(requireUser);
 router.use(meRouter);
 router.use(vaultRouter);
-router.use(invitesRouter);
 
 // 3. Signed in and activated
 router.use(requireActive);

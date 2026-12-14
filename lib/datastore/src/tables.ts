@@ -6,7 +6,6 @@
 
 export const T = {
   users: "users",
-  invites: "invites",
   apiTokens: "api_tokens",
   adminAudit: "admin_audit_log",
   activity: "activity",

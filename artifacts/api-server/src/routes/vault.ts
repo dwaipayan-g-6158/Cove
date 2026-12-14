@@ -75,16 +75,11 @@ router.get("/vault/overview", async (req, res) => {
   const weekAgo = Date.now() - 7 * 86_400_000;
   const users = await st.select(T.users, ALL);
   const active = users.filter((u) => u.last_seen_at && new Date(String(u.last_seen_at)).getTime() >= weekAgo).length;
-  const now = Date.now();
-  const pending = (await st.select(T.invites, "used_at IS NULL AND revoked_at IS NULL")).filter(
-    (i) => !i.expires_at || new Date(String(i.expires_at)).getTime() > now,
-  ).length;
   res.json({
     totalUsers: users.length,
     activeUsers: active,
     totalDials: await st.count(T.dials, ALL),
     totalGroups: await st.count(T.groups, ALL),
-    pendingInvites: pending,
     recentUsers: await vaultUsers(8),
   });
 });

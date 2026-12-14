@@ -64,7 +64,7 @@ export function catalystSessionRefusal(input: CatalystSessionInput, appUserRoleI
   // A role that cannot be read (empty, blank, missing) cannot be ruled out: refuse. The allowlist (over a denylist) is a design
   // choice [INFERRED]; a real App User's exact role name was read on the probe project [MEASURED 2026-11-13].
   if (!isAppUserIdentity(input.identity, appUserRoleId)) return { status: 403, message: NO_ACCESS };
-  // Invite-only: a valid Zoho identity on its own earns nothing.
+  // A valid Zoho identity on its own earns nothing: a Cove account must exist.
   if (!input.account) return { status: 403, message: NO_ACCESS };
   // Your reserved role must be unreachable through Zoho. Worded exactly like a missing account so it cannot confirm it exists.
   if (isAdminRole(input.membership?.role)) return { status: 403, message: NO_ACCESS };

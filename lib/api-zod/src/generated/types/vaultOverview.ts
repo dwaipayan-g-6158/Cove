@@ -13,6 +13,5 @@ export interface VaultOverview {
   activeUsers: number;
   totalDials: number;
   totalGroups: number;
-  pendingInvites: number;
   recentUsers: VaultUser[];
 }

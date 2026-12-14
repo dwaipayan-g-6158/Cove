@@ -24,62 +24,11 @@ export interface Me {
   name: string | null;
   /** @nullable */
   imageUrl: string | null;
-  /** False until an invite code is redeemed (invite-only) */
+  /** True once signed in with an allowed Zoho company address */
   activated: boolean;
   /** Only true for the hidden platform superadmin. Never show any hint of this to other users. */
   isSuperadmin: boolean;
   createdAt: string;
-}
-
-export interface InviteRedeemInput {
-  /** @minLength 4 */
-  code: string;
-}
-
-export type InviteStatus = typeof InviteStatus[keyof typeof InviteStatus];
-
-
-export const InviteStatus = {
-  pending: 'pending',
-  used: 'used',
-  expired: 'expired',
-  revoked: 'revoked',
-} as const;
-
-export interface Invite {
-  /** @pattern ^[0-9]{1,20}$ */
-  id: string;
-  code: string;
-  /** @nullable */
-  email: string | null;
-  /** @nullable */
-  note: string | null;
-  createdAt: string;
-  /** @nullable */
-  expiresAt: string | null;
-  /** @nullable */
-  usedAt: string | null;
-  /** @nullable */
-  usedByEmail: string | null;
-  status: InviteStatus;
-}
-
-export interface InviteInput {
-  email?: string;
-  note?: string;
-  /**
-     * @minimum 1
-     * @maximum 365
-     */
-  expiresInDays?: number;
-}
-
-export interface InviteCheck {
-  valid: boolean;
-  /** @nullable */
-  reason: string | null;
-  /** @nullable */
-  inviterName: string | null;
 }
 
 export interface Group {
@@ -1485,7 +1434,6 @@ export interface VaultOverview {
   activeUsers: number;
   totalDials: number;
   totalGroups: number;
-  pendingInvites: number;
   recentUsers: VaultUser[];
 }
 

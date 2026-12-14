@@ -66,7 +66,7 @@ async function zohoSignedIn(): Promise<boolean> {
   return ((await res.json()) as { zohoSignedIn?: boolean }).zohoSignedIn === true;
 }
 
-/** "ok" (Cove session minted), "refused" (403: not an invited App User), or "none" (no Zoho session yet). */
+/** "ok" (Cove session minted), "refused" (403: not an allowed App User), or "none" (no Zoho session yet). */
 async function tryExchange(): Promise<"ok" | "refused" | "none"> {
   if (!(await zohoSignedIn())) return "none";
   const res = await fetch("/api/auth/catalyst-session", { method: "POST", credentials: "include" });

@@ -11,22 +11,8 @@ export type User = {
   name: string | null;
   imageUrl: string | null;
   activatedAt: Date | null;
-  invitedBy: string | null;
   profileSyncedAt: Date;
   lastSeenAt: Date | null;
-  createdAt: Date;
-};
-
-export type Invite = {
-  id: string;
-  code: string;
-  createdBy: string;
-  email: string | null;
-  note: string | null;
-  expiresAt: Date | null;
-  usedAt: Date | null;
-  usedBy: string | null;
-  revokedAt: Date | null;
   createdAt: Date;
 };
 
@@ -53,24 +39,8 @@ function toUser(r: Raw): User {
     name: s(r.display_name),
     imageUrl: s(r.image_url),
     activatedAt: d(r.activated_at),
-    invitedBy: s(r.invited_by),
     profileSyncedAt: d(r.profile_synced_at) ?? new Date(0),
     lastSeenAt: d(r.last_seen_at),
-    createdAt: d(r.created_at) ?? new Date(0),
-  };
-}
-
-function toInvite(r: Raw): Invite {
-  return {
-    id: String(r.id),
-    code: String(r.code),
-    createdBy: String(r.created_by),
-    email: s(r.email),
-    note: s(r.note),
-    expiresAt: d(r.expires_at),
-    usedAt: d(r.used_at),
-    usedBy: s(r.used_by),
-    revokedAt: d(r.revoked_at),
     createdAt: d(r.created_at) ?? new Date(0),
   };
 }
@@ -96,7 +66,6 @@ function userCols(p: UserPatch): Raw {
     display_name: p.name,
     image_url: p.imageUrl,
     activated_at: p.activatedAt,
-    invited_by: p.invitedBy,
     profile_synced_at: p.profileSyncedAt,
     last_seen_at: p.lastSeenAt,
   };
@@ -128,40 +97,6 @@ export const users = {
   async update(st: Store, user: User, p: UserPatch): Promise<User> {
     const r = await st.update(T.users, user.rowId, userCols(p));
     return toUser({ ...r, user_key: user.id });
-  },
-};
-
-export const invites = {
-  async byCode(st: Store, code: string): Promise<Invite | null> {
-    const r = await st.first(T.invites, `code = ${q(code)}`);
-    return r ? toInvite(r) : null;
-  },
-  async byEmail(st: Store, email: string): Promise<Invite[]> {
-    const rows = await st.select(T.invites, `email = ${q(email.trim().toLowerCase())}`, "ROWID ASC");
-    return rows.map(toInvite);
-  },
-  async byCreator(st: Store, userKey: string): Promise<Invite[]> {
-    const rows = await st.select(T.invites, `created_by = ${q(userKey)}`, "ROWID DESC");
-    return rows.map(toInvite);
-  },
-  async byIdForCreator(st: Store, inviteId: string, userKey: string): Promise<Invite | null> {
-    const r = await st.first(T.invites, `ROWID = ${id(inviteId)} AND created_by = ${q(userKey)}`);
-    return r ? toInvite(r) : null;
-  },
-  async create(st: Store, v: { code: string; createdBy: string; email: string | null; note: string | null; expiresAt: Date }): Promise<Invite> {
-    const r = await st.insert(T.invites, {
-      code: v.code,
-      created_by: v.createdBy,
-      email: v.email?.toLowerCase() ?? null,
-      note: v.note,
-      expires_at: v.expiresAt,
-      created_at: new Date(),
-    });
-    return toInvite(r);
-  },
-  async update(st: Store, inviteId: string, p: { usedAt?: Date; usedBy?: string; revokedAt?: Date }): Promise<Invite> {
-    const r = await st.update(T.invites, inviteId, { used_at: p.usedAt, used_by: p.usedBy, revoked_at: p.revokedAt });
-    return toInvite(r);
   },
 };
 

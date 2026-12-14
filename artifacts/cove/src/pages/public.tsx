@@ -85,7 +85,7 @@ function AuthFrame({ children }: { children: React.ReactNode }) {
 }
 export { AuthFrame };
 
-/** Signed in with Zoho but not let into Cove: no pending invite for this address, or not a company address. */
+/** Signed in with Zoho but not let into Cove: not an allowed company address. */
 export function WelcomePage() {
   const signOut = useSignOut();
   return (

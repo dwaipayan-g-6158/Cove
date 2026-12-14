@@ -7,34 +7,14 @@ export const usersTable = pgTable("users", {
   emailVerified: boolean("email_verified").notNull().default(false),
   name: text("name"),
   imageUrl: text("image_url"),
-  // Invite-only: null until an invite code is redeemed.
+  // Set on first sign-in with an allowed address.
   activatedAt: timestamp("activated_at", { withTimezone: true }),
-  invitedBy: text("invited_by"),
   profileSyncedAt: timestamp("profile_synced_at", { withTimezone: true }).notNull().defaultNow(),
   lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
 export type User = typeof usersTable.$inferSelect;
-
-export const invitesTable = pgTable(
-  "invites",
-  {
-    id: serial("id").primaryKey(),
-    code: text("code").notNull(),
-    createdBy: text("created_by").notNull(),
-    email: text("email"),
-    note: text("note"),
-    expiresAt: timestamp("expires_at", { withTimezone: true }),
-    usedAt: timestamp("used_at", { withTimezone: true }),
-    usedBy: text("used_by"),
-    revokedAt: timestamp("revoked_at", { withTimezone: true }),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [uniqueIndex("invites_code_idx").on(t.code), index("invites_created_by_idx").on(t.createdBy)],
-);
-
-export type Invite = typeof invitesTable.$inferSelect;
 
 // Personal access tokens for the browser extension and the desktop app.
 export const apiTokensTable = pgTable(

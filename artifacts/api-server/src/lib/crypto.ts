@@ -44,12 +44,6 @@ export function randomString(length: number, alphabet = ALPHABET): string {
   return out;
 }
 
-/** Human-friendly invite code like "COVE-7K3M-QP9X". */
-export function inviteCode(): string {
-  const a = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  return `COVE-${randomString(4, a)}-${randomString(4, a)}`;
-}
-
 export function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16);
   const hash = crypto.scryptSync(password, salt, 32);

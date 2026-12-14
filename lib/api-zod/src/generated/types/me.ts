@@ -13,7 +13,7 @@ export interface Me {
   name: string | null;
   /** @nullable */
   imageUrl: string | null;
-  /** False until an invite code is redeemed (invite-only) */
+  /** True once signed in with an allowed Zoho company address */
   activated: boolean;
   /** Only true for the hidden platform superadmin. Never show any hint of this to other users. */
   isSuperadmin: boolean;
