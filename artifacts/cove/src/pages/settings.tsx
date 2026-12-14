@@ -459,7 +459,7 @@ function InvitesSection() {
         <Button onClick={() => create.mutate({ data: { email: email.trim() || undefined, note: note.trim() || undefined, expiresInDays: Number(days) } }, {
           onSuccess: () => { toast.success("Invite sent. They'll get an email to set a password."); setEmail(""); setNote(""); qc.invalidateQueries({ queryKey: getListInvitesQueryKey() }); },
           onError: (e) => toast.error(errMessage(e)),
-        })} disabled={create.isPending || !(/^[^\s@]+@zohocorp\.com$/i.test(email.trim()) || email.trim().toLowerCase() === "dwaipayan@zohotest.com")} data-testid="button-create-invite"><Icon icon="lucide:mail-plus" />Invite</Button>
+        })} disabled={create.isPending || !(/^[^\s@]+@zohocorp\.com$/i.test(email.trim()) || email.trim().toLowerCase() === "dwaipayan.g@zohotest.com")} data-testid="button-create-invite"><Icon icon="lucide:mail-plus" />Invite</Button>
       </div>
       {list.isLoading ? <RowSkeletons n={2} /> : (
         <div className="divide-y rounded-2xl border">

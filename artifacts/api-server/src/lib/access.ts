@@ -6,7 +6,7 @@
 export const ALLOWED_EMAIL_DOMAINS = ["zohocorp.com"] as const;
 
 /** Individual addresses allowed outside the domain list (dev/prod test account). */
-export const ALLOWED_EMAIL_EXCEPTIONS = ["dwaipayan@zohotest.com"] as const;
+export const ALLOWED_EMAIL_EXCEPTIONS = ["dwaipayan.g@zohotest.com"] as const;
 
 export const DOMAIN_REFUSAL = `Cove only accepts ${ALLOWED_EMAIL_DOMAINS.map((d) => `@${d}`).join(" and ")} email addresses.`;
 

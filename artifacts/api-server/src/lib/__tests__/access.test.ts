@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import { isAllowedEmail, normalizeEmail, pickActivationInvite } from "../access";
 
 describe("access: allowed email domains", () => {
-  it("accepts @zohocorp.com plus the dwaipayan@zohotest.com exception", () => {
+  it("accepts @zohocorp.com plus the dwaipayan.g@zohotest.com exception", () => {
     assert.equal(isAllowedEmail("a.b@zohocorp.com"), true);
-    assert.equal(isAllowedEmail("  Dwaipayan@ZohoTest.com "), true);
-    assert.equal(isAllowedEmail("dwaipayan.g@zohotest.com"), false);
+    assert.equal(isAllowedEmail("  Dwaipayan.G@ZohoTest.com "), true);
+    assert.equal(isAllowedEmail("dwaipayan@zohotest.com"), false);
     assert.equal(isAllowedEmail("other@zohotest.com"), false);
-    assert.equal(isAllowedEmail("dwaipayan@zohotest.com.evil.io"), false);
+    assert.equal(isAllowedEmail("dwaipayan.g@zohotest.com.evil.io"), false);
     assert.equal(isAllowedEmail("a@gmail.com"), false);
     assert.equal(isAllowedEmail("a@zoho.com"), false);
   });
