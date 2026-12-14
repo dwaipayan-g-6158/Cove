@@ -2382,13 +2382,16 @@ components:
         schedule: { $ref: "#/components/schemas/FocusSchedule" }
     AiStatus:
       type: object
-      required: [chatProvider, chatModel, hasChatKey, keyHint]
+      required: [chatProvider, chatModel, hasChatKey, keyHint, builtInAvailable]
       properties:
         chatProvider:
           type: ["string", "null"]
           enum: [anthropic, null]
         chatModel: { type: ["string", "null"] }
         hasChatKey: { type: boolean }
+        builtInAvailable:
+          type: boolean
+          description: True when the server's built-in Catalyst QuickML model can answer without a user key
         keyHint:
           type: ["string", "null"]
           description: Last 4 characters of the stored key

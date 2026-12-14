@@ -332,6 +332,12 @@ function AiSection({ s }: { s: Settings }) {
         <div className="flex items-center gap-2 font-medium"><Icon icon="lucide:tags" className="h-4 w-4 text-primary" />Auto-tagging</div>
         <p className="mt-1 text-muted-foreground">New links get tags, a category and a kind pill from smart rules (sites, paths and page metadata). It works offline and costs nothing.</p>
       </div>
+      {s.ai.builtInAvailable && !s.ai.hasChatKey ? (
+        <div className="flex items-center gap-2 rounded-2xl border p-4 text-sm" data-testid="ai-builtin">
+          <Icon icon="lucide:sparkles" className="h-5 w-5 text-primary" />
+          <div><div className="font-medium">Built-in AI is on</div><div className="text-muted-foreground">The assistant uses Zoho Catalyst QuickML (GLM-4.7 Flash) with no key needed. Add a Claude key below to use Claude instead.</div></div>
+        </div>
+      ) : null}
       {s.ai.hasChatKey ? (
         <div className="flex flex-wrap items-center gap-3 rounded-2xl border p-4">
           <Icon icon="lucide:key-round" className="h-5 w-5 text-kelp" />

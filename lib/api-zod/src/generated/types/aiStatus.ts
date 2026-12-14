@@ -13,6 +13,8 @@ export interface AiStatus {
   /** @nullable */
   chatModel: string | null;
   hasChatKey: boolean;
+  /** True when the server's built-in Catalyst QuickML model can answer without a user key */
+  builtInAvailable: boolean;
   /**
      * Last 4 characters of the stored key
      * @nullable

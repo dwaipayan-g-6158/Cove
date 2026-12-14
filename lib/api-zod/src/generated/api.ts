@@ -2593,6 +2593,7 @@ export const GetSettingsResponse = zod.object({
   "chatProvider": zod.union([zod.literal('anthropic'),zod.literal(null)]).nullable(),
   "chatModel": zod.string().nullable(),
   "hasChatKey": zod.boolean(),
+  "builtInAvailable": zod.boolean().describe('True when the server\'s built-in Catalyst QuickML model can answer without a user key'),
   "keyHint": zod.string().nullable().describe('Last 4 characters of the stored key')
 })
 })
@@ -2711,6 +2712,7 @@ export const UpdateSettingsResponse = zod.object({
   "chatProvider": zod.union([zod.literal('anthropic'),zod.literal(null)]).nullable(),
   "chatModel": zod.string().nullable(),
   "hasChatKey": zod.boolean(),
+  "builtInAvailable": zod.boolean().describe('True when the server\'s built-in Catalyst QuickML model can answer without a user key'),
   "keyHint": zod.string().nullable().describe('Last 4 characters of the stored key')
 })
 })
@@ -2733,6 +2735,7 @@ export const SetAiKeyResponse = zod.object({
   "chatProvider": zod.union([zod.literal('anthropic'),zod.literal(null)]).nullable(),
   "chatModel": zod.string().nullable(),
   "hasChatKey": zod.boolean(),
+  "builtInAvailable": zod.boolean().describe('True when the server\'s built-in Catalyst QuickML model can answer without a user key'),
   "keyHint": zod.string().nullable().describe('Last 4 characters of the stored key')
 })
 
@@ -2741,6 +2744,7 @@ export const DeleteAiKeyResponse = zod.object({
   "chatProvider": zod.union([zod.literal('anthropic'),zod.literal(null)]).nullable(),
   "chatModel": zod.string().nullable(),
   "hasChatKey": zod.boolean(),
+  "builtInAvailable": zod.boolean().describe('True when the server\'s built-in Catalyst QuickML model can answer without a user key'),
   "keyHint": zod.string().nullable().describe('Last 4 characters of the stored key')
 })
 

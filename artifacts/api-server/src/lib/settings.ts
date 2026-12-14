@@ -1,4 +1,5 @@
 import { currentStore, userSettings, type SettingsPatch, type UserSettings } from "@workspace/datastore";
+import { quickmlConfigured } from "./quickml";
 
 export type { UserSettings };
 
@@ -142,6 +143,7 @@ export function aiStatus(row: UserSettings) {
     chatModel: row.aiModel ?? null,
     hasChatKey: !!row.aiKeyEncrypted,
     keyHint: row.aiKeyHint ?? null,
+    builtInAvailable: quickmlConfigured(),
   };
 }
 

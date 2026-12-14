@@ -42,8 +42,11 @@ const env = {
   STORAGE_DIR: "/tmp/cove-storage",
   // SmartBrowz Browser Grid CDP endpoint (contains an API key) for page capture; kept in .secrets/app.json.
   BROWSER_WS_ENDPOINT: appSecrets.BROWSER_WS_ENDPOINT,
+  // Catalyst QuickML LLM Serving endpoint for the built-in assistant (key kept in .secrets/app.json).
+  QUICKML_ENDPOINT_KEY: appSecrets.QUICKML_ENDPOINT_KEY,
+  QUICKML_LLM_URL: appSecrets.QUICKML_LLM_URL,
 };
-if (!env.BROWSER_WS_ENDPOINT) delete env.BROWSER_WS_ENDPOINT;
+for (const k of ["BROWSER_WS_ENDPOINT", "QUICKML_ENDPOINT_KEY", "QUICKML_LLM_URL"]) if (!env[k]) delete env[k];
 for (const k of Object.keys(env)) if (k.startsWith("X_ZOHO_") || k.includes("CATALYST_PROJECT_ID") && !k.startsWith("APP_")) throw new Error(`reserved key ${k}`);
 if (!host) delete env.APP_HOST;
 

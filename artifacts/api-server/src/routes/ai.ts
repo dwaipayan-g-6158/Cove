@@ -3,7 +3,8 @@ import { ai as aiRepo, currentStore, T, q as zq, type ConversationRow, type Mess
 import { CreateConversationBody, SendChatMessageBody } from "@workspace/api-zod";
 import { decryptSecret } from "../lib/crypto";
 import { notFound, rowIdParam, unlockTokenOf, validate } from "../lib/http";
-import { AiError, chatComplete, type ChatProvider } from "../lib/ai";
+import { AiError, chatComplete, type ChatProvider, type ChatTurn } from "../lib/ai";
+import { QuickmlError, dailyLimit, quickmlComplete, quickmlConfigured, takeQuota } from "../lib/quickml";
 import { serializeDials, type Dial, type DialDTO } from "../lib/library";
 import { parseQuery, rankDials } from "../lib/search";
 import { getSettingsRow } from "../lib/settings";
@@ -142,8 +143,13 @@ router.post("/ai/conversations/:id/messages", async (req, res) => {
   const conv = await ownedConversation(userId, id);
   if (!conv) return notFound(res, "Conversation not found");
   const settings = await getSettingsRow(userId);
-  if (!settings.aiKeyEncrypted || settings.aiProvider !== "anthropic") {
+  const ownKey = !!settings.aiKeyEncrypted && settings.aiProvider === "anthropic";
+  if (!ownKey && !quickmlConfigured()) {
     res.status(409).json({ error: "Add your Claude key in Settings → AI to use the assistant." });
+    return;
+  }
+  if (!ownKey && !takeQuota(userId)) {
+    res.status(429).json({ error: `You've reached today's limit of ${dailyLimit()} built-in AI questions. Add your own Claude key in Settings → AI for more.` });
     return;
   }
 
@@ -165,17 +171,20 @@ router.post("/ai/conversations/:id/messages", async (req, res) => {
     context.text,
   ].join("\n");
 
+  const turns: ChatTurn[] = [...history.map((m) => ({ role: m.role as "user" | "assistant", content: m.content })), { role: "user", content: body.content }];
   let answer: string;
   try {
-    answer = await chatComplete({
-      provider: settings.aiProvider as ChatProvider,
-      apiKey: decryptSecret(settings.aiKeyEncrypted),
-      model: settings.aiModel,
-      system,
-      messages: [...history.map((m) => ({ role: m.role as "user" | "assistant", content: m.content })), { role: "user", content: body.content }],
-    });
+    answer = ownKey
+      ? await chatComplete({
+          provider: settings.aiProvider as ChatProvider,
+          apiKey: decryptSecret(settings.aiKeyEncrypted!),
+          model: settings.aiModel,
+          system,
+          messages: turns,
+        })
+      : await quickmlComplete(system, turns.slice(-6));
   } catch (err) {
-    if (err instanceof AiError) {
+    if (err instanceof AiError || err instanceof QuickmlError) {
       res.status(err.status).json({ error: err.message });
       return;
     }

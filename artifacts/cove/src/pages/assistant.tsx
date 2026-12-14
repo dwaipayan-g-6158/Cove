@@ -72,7 +72,7 @@ export default function AssistantPage() {
   useEffect(() => { if (!activeId && convs.data?.length) setActiveId(convs.data[0].id); }, [convs.data, activeId]);
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [conv.data?.messages.length, pending]);
 
-  if (settings && !settings.ai.hasChatKey) return <div className="pt-10"><SetupState /></div>;
+  if (settings && !settings.ai.hasChatKey && !settings.ai.builtInAvailable) return <div className="pt-10"><SetupState /></div>;
   if (noKey) return <div className="pt-10"><SetupState /></div>;
 
   const sendTo = (id: string, content: string) => {
