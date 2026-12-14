@@ -4,6 +4,7 @@ import { useGetMe, getGetMeQueryKey } from "@workspace/api-client-react";
 import { catalystSignOut, renderSignInForm } from "@/lib/catalyst-client";
 import { CoveMark } from "@/components/common";
 import { watchRecoveryFrame } from "@/lib/skip-last-password";
+import { captureEmailFromFrame, getRememberedEmail } from "@/lib/remembered-email";
 import {
   clearBounceGuard,
   clearSigningOut,
@@ -139,6 +140,17 @@ export function CatalystSignIn() {
     const sizer = window.setInterval(() => {
       const frame = slotRef.current?.querySelector("iframe");
       watchRecoveryFrame(frame);
+      captureEmailFromFrame(frame);
+      try {
+        // Prefill the remembered address once so returning users only type their password.
+        const input = frame?.contentDocument?.querySelector<HTMLInputElement>("#login_id");
+        const known = getRememberedEmail();
+        if (input && known && !input.value && !input.dataset.covePrefilled) {
+          input.dataset.covePrefilled = "1";
+          input.value = known;
+          input.dispatchEvent(new Event("input", { bubbles: true }));
+        }
+      } catch { /* cross-origin while loading */ }
       try {
         const h = frame?.contentDocument?.documentElement?.scrollHeight;
         if (frame && h && h > 100) frame.style.height = `${h}px`;
@@ -161,7 +173,7 @@ export function CatalystSignIn() {
       <div id="cove-signin-slot" ref={slotRef} className="w-full [&_iframe]:block [&_iframe]:w-full [&_iframe]:border-0 [&_iframe]:bg-transparent" style={{ minHeight: 320 }} />
       {error && <p className="mt-3 text-center text-sm text-destructive">{error}</p>}
       <p className="mt-4 border-t border-border/60 pt-4 text-center text-xs text-muted-foreground">
-        <a href="/recover" className="text-primary hover:underline" data-testid="link-reset-password">Reset password</a>
+        <a href="/recover" onClick={(e) => { const m = getRememberedEmail(); if (m) { e.preventDefault(); window.location.assign(`/recover#login=${encodeURIComponent(m)}`); } }} className="text-primary hover:underline" data-testid="link-reset-password">Reset password</a>
       </p>
     </div>
   );

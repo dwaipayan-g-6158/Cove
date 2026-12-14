@@ -982,6 +982,12 @@ export default function SettingsPage() {
           <Row label="Compact group picker" hint="Show groups as a dropdown instead of tabs"><Switch checked={s.compactLayout} onCheckedChange={(v) => save({ compactLayout: v })} data-testid="switch-compact" /></Row>
           <Row label="Show titles under tiles"><Switch checked={s.showTitles} onCheckedChange={(v) => save({ showTitles: v })} data-testid="switch-titles" /></Row>
           <Row label="Open links in a new tab"><Switch checked={s.openInNewTab} onCheckedChange={(v) => save({ openInNewTab: v })} data-testid="switch-new-tab" /></Row>
+          <Row
+            label="Capture real webpage as thumbnail"
+            hint={s.pageCaptureAvailable ? "Opens new links in a cloud browser and uses a real screenshot instead of the site's preview image. Slower; falls back to the preview image if the page can't be captured." : "Not available: the server has no capture browser configured (SmartBrowz)."}
+          >
+            <Switch checked={!!s.realPageCapture && !!s.pageCaptureAvailable} disabled={!s.pageCaptureAvailable} onCheckedChange={(v) => save({ realPageCapture: v })} data-testid="switch-real-capture" />
+          </Row>
         </Section>
         <WorkspacesSection />
         <SpotlightSection s={s} save={save} />

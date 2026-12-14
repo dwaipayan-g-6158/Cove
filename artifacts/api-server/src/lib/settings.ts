@@ -37,6 +37,8 @@ export interface Prefs {
   sortMode: "manual" | "alpha" | "most_visited";
   showTitles: boolean;
   openInNewTab: boolean;
+  /** Prefer a real browser screenshot (SmartBrowz) over the site's preview image for tile pictures. */
+  realPageCapture: boolean;
   spotlightShortcut: string;
   timezone: string;
   focus: FocusPrefs;
@@ -66,6 +68,7 @@ export const DEFAULT_PREFS: Prefs = {
   sortMode: "manual",
   showTitles: true,
   openInNewTab: true,
+  realPageCapture: false,
   spotlightShortcut: "Alt+Space",
   timezone: "UTC",
   focus: {
@@ -144,7 +147,12 @@ export function aiStatus(row: UserSettings) {
 
 export function serializeSettings(row: UserSettings) {
   const { activeWorkspaceId: _ws, ...prefs } = mergePrefs(row.prefs) as Prefs & { activeWorkspaceId?: unknown };
-  return { ...prefs, ai: aiStatus(row) };
+  return { ...prefs, pageCaptureAvailable: pageCaptureAvailable(), ai: aiStatus(row) };
+}
+
+/** True when the server can open a browser: a SmartBrowz endpoint, or a local Chromium. */
+export function pageCaptureAvailable(): boolean {
+  return !!process.env.BROWSER_WS_ENDPOINT?.trim() || !!process.env.CHROMIUM_PATH?.trim() || process.env.NODE_ENV !== "production";
 }
 
 function minutesOf(hhmm: string): number {

@@ -1225,6 +1225,10 @@ export interface Settings {
   sortMode: SettingsSortMode;
   showTitles: boolean;
   openInNewTab: boolean;
+  /** Prefer a real screenshot of the page (SmartBrowz headless browser) over the site's preview image for new tiles */
+  realPageCapture: boolean;
+  /** Read-only. The server has a browser (SmartBrowz endpoint or local Chromium) for page capture */
+  pageCaptureAvailable: boolean;
   /** Desktop global shortcut, e.g. "CommandOrControl+Space" */
   spotlightShortcut: string;
   /** The first-run welcome has been completed or skipped */
@@ -1330,6 +1334,7 @@ export interface SettingsUpdate {
   sortMode?: SettingsUpdateSortMode;
   showTitles?: boolean;
   openInNewTab?: boolean;
+  realPageCapture?: boolean;
   spotlightShortcut?: string;
   onboarded?: boolean;
   focus?: FocusSettings;

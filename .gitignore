@@ -62,6 +62,7 @@ Thumbs.db
 !.env.example
 .secrets/
 .catalystrc
+.catalystrc.*
 
 test-results/
 playwright-report/

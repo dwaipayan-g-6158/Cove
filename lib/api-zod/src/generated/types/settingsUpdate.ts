@@ -54,6 +54,7 @@ export interface SettingsUpdate {
   sortMode?: SettingsUpdateSortMode;
   showTitles?: boolean;
   openInNewTab?: boolean;
+  realPageCapture?: boolean;
   spotlightShortcut?: string;
   onboarded?: boolean;
   focus?: FocusSettings;

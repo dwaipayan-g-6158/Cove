@@ -2394,7 +2394,7 @@ components:
           description: Last 4 characters of the stored key
     Settings:
       type: object
-      required: [themeMode, themeId, themeSeed, themeSchedule, darkStart, darkEnd, autoContrast, matchIcon, thumbStyle, dialStyle, accent, backgroundLight, backgroundDark, backgroundOpacity, fontFamily, columns, tileSize, density, compactLayout, sortMode, showTitles, openInNewTab, spotlightShortcut, timezone, onboarded, focus, ai]
+      required: [themeMode, themeId, themeSeed, themeSchedule, darkStart, darkEnd, autoContrast, matchIcon, thumbStyle, dialStyle, accent, backgroundLight, backgroundDark, backgroundOpacity, fontFamily, columns, tileSize, density, compactLayout, sortMode, showTitles, openInNewTab, realPageCapture, pageCaptureAvailable, spotlightShortcut, timezone, onboarded, focus, ai]
       properties:
         timezone:
           type: string
@@ -2451,6 +2451,12 @@ components:
           enum: [manual, alpha, most_visited]
         showTitles: { type: boolean }
         openInNewTab: { type: boolean }
+        realPageCapture:
+          type: boolean
+          description: Prefer a real screenshot of the page (SmartBrowz headless browser) over the site's preview image for new tiles
+        pageCaptureAvailable:
+          type: boolean
+          description: Read-only. The server has a browser (SmartBrowz endpoint or local Chromium) for page capture
         spotlightShortcut:
           type: string
           description: Desktop global shortcut, e.g. "CommandOrControl+Space"
@@ -2497,6 +2503,7 @@ components:
           enum: [manual, alpha, most_visited]
         showTitles: { type: boolean }
         openInNewTab: { type: boolean }
+        realPageCapture: { type: boolean }
         spotlightShortcut: { type: string }
         onboarded: { type: boolean }
         focus: { $ref: "#/components/schemas/FocusSettings" }

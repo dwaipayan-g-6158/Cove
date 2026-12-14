@@ -2574,6 +2574,8 @@ export const GetSettingsResponse = zod.object({
   "sortMode": zod.enum(['manual', 'alpha', 'most_visited']),
   "showTitles": zod.boolean(),
   "openInNewTab": zod.boolean(),
+  "realPageCapture": zod.boolean().describe('Prefer a real screenshot of the page (SmartBrowz headless browser) over the site\'s preview image for new tiles'),
+  "pageCaptureAvailable": zod.boolean().describe('Read-only. The server has a browser (SmartBrowz endpoint or local Chromium) for page capture'),
   "spotlightShortcut": zod.string().describe('Desktop global shortcut, e.g. "CommandOrControl+Space"'),
   "onboarded": zod.boolean().describe('The first-run welcome has been completed or skipped'),
   "focus": zod.object({
@@ -2636,6 +2638,7 @@ export const UpdateSettingsBody = zod.object({
   "sortMode": zod.enum(['manual', 'alpha', 'most_visited']).optional(),
   "showTitles": zod.boolean().optional(),
   "openInNewTab": zod.boolean().optional(),
+  "realPageCapture": zod.boolean().optional(),
   "spotlightShortcut": zod.string().optional(),
   "onboarded": zod.boolean().optional(),
   "focus": zod.object({
@@ -2689,6 +2692,8 @@ export const UpdateSettingsResponse = zod.object({
   "sortMode": zod.enum(['manual', 'alpha', 'most_visited']),
   "showTitles": zod.boolean(),
   "openInNewTab": zod.boolean(),
+  "realPageCapture": zod.boolean().describe('Prefer a real screenshot of the page (SmartBrowz headless browser) over the site\'s preview image for new tiles'),
+  "pageCaptureAvailable": zod.boolean().describe('Read-only. The server has a browser (SmartBrowz endpoint or local Chromium) for page capture'),
   "spotlightShortcut": zod.string().describe('Desktop global shortcut, e.g. "CommandOrControl+Space"'),
   "onboarded": zod.boolean().describe('The first-run welcome has been completed or skipped'),
   "focus": zod.object({

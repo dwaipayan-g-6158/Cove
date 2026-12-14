@@ -45,10 +45,22 @@ const SCREENSHOT_WORTHY: HealthStatus[] = ["ok", "redirected", "unreadable", "bl
 /** Verdicts where the fetched HTML is the real page (not a bot check or error page). */
 const REAL_PAGE: HealthStatus[] = ["ok", "redirected", "unreadable"];
 
+/** Pure decision: should this enrichment try a real screenshot before the preview image? */
+export function screenshotPreferred(
+  prefs: { realPageCapture?: boolean; thumbStyle?: string },
+  opt: EnrichOptions["screenshotFirst"],
+): boolean {
+  if (opt === true) return true;
+  // "Capture real webpage as thumbnail": a real screenshot first, the preview image as fallback.
+  if (prefs.realPageCapture) return true;
+  if (opt !== "if_picture_style") return false;
+  return prefs.thumbStyle === "picture";
+}
+
 async function wantsScreenshotFirst(userId: string, opt: EnrichOptions["screenshotFirst"]): Promise<boolean> {
-  if (opt !== "if_picture_style") return !!opt;
+  if (opt === true) return true;
   try {
-    return mergePrefs((await getSettingsRow(userId)).prefs).thumbStyle === "picture";
+    return screenshotPreferred(mergePrefs((await getSettingsRow(userId)).prefs), opt);
   } catch {
     return false;
   }

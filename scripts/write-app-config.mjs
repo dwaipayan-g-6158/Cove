@@ -18,17 +18,22 @@ if (!appSecrets.SESSION_SECRET) {
 
 const host = (process.argv[2] ?? "").replace(/^https?:\/\//, "").replace(/\/.*$/, "");
 
+// Project-specific values live in .secrets/app.json so a new Catalyst project never inherits a
+// deleted project's IDs. APP_CATALYST_ZAID comes from https://<host>/__catalyst/sdk/init.js.
+const REQUIRED = ["APP_CATALYST_PROJECT_ID", "APP_CATALYST_ZAID", "APP_USER_ROLE_ID", "APP_STRATUS_BUCKET"];
+const missing = REQUIRED.filter((k) => !appSecrets[k]);
+if (missing.length) throw new Error(`.secrets/app.json is missing: ${missing.join(", ")}`);
+
 const env = {
   NODE_ENV: "production",
   LOG_LEVEL: "info",
-  APP_CATALYST_PROJECT_ID: "31210000001765420",
-  APP_CATALYST_ENV: "Development",
-  // This environment's ZAID (from /__catalyst/sdk/init.js); needed by the Self Client app for invites and boot recovery.
-  APP_CATALYST_ZAID: appSecrets.APP_CATALYST_ZAID ?? "50048824983",
+  APP_CATALYST_PROJECT_ID: appSecrets.APP_CATALYST_PROJECT_ID,
+  APP_CATALYST_ENV: appSecrets.APP_CATALYST_ENV ?? "Development",
+  APP_CATALYST_ZAID: appSecrets.APP_CATALYST_ZAID,
   APP_HOST: host,
-  APP_USER_ROLE_ID: "31210000001765426",
+  APP_USER_ROLE_ID: appSecrets.APP_USER_ROLE_ID,
   APP_FORCE_SECURE_COOKIES: "1",
-  APP_STRATUS_BUCKET: "cove-assets",
+  APP_STRATUS_BUCKET: appSecrets.APP_STRATUS_BUCKET,
   APP_SELF_CLIENT_ID: selfClient.APP_SELF_CLIENT_ID,
   APP_SELF_CLIENT_SECRET: selfClient.APP_SELF_CLIENT_SECRET,
   APP_SELF_CLIENT_REFRESH_TOKEN: selfClient.APP_SELF_CLIENT_REFRESH_TOKEN,
