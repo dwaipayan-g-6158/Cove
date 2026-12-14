@@ -161,20 +161,59 @@ export function CatalystSignIn() {
   }, [qc]);
 
   if (refused) {
-    return <p className="text-center text-sm text-muted-foreground">This account is not allowed into Cove. Ask your admin for an invite.</p>;
+    return <p className="text-center text-sm text-muted-foreground">This account is not allowed into Cove. Cove only accepts @zohocorp.com email addresses.</p>;
   }
   return (
     <div className="glass-strong mx-auto w-[440px] max-w-full rounded-3xl px-8 pb-6 pt-8 shadow-xl">
       <div className="mb-2 flex flex-col items-center text-center">
         <CoveMark size={44} />
         <h1 className="mt-4 font-display text-2xl font-semibold">Welcome back to Cove</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Sign in with your invited Zoho account.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Sign in with your Zoho account.</p>
       </div>
       <div id="cove-signin-slot" ref={slotRef} className="w-full [&_iframe]:block [&_iframe]:w-full [&_iframe]:border-0 [&_iframe]:bg-transparent" style={{ minHeight: 320 }} />
       {error && <p className="mt-3 text-center text-sm text-destructive">{error}</p>}
       <p className="mt-4 border-t border-border/60 pt-4 text-center text-xs text-muted-foreground">
         <a href="/recover" onClick={(e) => { const m = getRememberedEmail(); if (m) { e.preventDefault(); window.location.assign(`/recover#login=${encodeURIComponent(m)}`); } }} className="text-primary hover:underline" data-testid="link-reset-password">Reset password</a>
       </p>
+      <JoinForm />
     </div>
+  );
+}
+
+/** "New here?" self-join: creates the Zoho sign-in and Catalyst emails a set-password link. */
+function JoinForm() {
+  const [open, setOpen] = useState(false);
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  if (!open) {
+    return (
+      <p className="mt-2 text-center text-xs text-muted-foreground">
+        New here? <button type="button" onClick={() => setOpen(true)} className="text-primary hover:underline" data-testid="button-open-join">Join with your Zoho email</button>
+      </p>
+    );
+  }
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setMsg(null);
+    try {
+      const res = await fetch("/api/auth/join", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: email.trim() }) });
+      const body = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
+      setMsg(res.ok ? { ok: true, text: body.message ?? "Check your inbox." } : { ok: false, text: body.error ?? "Could not join right now." });
+    } catch {
+      setMsg({ ok: false, text: "Could not join right now." });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form onSubmit={submit} className="mt-3 flex flex-col gap-2" data-testid="form-join">
+      <div className="flex gap-2">
+        <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@zohocorp.com" className="h-9 flex-1 rounded-lg border bg-background px-3 text-sm" data-testid="input-join-email" />
+        <button type="submit" disabled={busy || !email.trim()} className="h-9 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-50" data-testid="button-join">{busy ? "Sending…" : "Join"}</button>
+      </div>
+      {msg && <p className={`text-center text-xs ${msg.ok ? "text-muted-foreground" : "text-destructive"}`} data-testid="text-join-result">{msg.text}</p>}
+    </form>
   );
 }

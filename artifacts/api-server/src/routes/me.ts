@@ -88,7 +88,7 @@ authRouter.post("/auth/catalyst-session", async (req: Request, res: Response) =>
   }
   const st = store(req);
   const name = [identity.firstName, identity.lastName].filter(Boolean).join(" ") || null;
-  // Public signup is off in Catalyst, so only invited Catalyst users can reach here.
+  // Public signup is off in Catalyst; users arrive via an invite or POST /auth/join.
   let user = await users.byId(st, identity.userId);
   if (!user) {
     const byEmail = await users.byEmail(st, email);
@@ -100,7 +100,14 @@ authRouter.post("/auth/catalyst-session", async (req: Request, res: Response) =>
   } else if (user.email !== email || (name && user.name !== name)) {
     user = await users.update(st, user, { email, name: name ?? user.name, profileSyncedAt: new Date() });
   }
+  // Cove is free for allowed addresses: use a pending invite if there is one (records invitedBy),
+  // otherwise activate directly.
   if (!user.activatedAt) user = await activateFromEmailInvite(st, user);
+  if (!user.activatedAt) {
+    user = await users.update(st, user, { activatedAt: new Date() });
+    await ensureDefaultGroup(user.id);
+    await getSettingsRow(user.id);
+  }
   await startSession(req, res, user);
   res.json(serializeMe(user));
 });
@@ -146,6 +153,53 @@ publicInviteRouter.get("/invites/check/:code", async (req, res) => {
   }
   const inviter = await users.byId(st, inv.createdBy);
   res.json({ valid: true, reason: null, inviterName: inviter?.name ?? null });
+});
+
+/** Simple in-memory fixed-window limiter for the public join route. */
+const joinHits = new Map<string, { n: number; reset: number }>();
+function joinLimited(key: string, max: number, windowMs: number): boolean {
+  const now = Date.now();
+  const hit = joinHits.get(key);
+  if (!hit || hit.reset < now) {
+    joinHits.set(key, { n: 1, reset: now + windowMs });
+    if (joinHits.size > 10_000) for (const [k, v] of joinHits) if (v.reset < now) joinHits.delete(k);
+    return false;
+  }
+  hit.n++;
+  return hit.n > max;
+}
+
+const JOIN_OK = "Check your inbox for a link to set your password, then sign in.";
+
+/**
+ * Self-service join (no invite needed). Creates the Catalyst App User so Catalyst emails the
+ * set-password link. Always answers the same way so it can't be used to probe existing accounts.
+ */
+publicInviteRouter.post("/auth/join", async (req, res) => {
+  const email = normalizeEmail((req.body as { email?: unknown } | undefined)?.email);
+  if (!email) {
+    res.status(400).json({ error: "Enter your email address." });
+    return;
+  }
+  if (!isAllowedEmail(email)) {
+    res.status(400).json({ error: DOMAIN_REFUSAL });
+    return;
+  }
+  if (joinLimited(`ip:${req.ip ?? "?"}`, 10, 60 * 60_000) || joinLimited(`email:${email}`, 3, 60 * 60_000)) {
+    res.status(429).json({ error: "Too many attempts. Try again later." });
+    return;
+  }
+  const st = store(req);
+  if (!(await users.byEmail(st, email))) {
+    try {
+      await inviteCatalystUser(email);
+    } catch (err) {
+      // Already-existing Catalyst users are fine (they can just sign in); hide the difference.
+      if (!(err instanceof CatalystUserError)) throw err;
+      logger.info({ err: err.message }, "auth/join: Catalyst user not created");
+    }
+  }
+  res.json({ ok: true, message: JOIN_OK });
 });
 
 /** Signed-in routes that work before activation. */

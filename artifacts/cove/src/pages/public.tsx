@@ -93,7 +93,7 @@ export function WelcomePage() {
       <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="glass-strong mx-auto w-[440px] max-w-full rounded-3xl p-8 text-center" data-testid="panel-no-access">
         <CoveMark size={48} className="mx-auto" />
         <h1 className="mt-5 font-display text-2xl font-semibold">You don't have access yet</h1>
-        <p className="mt-1.5 text-sm text-muted-foreground">Cove is invite-only and accepts @zohocorp.com and @zohotest.com addresses. Ask a Cove member to invite your email address, then sign in again.</p>
+        <p className="mt-1.5 text-sm text-muted-foreground">Cove accepts @zohocorp.com email addresses. Sign out and sign in with your Zoho company account.</p>
         <button onClick={() => signOut({ redirectUrl: BASE || "/" })} className="mt-6 text-sm text-primary hover:underline" data-testid="button-welcome-signout">Sign out</button>
       </motion.div>
     </AuthFrame>

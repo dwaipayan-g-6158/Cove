@@ -1,9 +1,12 @@
 /**
  * Who may use Cove. Pure rules, no I/O, so they can be unit tested.
- * Cove is invite-only and limited to Zoho company addresses.
+ * Cove is free to join for Zoho company addresses; invites are optional.
  */
 
-export const ALLOWED_EMAIL_DOMAINS = ["zohocorp.com", "zohotest.com"] as const;
+export const ALLOWED_EMAIL_DOMAINS = ["zohocorp.com"] as const;
+
+/** Individual addresses allowed outside the domain list (dev/prod test account). */
+export const ALLOWED_EMAIL_EXCEPTIONS = ["dwaipayan@zohotest.com"] as const;
 
 export const DOMAIN_REFUSAL = `Cove only accepts ${ALLOWED_EMAIL_DOMAINS.map((d) => `@${d}`).join(" and ")} email addresses.`;
 
@@ -20,6 +23,7 @@ export function normalizeEmail(raw: unknown): string | null {
 export function isAllowedEmail(raw: unknown): boolean {
   const e = normalizeEmail(raw);
   if (!e) return false;
+  if ((ALLOWED_EMAIL_EXCEPTIONS as readonly string[]).includes(e)) return true;
   const domain = e.slice(e.lastIndexOf("@") + 1);
   return (ALLOWED_EMAIL_DOMAINS as readonly string[]).includes(domain);
 }

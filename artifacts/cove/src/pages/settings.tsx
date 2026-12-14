@@ -451,7 +451,7 @@ function InvitesSection() {
   const link = (code: string) => `${window.location.origin}${BASE}/invite/${code}`;
   const tone: Record<string, string> = { pending: "bg-primary/12 text-primary", used: "bg-kelp/12 text-kelp", expired: "bg-muted text-muted-foreground", revoked: "bg-destructive/10 text-destructive" };
   return (
-    <Section id="invites" title="Invites" sub="Cove is invite-only. Bring someone into their own private harbor.">
+    <Section id="invites" title="Invites" sub="Anyone with a @zohocorp.com address can join Cove. An invite just sends them the sign-up email for you.">
       <div className="grid gap-2 sm:grid-cols-[1fr_1fr_120px_auto]">
         <Input value={email} onChange={(e) => setEmail(e.target.value)} type="email" required placeholder="name@zohocorp.com" data-testid="input-invite-email" />
         <Input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note (optional)" data-testid="input-invite-note" />
@@ -459,7 +459,7 @@ function InvitesSection() {
         <Button onClick={() => create.mutate({ data: { email: email.trim() || undefined, note: note.trim() || undefined, expiresInDays: Number(days) } }, {
           onSuccess: () => { toast.success("Invite sent. They'll get an email to set a password."); setEmail(""); setNote(""); qc.invalidateQueries({ queryKey: getListInvitesQueryKey() }); },
           onError: (e) => toast.error(errMessage(e)),
-        })} disabled={create.isPending || !/^[^\s@]+@(zohocorp|zohotest)\.com$/i.test(email.trim())} data-testid="button-create-invite"><Icon icon="lucide:mail-plus" />Invite</Button>
+        })} disabled={create.isPending || !(/^[^\s@]+@zohocorp\.com$/i.test(email.trim()) || email.trim().toLowerCase() === "dwaipayan@zohotest.com")} data-testid="button-create-invite"><Icon icon="lucide:mail-plus" />Invite</Button>
       </div>
       {list.isLoading ? <RowSkeletons n={2} /> : (
         <div className="divide-y rounded-2xl border">
