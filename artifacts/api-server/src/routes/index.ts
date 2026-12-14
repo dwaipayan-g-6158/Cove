@@ -14,6 +14,7 @@ import linkHealthRouter from "./linkHealth";
 import restoreRouter from "./restore";
 import settingsRouter from "./settings";
 import aiRouter from "./ai";
+import internalRouter from "./internal";
 import { runWithStore } from "@workspace/datastore";
 import { requireActive, requireUser, sameOrigin, store } from "../middlewares/auth";
 import { maybeAutoSnapshot } from "../lib/snapshot";
@@ -26,6 +27,8 @@ router.use(healthRouter);
 router.use(desktopRouter);
 // Always-200 sign-in poll target; must not depend on the Data Store handle.
 router.use(catalystStatusRouter);
+// Cron webhooks (shared-secret guarded); use the Self Client store, not the request's.
+router.use(internalRouter);
 // Every request below carries its Data Store / Stratus handle in async context
 // (shared groups and thumbnails are public but still read Data Store and Stratus).
 router.use((req: Request, _res: Response, next: NextFunction) => runWithStore(store(req), next));

@@ -113,12 +113,34 @@ export const FOCUS_CATEGORIES: Array<{ id: string; label: string; sites: string[
   },
 ];
 
+// Settings are read on almost every request (enrichment, AI, snapshots). A short in-process cache
+// skips repeat ZCQL reads; writes go through updateSettingsRow, which refreshes the entry.
+const SETTINGS_TTL_MS = 15_000;
+const settingsCache = new Map<string, { row: UserSettings; expiresAt: number }>();
+
 export async function getSettingsRow(userId: string): Promise<UserSettings> {
-  return userSettings.get(currentStore(), userId);
+  const hit = settingsCache.get(userId);
+  if (hit && hit.expiresAt > Date.now()) return hit.row;
+  const row = await userSettings.get(currentStore(), userId);
+  rememberSettings(userId, row);
+  return row;
 }
 
 export async function updateSettingsRow(row: UserSettings, patch: SettingsPatch): Promise<UserSettings> {
-  return userSettings.update(currentStore(), row, patch);
+  const updated = await userSettings.update(currentStore(), row, patch);
+  rememberSettings(updated.userId || row.userId, updated);
+  return updated;
+}
+
+function rememberSettings(userId: string | undefined, row: UserSettings) {
+  if (!userId) return;
+  settingsCache.set(userId, { row, expiresAt: Date.now() + SETTINGS_TTL_MS });
+  if (settingsCache.size > 5_000) for (const [k, v] of settingsCache) if (v.expiresAt <= Date.now()) settingsCache.delete(k);
+}
+
+/** Drop a user's cached settings (tests, account deletion). */
+export function forgetSettings(userId: string) {
+  settingsCache.delete(userId);
 }
 
 export function mergePrefs(stored: Record<string, unknown> | null | undefined): Prefs {

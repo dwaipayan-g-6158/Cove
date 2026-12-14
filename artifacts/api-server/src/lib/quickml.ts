@@ -4,6 +4,7 @@
 // { prompt }, so the system text and recent history are folded into that one prompt.
 
 import type { ChatTurn } from "./ai";
+import { cacheGet, cacheSet } from "./cache";
 
 export class QuickmlError extends Error {
   constructor(
@@ -82,17 +83,33 @@ export async function quickmlComplete(system: string, messages: ChatTurn[]): Pro
   }
 }
 
-// Per-user daily question cap, so built-in usage stays predictable.
-const usage = new Map<string, number>();
+// Per-user daily question cap, kept in Catalyst Cache so restarts and extra instances don't reset it.
 export function dailyLimit(): number {
   const n = Number(process.env["QUICKML_DAILY_LIMIT"]);
   return Number.isFinite(n) && n > 0 ? n : 50;
 }
-export function takeQuota(userId: string, now = new Date()): boolean {
-  const key = `${userId}:${now.toISOString().slice(0, 10)}`;
-  const used = usage.get(key) ?? 0;
-  if (used >= dailyLimit()) return false;
-  usage.set(key, used + 1);
-  if (usage.size > 10_000) for (const k of usage.keys()) if (!k.endsWith(now.toISOString().slice(0, 10))) usage.delete(k);
-  return true;
+
+/** Hours left until the next UTC midnight (rounded up, at least 1), used as the counter's TTL. */
+export function hoursUntilUtcMidnight(now = new Date()): number {
+  const next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+  return Math.max(1, Math.ceil((next - now.getTime()) / 3_600_000));
+}
+
+// Cache has no atomic increment; serialise read-modify-write per user within this instance.
+const chains = new Map<string, Promise<unknown>>();
+
+export function takeQuota(userId: string, now = new Date()): Promise<boolean> {
+  const key = `aiq:${userId}:${now.toISOString().slice(0, 10)}`;
+  const run = (chains.get(userId) ?? Promise.resolve()).then(async () => {
+    const used = Number((await cacheGet(key)) ?? 0) || 0;
+    if (used >= dailyLimit()) return false;
+    await cacheSet(key, String(used + 1), hoursUntilUtcMidnight(now));
+    return true;
+  });
+  const tracked = run.catch(() => true); // never block a user because the counter store failed
+  chains.set(userId, tracked);
+  void tracked.finally(() => {
+    if (chains.get(userId) === tracked) chains.delete(userId);
+  });
+  return tracked;
 }

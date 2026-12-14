@@ -148,7 +148,7 @@ router.post("/ai/conversations/:id/messages", async (req, res) => {
     res.status(409).json({ error: "Add your Claude key in Settings → AI to use the assistant." });
     return;
   }
-  if (!ownKey && !takeQuota(userId)) {
+  if (!ownKey && !(await takeQuota(userId))) {
     res.status(429).json({ error: `You've reached today's limit of ${dailyLimit()} built-in AI questions. Add your own Claude key in Settings → AI for more.` });
     return;
   }

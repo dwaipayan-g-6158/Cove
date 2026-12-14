@@ -45,8 +45,12 @@ const env = {
   // Catalyst QuickML LLM Serving endpoint for the built-in assistant (key kept in .secrets/app.json).
   QUICKML_ENDPOINT_KEY: appSecrets.QUICKML_ENDPOINT_KEY,
   QUICKML_LLM_URL: appSecrets.QUICKML_LLM_URL,
+  // Catalyst Cache segment for counters shared across instances (AI daily limit).
+  APP_CACHE_SEGMENT_ID: appSecrets.APP_CACHE_SEGMENT_ID,
+  // Shared secret the Job Scheduling cron sends to /api/internal/health-sweep.
+  COVE_CRON_SECRET: appSecrets.COVE_CRON_SECRET,
 };
-for (const k of ["BROWSER_WS_ENDPOINT", "QUICKML_ENDPOINT_KEY", "QUICKML_LLM_URL"]) if (!env[k]) delete env[k];
+for (const k of ["BROWSER_WS_ENDPOINT", "QUICKML_ENDPOINT_KEY", "QUICKML_LLM_URL", "APP_CACHE_SEGMENT_ID", "COVE_CRON_SECRET"]) if (!env[k]) delete env[k];
 for (const k of Object.keys(env)) if (k.startsWith("X_ZOHO_") || k.includes("CATALYST_PROJECT_ID") && !k.startsWith("APP_")) throw new Error(`reserved key ${k}`);
 if (!host) delete env.APP_HOST;
 
