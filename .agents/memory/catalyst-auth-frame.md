@@ -1,6 +1,6 @@
 # Styling Zoho's embedded sign-in / reset frame (measured 2026-12-15)
 
-The frame is Zoho's real form on our origin; we only restyle it (public/catalyst-auth*.css, catalyst-recovery.css; version = AUTH_CSS_VERSION in lib/recovery-url.ts, 11 now) and wrap it in Cove's card (components/auth-card.tsx, lib/use-auth-frame.ts).
+The frame is Zoho's real form on our origin; we only restyle it (public/catalyst-auth*.css, catalyst-recovery.css; version = AUTH_CSS_VERSION in lib/recovery-url.ts, 12 now) and wrap it in Cove's card (components/auth-card.tsx, lib/use-auth-frame.ts).
 
 - **Never put `display ... !important` on an element Zoho shows/hides.** Zoho's sheet hides steps with `display:none` by id and its JS sets inline `display:block/none`. v10's `.textbox_actions{display:flex!important}` beat the inline `none`: "Forgot Password?" showed twice and an empty "Change" box appeared. Style children (float/grid), or guard with `[style*="display: block"]`.
 - **Some steps are hidden by height, not display**: the password field on the email step sits in `#password_container.zeroheight` (height 0, overflow hidden). A layout check ("has client rects") calls the email step the password step; lib/auth-frame.ts `isShownThrough` walks up and treats a clipping zero-size ancestor as hidden.

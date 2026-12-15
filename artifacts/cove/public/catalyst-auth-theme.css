@@ -1,4 +1,4 @@
-/* Cove sign-in / reset form, v11. Loaded INSIDE Zoho's frame after Zoho's own sheet (see catalyst-auth.css, catalyst-recovery.css).
+/* Cove sign-in / reset form, v12. Loaded INSIDE Zoho's frame after Zoho's own sheet (see catalyst-auth.css, catalyst-recovery.css).
  *
  * RULE: never set `display` with !important on an element Zoho shows and hides (v10 did, on .textbox_actions and .user_info: it beat
  * Zoho's inline display:none and drew a second "Forgot Password?" and an empty "Change" box). Layout here uses floats, grid on the
@@ -152,7 +152,7 @@ a:hover, .bluetext_action:hover, .change_user:hover, .Notyou:hover, .resendotp:h
 .checkbox_div { min-width: 0; max-width: 100%; }
 .checkbox_div .checkbox_check:not(:checked) ~ .checkbox .checkbox_tick { opacity: 0; } /* Zoho draws the tick even when unticked */
 /* OneAuth (Zoho's phone app): one quiet row instead of a 145px block with the toggle floating below */
-.oneAuthLable { height: auto !important; margin: 0 0 11px !important; padding: 0 !important; }
+.oneAuthLable { height: auto !important; margin: 0 0 11px !important; padding: 0 !important; border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important; } /* Zoho draws its own 1px border, rounded at the bottom only, around the row */
 .oneauthdiv { display: grid !important; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0 12px; box-sizing: border-box; width: 100%; height: auto !important; margin: 0 !important; padding: 12px 14px !important; background: var(--cove-panel); border: 1px solid var(--cove-line); border-radius: 12px; }
 .oneauth_icon { display: none !important; } /* a sprite that does not load here and left an empty column */
 .oneauthdiv .text_container { display: block; min-width: 0; }

@@ -13,7 +13,7 @@ Project `31210000001793224` · org `60066539659` · Dev URL `https://cove-500489
 | Superadmin vault | `COVE_SUPERADMIN_EMAILS` | ✅ manual (superadmin), spec (regular user 404) |
 | User data isolation | Per-user Data Store rows | ✅ roles spec |
 | PWA manifest / SW | Same files from AppSail | ✅ smoke spec |
-| Password reset | `/recover` and the in-frame "Forgot Password?" flow, styled by the v11 sheets | ✅ live up to the CAPTCHA; later steps previewed (see `.agents/memory/catalyst-auth-frame.md`); completing a reset needs a mailed code |
+| Password reset | `/recover` and the in-frame "Forgot Password?" flow, styled by the v12 sheets | ✅ live up to the CAPTCHA; later steps previewed (see `.agents/memory/catalyst-auth-frame.md`); completing a reset needs a mailed code |
 | Sign-in / reset screens | One Cove card (`AuthCard`) around Zoho's own form; step-aware titles, live theme + dark mode into the frame, frame hugs its content | ✅ `catalyst-auth-ui.spec.ts` (light, dark, 390px) |
 
 ## Automated suites
@@ -31,7 +31,7 @@ Project `31210000001793224` · org `60066539659` · Dev URL `https://cove-500489
 - Localhost baseline was not recorded with Playwright.
 
 ## Production checklist
-0. Redeploys of the auth sheets: bump `AUTH_CSS_VERSION` in `lib/recovery-url.ts` and the `?v=` in `catalyst-auth.css` / `catalyst-recovery.css` together (11 now).
+0. Redeploys of the auth sheets: bump `AUTH_CSS_VERSION` in `lib/recovery-url.ts` and the `?v=` in `catalyst-auth.css` / `catalyst-recovery.css` together (12 now).
 1. Run `write-app-config.mjs` with Production project values and Prod ZAID (from Prod `init.js`).
 2. Add the Prod host to Authorized Domains; invite both users in Production.
 3. Create SmartBrowz/Stratus equivalents for Production if not shared.
