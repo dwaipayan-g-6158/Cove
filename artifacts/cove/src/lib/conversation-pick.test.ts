@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { conversationToAutoOpen } from "./conversation-pick";
+import { conversationAfterDelete, conversationToAutoOpen } from "./conversation-pick";
 
 describe("conversationToAutoOpen", () => {
   it("opens the newest conversation on first load", () => {
@@ -15,5 +15,16 @@ describe("conversationToAutoOpen", () => {
   });
   it("never replaces a conversation the user has open", () => {
     assert.equal(conversationToAutoOpen("c1", ["c2", "c1"], false), null);
+  });
+});
+
+describe("conversationAfterDelete", () => {
+  it("opens the newest remaining conversation, skipping the deleted one still in the stale list", () => {
+    assert.equal(conversationAfterDelete(["c3", "c2", "c1"], "c3"), "c2");
+    assert.equal(conversationAfterDelete(["c3", "c2"], "c2"), "c3");
+  });
+  it("returns null when nothing is left", () => {
+    assert.equal(conversationAfterDelete(["c1"], "c1"), null);
+    assert.equal(conversationAfterDelete(undefined, "c1"), null);
   });
 });

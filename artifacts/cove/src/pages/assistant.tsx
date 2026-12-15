@@ -14,7 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Confirm, EmptyState, Favicon, Thumb } from "@/components/common";
 import { useAppearance } from "@/lib/appearance";
 import { ago, errMessage, errStatus, useOpenDial } from "@/lib/cove";
-import { conversationToAutoOpen } from "@/lib/conversation-pick";
+import { conversationAfterDelete, conversationToAutoOpen } from "@/lib/conversation-pick";
 import { cn } from "@/lib/utils";
 
 const STARTERS = ["What did I save about typography?", "Which links have I never opened?", "Summarize my Work group", "Find that recipe site from last spring"];
@@ -162,7 +162,7 @@ export default function AssistantPage() {
           </div>
         </div>
       </div>
-      <Confirm open={delId !== null} onOpenChange={(o) => !o && setDelId(null)} title="Delete this conversation?" onConfirm={() => delId && del.mutate({ id: delId }, { onSuccess: () => { qc.invalidateQueries({ queryKey: getListConversationsQueryKey() }); if (activeId === delId) setActiveId(null); toast.success("Conversation deleted"); } })} />
+      <Confirm open={delId !== null} onOpenChange={(o) => !o && setDelId(null)} title="Delete this conversation?" onConfirm={() => delId && del.mutate({ id: delId }, { onSuccess: () => { qc.invalidateQueries({ queryKey: getListConversationsQueryKey() }); if (activeId === delId) setActiveId(conversationAfterDelete(convs.data?.map((c) => c.id), delId)); toast.success("Conversation deleted"); } })} />
     </div>
   );
 }
