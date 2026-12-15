@@ -5,8 +5,9 @@ import path from "node:path";
 
 // End-to-end checks for the browser extension (new tab, popup, options page).
 // Loads `extension/` unpacked in Playwright's Chromium and talks to the API server directly
-// (`COVE_API`, default http://localhost:8080). The API must run with AUTH_MODE=dev: the extension's
-// non-`cove_` token is then accepted as the local dev user, so no real personal token is needed.
+// (`COVE_API`, default http://localhost:8080). The API must run with AUTH_MODE=dev: the seed calls below are made as the
+// local dev user. The extension gets a real personal token, created here and removed in afterAll: the API's
+// cross-origin guard only lets a request from a chrome-extension:// origin through when its token starts with `cove_`.
 // Everything the tests create is removed again in afterAll.
 
 const EXT = path.resolve(__dirname, "../extension");
@@ -30,6 +31,8 @@ let base: string;
 let profile: string;
 let groupId: number;
 let inboxDialId: number | null = null;
+let tokenId: string | null = null;
+let secret = "";
 let userName = "";
 const pageErrors: string[] = [];
 
@@ -60,6 +63,9 @@ test.beforeAll(async () => {
   for (const d of SEED) await api("/dials", { method: "POST", body: JSON.stringify({ ...d, groupId }) });
   const inbox = await api<{ id: number }>("/dials", { method: "POST", body: JSON.stringify({ url: INBOX_URL, title: "E2E inbox item", inbox: true }) });
   inboxDialId = inbox.id;
+  const tok = await api<{ token: { id: string }; secret: string }>("/tokens", { method: "POST", body: JSON.stringify({ name: `e2e ${RUN}` }) });
+  tokenId = tok.token.id;
+  secret = tok.secret;
 
   profile = fs.mkdtempSync(path.join(os.tmpdir(), "cove-ext-e2e-"));
   ctx = await chromium.launchPersistentContext(profile, {
@@ -84,6 +90,7 @@ test.afterAll(async () => {
   // Deleting the group also deletes its links.
   if (groupId) await api(`/groups/${groupId}`, { method: "DELETE" }).catch(() => {});
   if (inboxDialId) await api(`/dials/${inboxDialId}`, { method: "DELETE" }).catch(() => {});
+  if (tokenId) await api(`/tokens/${tokenId}`, { method: "DELETE" }).catch(() => {});
 });
 
 test.afterEach(() => {
@@ -104,7 +111,7 @@ test.describe("connected", () => {
 
   test.beforeAll(async () => {
     nt = await open("newtab.html");
-    await store(nt, { server: API, token: "dev-e2e", activeGroupId: groupId });
+    await store(nt, { server: API, token: secret, activeGroupId: groupId });
     await nt.reload();
     await expect(tiles(nt)).toHaveCount(SEED.length, { timeout: 15_000 });
   });

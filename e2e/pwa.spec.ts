@@ -4,6 +4,13 @@ import { expect, test } from "@playwright/test";
 // Runs against the dev server like the other e2e specs (Chromium only: SW + CDP offline).
 
 test.describe("PWA", () => {
+  // A fresh database (as in CI) shows the first-run onboarding dialog, which blocks clicks. Skip it whenever it appears.
+  test.beforeEach(async ({ page }) => {
+    await page.addLocatorHandler(page.getByTestId("dialog-onboarding"), async () => {
+      await page.getByTestId("button-onboarding-skip").click();
+    });
+  });
+
   test("head has manifest and install meta", async ({ page }) => {
     await page.goto("/");
     await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", "/manifest.webmanifest");
