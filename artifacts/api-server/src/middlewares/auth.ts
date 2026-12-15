@@ -1,7 +1,8 @@
 import type { NextFunction, Request, Response } from "express";
 import { randomBytes } from "node:crypto";
-import { CatalystStore, type Store, appFor, apiTokens, sessions, users, type User } from "@workspace/datastore";
+import { type Store, apiTokens, sessions, users, type User } from "@workspace/datastore";
 import { sha256 } from "../lib/crypto";
+import { requestStore } from "../lib/data-backend";
 import { logger } from "../lib/logger";
 import { isAllowedEmail } from "../lib/access";
 import { configuredHosts } from "../lib/catalyst-identity";
@@ -25,7 +26,7 @@ export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** Per-request Data Store handle (admin scope; every repo query filters by user_key). */
 export function store(req: Request): Store {
-  if (!req.store) req.store = new CatalystStore(appFor(req));
+  if (!req.store) req.store = requestStore(req);
   return req.store;
 }
 
