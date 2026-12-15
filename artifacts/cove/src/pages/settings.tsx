@@ -29,6 +29,7 @@ import {
 } from "@/lib/desktop";
 import { cn } from "@/lib/utils";
 import { EXTENSION_DOWNLOAD_URL } from "@/lib/links";
+import { tokenPrefixLabel } from "@/lib/wording";
 import { WORKSPACE_ICONS, useWorkspaces } from "@/lib/workspaces";
 import { NewWorkspaceDialog } from "@/components/workspace-switcher";
 
@@ -429,7 +430,7 @@ function TokensSection() {
           {list.data?.map((t) => (
             <div key={t.id} className="flex items-center gap-3 p-3 text-sm" data-testid={`row-token-${t.id}`}>
               <Icon icon="lucide:key" className="h-4 w-4 text-muted-foreground" />
-              <div className="flex-1"><div className="font-medium">{t.name}</div><div className="font-mono text-xs text-muted-foreground">{t.prefix}… · used {ago(t.lastUsedAt)}</div></div>
+              <div className="flex-1"><div className="font-medium">{t.name}</div><div className="font-mono text-xs text-muted-foreground">{tokenPrefixLabel(t.prefix)} · used {ago(t.lastUsedAt)}</div></div>
               <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setRev(t.id)} data-testid={`button-revoke-token-${t.id}`}>Revoke</Button>
             </div>
           ))}
@@ -826,8 +827,8 @@ function AccountSection() {
     <Section id="account" title="Account">
       <div className="flex items-center gap-4">
         <Avatar className="h-14 w-14"><AvatarImage src={user.imageUrl} /><AvatarFallback>{name.slice(0, 2).toUpperCase()}</AvatarFallback></Avatar>
-        <div className="flex-1"><div className="font-medium" data-testid="text-account-name">{name}</div><div className="text-sm text-muted-foreground">{user.email}</div><div className="text-xs text-muted-foreground">Member since {user.createdAt ? new Date(user.createdAt).toLocaleDateString() : "…"}</div></div>
-        <Button variant="outline" onClick={() => signOut({ redirectUrl: BASE || "/" })} data-testid="button-signout"><Icon icon="lucide:log-out" />Sign out</Button></div>
+        <div className="min-w-0 flex-1 break-words"><div className="font-medium" data-testid="text-account-name">{name}</div><div className="text-sm text-muted-foreground">{user.email}</div><div className="text-xs text-muted-foreground">Member since {user.createdAt ? new Date(user.createdAt).toLocaleDateString() : "…"}</div></div>
+        <Button variant="outline" className="shrink-0" onClick={() => signOut({ redirectUrl: BASE || "/" })} data-testid="button-signout"><Icon icon="lucide:log-out" />Sign out</Button></div>
       <Row label="Password" hint="We'll email you a one-time code to set a new password.">
         <Button variant="outline" asChild data-testid="link-reset-password">
           <a href={`/recover${user.email ? `#login=${encodeURIComponent(user.email)}` : ""}`}><Icon icon="lucide:key-round" />Reset password</a>

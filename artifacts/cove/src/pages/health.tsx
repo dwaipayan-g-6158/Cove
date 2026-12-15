@@ -13,6 +13,7 @@ import { MoveDialog } from "@/components/dial-dialogs";
 import { HEALTH_META, ago, errMessage, invalidateLibrary, useOpenDial } from "@/lib/cove";
 import { cn } from "@/lib/utils";
 import { deleteWithUndo, usePendingDeletes } from "@/lib/undo";
+import { plural } from "@/lib/wording";
 import { DuplicatesSection } from "@/components/duplicates";
 
 function ScoreRing({ score }: { score: number }) {
@@ -53,7 +54,7 @@ export default function HealthPage() {
   });
 
   const run = (dialIds?: string[]) => start.mutate({ data: dialIds ? { dialIds } : {} }, {
-    onSuccess: (j) => { setJobId(j.id); setSel(new Set()); toast.message(dialIds ? `Checking ${dialIds.length} links` : "Checking your whole library"); },
+    onSuccess: (j) => { setJobId(j.id); setSel(new Set()); toast.message(dialIds ? `Checking ${plural(dialIds.length, "link")}` : "Checking your whole library"); },
     onError: (e) => toast.error(errMessage(e)),
   });
   const fixUrl = (d: Dial) => d.finalUrl && update.mutate({ id: d.id, data: { url: d.finalUrl } }, {

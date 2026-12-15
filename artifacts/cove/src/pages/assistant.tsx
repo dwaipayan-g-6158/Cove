@@ -162,7 +162,7 @@ export default function AssistantPage() {
           </div>
         </div>
       </div>
-      <Confirm open={delId !== null} onOpenChange={(o) => !o && setDelId(null)} title="Delete this conversation?" onConfirm={() => delId && del.mutate({ id: delId }, { onSuccess: () => { qc.invalidateQueries({ queryKey: getListConversationsQueryKey() }); if (activeId === delId) setActiveId(conversationAfterDelete(convs.data?.map((c) => c.id), delId)); toast.success("Conversation deleted"); } })} />
+      <Confirm open={delId !== null} onOpenChange={(o) => !o && setDelId(null)} title="Delete this conversation?" onConfirm={() => delId && del.mutate({ id: delId }, { onSuccess: () => { qc.invalidateQueries({ queryKey: getListConversationsQueryKey() }); if (activeId === delId) setActiveId(conversationAfterDelete(convs.data?.map((c) => c.id), delId)); toast.success("Conversation deleted"); }, onError: (e) => toast.error(errMessage(e)) })} />
     </div>
   );
 }

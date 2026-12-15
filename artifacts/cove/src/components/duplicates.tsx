@@ -18,11 +18,11 @@ function DuplicateCard({ set, onMerge, busy }: { set: DuplicateSet; onMerge: (ke
   const [keepId, setKeepId] = useState(() => bestOf(set.dials).id);
   const keep = set.dials.find((d) => d.id === keepId) ?? set.dials[0]!;
   return (
-    <motion.div layout initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97 }} className="glass rounded-2xl p-4" data-testid={`duplicate-set-${keep.id}`}>
+    <motion.div layout initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97 }} className="glass min-w-0 rounded-2xl p-4" data-testid={`duplicate-set-${keep.id}`}>
       <div className="mb-3 flex items-center gap-2">
         <Favicon url={keep.faviconUrl} domain={keep.domain} className="h-4 w-4" />
         <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">{set.key}</span>
-        <Button size="sm" onClick={() => onMerge(keep, set)} disabled={busy} data-testid={`button-merge-${keep.id}`}>
+        <Button size="sm" className="shrink-0" onClick={() => onMerge(keep, set)} disabled={busy} data-testid={`button-merge-${keep.id}`}>
           <Icon icon={busy ? "lucide:loader-circle" : "lucide:merge"} className={busy ? "animate-spin" : ""} />Merge {set.dials.length} into one
         </Button>
       </div>
@@ -87,7 +87,7 @@ export function DuplicatesSection() {
       ) : sets.length === 0 ? (
         <EmptyState icon="lucide:copy-check" title="No duplicates" body="Every link in your cove is saved once." />
       ) : (
-        <div className="grid gap-3 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           {sets.map((s) => <DuplicateCard key={s.key} set={s} busy={busyKey === s.key} onMerge={(k, set) => void mergeSet(k, set).then(refresh)} />)}
         </div>
       )}
