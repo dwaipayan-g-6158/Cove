@@ -155,7 +155,7 @@ export default function AssistantPage() {
           </div>
         </div>
       </div>
-      <Confirm open={delId !== null} onOpenChange={(o) => !o && setDelId(null)} title="Delete this conversation?" onConfirm={() => delId && del.mutate({ id: delId }, { onSuccess: () => { qc.invalidateQueries({ queryKey: getListConversationsQueryKey() }); if (activeId === delId) setActiveId(null); toast.success("Conversation deleted"); } })} />
+      <Confirm open={delId !== null} onOpenChange={(o) => !o && setDelId(null)} title="Delete this conversation?" onConfirm={() => delId && del.mutate({ id: delId }, { onSuccess: () => { qc.invalidateQueries({ queryKey: getListConversationsQueryKey() }); if (activeId === delId) setActiveId(null); toast.success("Conversation deleted"); }, onError: (e) => toast.error(errMessage(e)) })} />
     </div>
   );
 }

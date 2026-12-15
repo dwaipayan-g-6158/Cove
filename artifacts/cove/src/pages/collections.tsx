@@ -135,7 +135,7 @@ export function CollectionsPage() {
         </div>
       )}
       <CollectionDialog open={dlg.open} collection={dlg.c} onOpenChange={(o) => setDlg((s) => ({ ...s, open: o }))} onSaved={(c) => !dlg.c && setLoc(`/collections/${c.id}`)} />
-      <Confirm open={!!delC} onOpenChange={(o) => !o && setDelC(null)} title={`Delete “${delC?.name}”?`} body="The links stay in your library; only the collection goes." onConfirm={() => delC && del.mutate({ id: delC.id }, { onSuccess: () => { toast.success("Collection deleted"); invalidateLibrary(qc); } })} />
+      <Confirm open={!!delC} onOpenChange={(o) => !o && setDelC(null)} title={`Delete “${delC?.name}”?`} body="The links stay in your library; only the collection goes." onConfirm={() => delC && del.mutate({ id: delC.id }, { onSuccess: () => { toast.success("Collection deleted"); invalidateLibrary(qc); }, onError: (e) => toast.error(errMessage(e)) })} />
     </div>
   );
 }
@@ -229,7 +229,7 @@ export function CollectionDetailPage() {
       {c && <CollectionDialog open={edit} onOpenChange={setEdit} collection={c} onSaved={() => qc.invalidateQueries({ queryKey: getGetCollectionQueryKey(id) })} />}
       {c && <AddLinksDialog collectionId={id} existing={data?.dials.map((d) => d.id) ?? []} open={adding} onOpenChange={setAdding} />}
       <DialDrawer id={drawer} onOpenChange={(o) => !o && setDrawer(null)} />
-      <Confirm open={confirm} onOpenChange={setConfirm} title="Delete this collection?" body="The links stay in your library." onConfirm={() => del.mutate({ id }, { onSuccess: () => { toast.success("Collection deleted"); invalidateLibrary(qc); setLoc("/collections"); } })} />
+      <Confirm open={confirm} onOpenChange={setConfirm} title="Delete this collection?" body="The links stay in your library." onConfirm={() => del.mutate({ id }, { onSuccess: () => { toast.success("Collection deleted"); invalidateLibrary(qc); setLoc("/collections"); }, onError: (e) => toast.error(errMessage(e)) })} />
     </div>
   );
 }
