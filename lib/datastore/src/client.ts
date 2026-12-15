@@ -3,6 +3,7 @@ import type { IncomingMessage } from "node:http";
 import { decodeRow, encodeRow, type Row } from "./codec";
 import { id, q, selectAll, unwrap, type ZcqlRunner } from "./zcql";
 import { STRATUS_BUCKET, type TableName } from "./tables";
+import type { Store } from "./store";
 
 // The server talks to Data Store with admin scope; per-user isolation is enforced
 // in the repo layer by always filtering on `user_key`. App User table permissions
@@ -14,7 +15,7 @@ export function appFor(req: IncomingMessage): App {
   return catalyst.initialize(req as never, { scope: "admin" } as never);
 }
 
-export class Store {
+export class CatalystStore implements Store {
   constructor(private readonly app: App) {}
 
   private run: ZcqlRunner = (query) =>

@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import type { Store } from "./client";
+import type { Store } from "./store";
 
 // Carries the per-request Store through helpers that only receive a userId
 // (settings, workspaces, snapshot, enrich), so their signatures stay unchanged.
