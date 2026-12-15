@@ -25,18 +25,8 @@ jobs:
   # Layout checks (title alignment, no sideways scroll, no blank pages) on desktop and PWA/mobile sizes.
   e2e-layout:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: cove
-        ports: ["5432:5432"]
-        options: >-
-          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      DATABASE_URL: postgres://postgres:postgres@localhost:5432/cove
+      COVE_DATA: memory
       API_PORT: 8080
       WEB_PORT: 5173
       BASE_PATH: /
@@ -55,7 +45,6 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm run db:push
       - name: Start dev server
         run: |
           nohup pnpm dev > dev.log 2>&1 &
