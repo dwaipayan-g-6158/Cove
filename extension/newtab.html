@@ -6,6 +6,7 @@
   <title>New Tab</title>
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="newtab.css" />
+  <link rel="stylesheet" href="calm.css" />
 </head>
 <body>
   <div class="bg" id="bg" aria-hidden="true"></div>
@@ -45,7 +46,10 @@
       </a>
     </section>
 
-    <nav class="tabs" id="tabs" role="tablist" aria-label="Groups"></nav>
+    <nav class="tabs" id="tabs" aria-label="Group tabs">
+      <div class="tabs-scroll" id="tabs-scroll" role="tablist" aria-label="Groups"></div>
+      <a class="tab manage" id="tabs-manage" title="Add or arrange groups in Cove"><span data-icon="plus"></span><span>Manage</span></a>
+    </nav>
     <section class="grid" id="grid" aria-label="Speed dial"></section>
     <section class="results glass" id="results" hidden aria-label="Search results" role="listbox"></section>
 
@@ -105,10 +109,11 @@
 
       <section>
         <h3 class="eyebrow">Background</h3>
-        <div class="setting">
+        <div class="setting stack">
           <span class="s-text"><span class="s-title">Style</span></span>
-          <span class="seg" id="bg-kind"><button data-v="cove">Cove</button><button data-v="sample">Samples</button><button data-v="solid">Color</button><button data-v="image">Picture</button></span>
+          <span class="seg wrap" id="bg-kind"><button data-v="cove">Cove</button><button data-v="calm">Calm</button><button data-v="sample">Samples</button><button data-v="solid">Color</button><button data-v="image">Picture</button></span>
         </div>
+        <div class="setting sub wp-row" data-show-if-bg="calm"><span class="seg wp-grid" id="calm-scenes"></span></div>
         <div class="setting sub wp-row" data-show-if-bg="sample"><span class="seg wp-grid" id="bg-samples"></span></div>
         <label class="setting sub" data-show-if-bg="solid"><span class="s-text"><span class="s-title">Color</span></span><input type="color" id="bg-color" class="color-input" /></label>
         <div class="setting sub" data-show-if-bg="image">
@@ -116,7 +121,7 @@
           <button class="btn sm" id="bg-pick"><span data-icon="image"></span>Choose…</button>
           <input type="file" id="bg-file" accept="image/*" hidden />
         </div>
-        <label class="setting sub" data-show-if-bg="solid sample image"><span class="s-text"><span class="s-title">Dim</span></span><input type="range" id="bg-dim" min="0" max="0.8" step="0.05" /></label>
+        <label class="setting sub" data-show-if-bg="solid sample image calm"><span class="s-text"><span class="s-title">Dim</span></span><input type="range" id="bg-dim" min="0" max="0.8" step="0.05" /></label>
         <label class="setting sub" data-show-if-bg="image"><span class="s-text"><span class="s-title">Blur</span></span><input type="range" id="bg-blur" min="0" max="24" step="1" /></label>
       </section>
 
