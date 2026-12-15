@@ -73,10 +73,10 @@ Cove is a private bookmark home for Zoho (free for @zohocorp.com addresses) in t
 
 | Environment | URL |
 |---|---|
-| Development | https://cove.development.catalystappsail.in |
+| Development | https://cove-50048971132.development.catalystappsail.in |
 | Production | https://cove.catalystappsail.in |
 
-Test on Development first; promote to Production only after confirmation. Each environment's `APP_HOST` must match its URL (no scheme), e.g. `node scripts/write-app-config.mjs cove.development.catalystappsail.in`.
+Test on Development first; promote to Production only after confirmation. Each environment's `APP_HOST` must match its URL (no scheme), e.g. `node scripts/write-app-config.mjs cove-50048971132.development.catalystappsail.in`.
 
 ## Gotchas
 

@@ -25,7 +25,7 @@ Project `31210000001793224` · org `60066539659` · Dev URL `https://cove-500489
 
 ## Known items
 - Desktop tray probe errors on `/settings` (`127.0.0.1:47615–47617`) also occur on localhost.
-- Short host `cove.development.catalystappsail.in` answers 400 for every path (held by the deleted project) yet is `APP_HOST`; the Join mail redirect is built from it. Owner decision: attach it to this AppSail, or set `APP_INVITE_REDIRECT_URL` to the cove-<zaid> host (see `.agents/memory/hosting-urls.md`).
+- The old short Development host (`cove.development.catalystappsail.in`) was deleted by the owner on 2026-12-15. `APP_HOST` is the `cove-<zaid>` host; the Join mail redirect defaults to it (see `.agents/memory/hosting-urls.md`). Whether Catalyst accepts that host as an invite `redirect_url` is not confirmed (needs one real Join).
 - No Content-Security-Policy; CORS reflects any Origin with credentials (not exploitable today; the extension and desktop app depend on it).
 - No third-party API keys configured; AI features stay off as on localhost without keys.
 - Localhost baseline was not recorded with Playwright.

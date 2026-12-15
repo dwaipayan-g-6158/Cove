@@ -72,7 +72,7 @@ Detail, repro steps and screenshots per area: `docs/sweep/*.md`. Specs: `e2e/cat
 | Response headers: no `X-Powered-By`, `Referrer-Policy`, `Permissions-Policy` | **FIXED** 548356c; verified live on `/` |
 | No Content-Security-Policy | OPEN (low): needs its own design (inline styles, Iconify, the Catalyst frame, SmartBrowz images); ship Report-Only first |
 | CORS reflects any Origin with credentials | OPEN (defence in depth): not exploitable today (SameSite=Lax session, Origin check on writes, Bearer is not ambient); the browser extension and desktop app depend on it |
-| **Short host `cove.development.catalystappsail.in` answers 400 for every path** yet is `APP_HOST`; the Join mail's `redirect_url` is built from it | **OPEN, needs the owner**: platform routing, not app code. Either attach the short host to this AppSail, or set `APP_INVITE_REDIRECT_URL` to the working host after confirming Catalyst accepts it (Join cannot be tested without sending real mail). See `.agents/memory/hosting-urls.md` |
+| **The old short host `cove.development.catalystappsail.in` answered 400 for every path** yet was `APP_HOST` | **Resolved 2026-12-15**: the owner deleted that host. `APP_HOST` is now `cove-50048971132.development.catalystappsail.in` (the only Development host), so the Join mail's `redirect_url` defaults to it. The short-host spec block was removed. See `.agents/memory/hosting-urls.md` |
 | Not-found pages return HTTP 200 (SPA shell); an unknown collection id offers "Try again" | OPEN (low) |
 | Touch targets of 16-20 px (select checkboxes, switches) | OPEN (low, a11y) |
 | Failed remove-from-collection, token revoke and AI-key delete are silent (same missing `onError` as find-links-1/3) | OPEN (low): outside the bugs the sweep found; same one-line fix |

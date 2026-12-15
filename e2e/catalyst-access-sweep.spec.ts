@@ -7,7 +7,6 @@ import { expect, request as pwRequest, test, type APIRequestContext, type Browse
 // bounce routes, /welcome, not-found, mobile layout, response headers, host probes.
 // Never signs in/out. Bounce routes are only requested with NO storageState.
 const BASE = process.env.CATALYST_BASE_URL ?? "https://cove-50048971132.development.catalystappsail.in";
-const SHORT = "https://cove.development.catalystappsail.in";
 const SA = process.env.CATALYST_STATE_SUPERADMIN ?? "";
 const US = process.env.CATALYST_STATE_USER ?? "";
 const SHOTS = path.resolve(__dirname, "../docs/sweep/shots/access");
@@ -96,10 +95,10 @@ test.describe("anonymous API access", () => {
 
 // ---------------------------------------------------------------------------------------------- Origin check
 test.describe("Origin check", () => {
-  test("anonymous: foreign Origin refused (403), same-origin and alt host pass the check (then 401)", async () => {
+  test("anonymous: foreign Origin refused (403), same-origin passes the check (then 401)", async () => {
     const a = await api();
     const out: Record<string, number> = {};
-    for (const [label, origin] of [["foreign", "https://evil.example"], ["null", "null"], ["lookalike", BASE + ".evil.example"], ["same", BASE], ["short", SHORT]] as const) {
+    for (const [label, origin] of [["foreign", "https://evil.example"], ["null", "null"], ["lookalike", BASE + ".evil.example"], ["same", BASE]] as const) {
       const r = await a.post("/api/groups", { data: { name: "x" }, headers: { origin } });
       out[label] = r.status();
     }
@@ -108,7 +107,6 @@ test.describe("Origin check", () => {
     expect(out["null"]).toBe(403);
     expect(out["lookalike"]).toBe(403);
     expect(out["same"]).toBe(401);
-    expect(out["short"]).toBe(401);
   });
 
   test.describe("signed in", () => {
@@ -670,22 +668,5 @@ test.describe("session cookie attributes", () => {
       expect(app!.path).toBe("/");
     }
     note("cookies", out);
-  });
-});
-
-test.describe("short host (APP_HOST)", () => {
-  test("anonymous probe of " + SHORT, async () => {
-    const a = await api(undefined, SHORT);
-    const seen: Record<string, unknown> = {};
-    for (const p of ["/", "/api/healthz", "/api/auth/catalyst-status", "/api/me", "/home"]) {
-      const r = await a.get(p, { maxRedirects: 0 }).catch((e: Error) => ({ status: () => -1, headers: () => ({}), text: async () => String(e.message) }) as never);
-      const body = (await r.text()).slice(0, 140).replace(/\s+/g, " ");
-      seen[p] = { status: r.status(), location: r.headers()["location"], body };
-    }
-    const post = await a.post("/api/groups", { data: { name: "x" }, headers: { origin: SHORT } });
-    seen["POST /api/groups (Origin=short host)"] = post.status();
-    note("shortHost", seen);
-    test.fail(true, "BUG access-3: the short host (APP_HOST) is answered with 400 BAD_REQUEST by the Catalyst gateway for every path, so it never reaches the app");
-    expect((seen["/api/healthz"] as { status: number }).status).toBe(200);
   });
 });
