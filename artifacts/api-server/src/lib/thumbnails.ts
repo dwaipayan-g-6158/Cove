@@ -10,6 +10,7 @@ import { allowBrowserRequest, judgeLoadedPage, type CaptureFailure } from "./pag
 import type { PageStyleInput, ThemeColorEntry } from "./color";
 import { cleanLayout, PROBE_LAYOUT, type SiteLayoutData } from "./layout";
 import { logger } from "./logger";
+import { DeadlineError, withDeadline } from "./deadline";
 
 // Thumbnails live in local storage under <STORAGE_DIR>/thumbs/<uuid>.<ext>
 // and are served by GET /api/thumbnails/:key. Keys are unguessable UUIDs.
@@ -157,6 +158,26 @@ let activeShots = 0;
 const waiters: Array<() => void> = [];
 const MAX_CONCURRENT_SHOTS = 2;
 
+// Every remote-browser step has a deadline, so a wedged SmartBrowz session can't hold a capture slot
+// (and with it the enrichment queue) for minutes. The whole capture stays well under AppSail's ~30 s
+// request limit.
+const CONNECT_DEADLINE_MS = 8_000;
+const NEW_PAGE_DEADLINE_MS = 5_000;
+const CLOSE_DEADLINE_MS = 3_000;
+const PROTOCOL_TIMEOUT_MS = 15_000;
+export const CAPTURE_DEADLINE_MS = 18_000;
+
+function closeBrowser(b: Browser): void {
+  void (process.env.BROWSER_WS_ENDPOINT?.trim() ? b.disconnect() : b.close()).catch(() => undefined);
+}
+
+/** Forget a wedged browser so the next capture connects afresh. */
+function dropBrowser(): void {
+  const p = browserPromise;
+  browserPromise = null;
+  void p?.then(closeBrowser, () => undefined);
+}
+
 async function getBrowser(): Promise<Browser | null> {
   // A remote headless browser (e.g. Catalyst SmartBrowz) for hosts with no local Chrome, like AppSail.
   const wsEndpoint = process.env.BROWSER_WS_ENDPOINT?.trim();
@@ -164,25 +185,30 @@ async function getBrowser(): Promise<Browser | null> {
   if (!wsEndpoint && !exe) return null;
   if (!browserPromise) {
     const puppeteer = await import("puppeteer-core");
-    browserPromise = (
+    const p: Promise<Browser> = withDeadline(
       wsEndpoint
-        ? puppeteer.connect({ browserWSEndpoint: wsEndpoint })
+        ? puppeteer.connect({ browserWSEndpoint: wsEndpoint, protocolTimeout: PROTOCOL_TIMEOUT_MS })
         : puppeteer.launch({
             executablePath: exe!,
             headless: true,
+            protocolTimeout: PROTOCOL_TIMEOUT_MS,
             args: ["--no-sandbox", "--disable-setuid-sandbox", "--disable-dev-shm-usage", "--disable-gpu", "--hide-scrollbars", "--mute-audio"],
-          })
+          }),
+      CONNECT_DEADLINE_MS,
+      "browser connect",
+      { onLate: closeBrowser },
     )
       .then((b) => {
         b.on("disconnected", () => {
-          browserPromise = null;
+          if (browserPromise === p) browserPromise = null;
         });
         return b;
       })
       .catch((err) => {
-        browserPromise = null;
+        if (browserPromise === p) browserPromise = null;
         throw err;
       });
+    browserPromise = p;
   }
   return browserPromise;
 }
@@ -314,67 +340,75 @@ export async function screenshot(url: string): Promise<ScreenshotResult> {
   if (!isPublicHttpUrl(url)) return { ok: false, reason: "not_public" };
   await acquire();
   try {
-    const browser = await getBrowser();
-    if (!browser) return { ok: false, reason: "no_browser" };
-    const page = await browser.newPage();
-    let navBlocked = false;
-    try {
-      await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 0.5 });
-      await page.setUserAgent(
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36",
-      );
-      // Service workers would answer requests without passing through the check below.
-      await page.setBypassServiceWorker(true);
-      await page.setRequestInterception(true);
-      page.on("request", (req: HTTPRequest) => {
-        if (req.isInterceptResolutionHandled()) return;
-        if (allowBrowserRequest(req.url())) {
-          void req.continue().catch(() => undefined);
-          return;
-        }
-        if (req.isNavigationRequest() && req.frame() === page.mainFrame()) navBlocked = true;
-        void req.abort("blockedbyclient").catch(() => undefined);
-      });
-
-      let response;
-      try {
-        response = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 15000 });
-      } catch (err) {
-        if (navBlocked) return { ok: false, reason: "not_public" };
-        return { ok: false, reason: (err as Error).name === "TimeoutError" ? "timeout" : "unreachable" };
-      }
-      if (navBlocked) return { ok: false, reason: "not_public" };
-      if (!response) return { ok: false, reason: "unreachable" };
-      // Let late content settle; a page that never goes quiet is still worth a picture.
-      await page.waitForNetworkIdle({ idleTime: 500, concurrency: 2, timeout: 10000 }).catch(() => undefined);
-      await new Promise((r) => setTimeout(r, 600));
-      if (navBlocked) return { ok: false, reason: "not_public" };
-      if (page.url().startsWith("chrome-error://")) return { ok: false, reason: "unreachable" };
-
-      const probe = cleanProbe(await page.evaluate(PROBE_PAGE));
-      const verdict = judgeLoadedPage({ status: response.status(), html: probe.html, textLength: probe.textLength, mediaCount: probe.mediaCount });
-      if (verdict) return { ok: false, ...verdict };
-
-      const shot = await page.screenshot({ type: "jpeg", quality: 72 });
-      const buf = Buffer.from(shot);
-      if (buf.length <= 3000) return { ok: false, reason: "blank" };
-      // Layout is read before the forced light/dark sampling, in the page's normal mode.
-      const layout = cleanLayout(await page.evaluate(PROBE_LAYOUT).catch(() => null));
-      const schemeBackgrounds = await sampleSchemes(page);
-      return {
-        ok: true,
-        buf,
-        layout,
-        style: { themeColors: probe.themeColors, colorScheme: probe.colorScheme, background: probe.background, schemeBackgrounds },
-      };
-    } finally {
-      await page.close().catch(() => undefined);
-    }
+    // A capture that runs past its deadline frees the slot and drops the browser connection.
+    return await withDeadline(capture(url), CAPTURE_DEADLINE_MS, "page capture", { onTimeout: dropBrowser });
   } catch (err) {
     logger.warn({ err: (err as Error).message, url }, "Screenshot failed");
-    return { ok: false, reason: "unreachable" };
+    return { ok: false, reason: err instanceof DeadlineError ? "timeout" : "unreachable" };
   } finally {
     release();
+  }
+}
+
+async function capture(url: string): Promise<ScreenshotResult> {
+  const browser = await getBrowser();
+  if (!browser) return { ok: false, reason: "no_browser" };
+  const page = await withDeadline(browser.newPage(), NEW_PAGE_DEADLINE_MS, "new page", {
+    onTimeout: dropBrowser,
+    onLate: (p) => void p.close().catch(() => undefined),
+  });
+  let navBlocked = false;
+  try {
+    await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 0.5 });
+    await page.setUserAgent(
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/138.0.0.0 Safari/537.36",
+    );
+    // Service workers would answer requests without passing through the check below.
+    await page.setBypassServiceWorker(true);
+    await page.setRequestInterception(true);
+    page.on("request", (req: HTTPRequest) => {
+      if (req.isInterceptResolutionHandled()) return;
+      if (allowBrowserRequest(req.url())) {
+        void req.continue().catch(() => undefined);
+        return;
+      }
+      if (req.isNavigationRequest() && req.frame() === page.mainFrame()) navBlocked = true;
+      void req.abort("blockedbyclient").catch(() => undefined);
+    });
+
+    let response;
+    try {
+      response = await page.goto(url, { waitUntil: "domcontentloaded", timeout: 10000 });
+    } catch (err) {
+      if (navBlocked) return { ok: false, reason: "not_public" };
+      return { ok: false, reason: (err as Error).name === "TimeoutError" ? "timeout" : "unreachable" };
+    }
+    if (navBlocked) return { ok: false, reason: "not_public" };
+    if (!response) return { ok: false, reason: "unreachable" };
+    // Let late content settle; a page that never goes quiet is still worth a picture.
+    await page.waitForNetworkIdle({ idleTime: 500, concurrency: 2, timeout: 3000 }).catch(() => undefined);
+    await new Promise((r) => setTimeout(r, 600));
+    if (navBlocked) return { ok: false, reason: "not_public" };
+    if (page.url().startsWith("chrome-error://")) return { ok: false, reason: "unreachable" };
+
+    const probe = cleanProbe(await page.evaluate(PROBE_PAGE));
+    const verdict = judgeLoadedPage({ status: response.status(), html: probe.html, textLength: probe.textLength, mediaCount: probe.mediaCount });
+    if (verdict) return { ok: false, ...verdict };
+
+    const shot = await page.screenshot({ type: "jpeg", quality: 72 });
+    const buf = Buffer.from(shot);
+    if (buf.length <= 3000) return { ok: false, reason: "blank" };
+    // Layout is read before the forced light/dark sampling, in the page's normal mode.
+    const layout = cleanLayout(await page.evaluate(PROBE_LAYOUT).catch(() => null));
+    const schemeBackgrounds = await sampleSchemes(page);
+    return {
+      ok: true,
+      buf,
+      layout,
+      style: { themeColors: probe.themeColors, colorScheme: probe.colorScheme, background: probe.background, schemeBackgrounds },
+    };
+  } finally {
+    await withDeadline(page.close(), CLOSE_DEADLINE_MS, "close page").catch(() => undefined);
   }
 }
 

@@ -73,6 +73,23 @@ export function faviconFallback(domain: string): string {
   return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`;
 }
 
+/** The fields a user can edit while enrichment runs. */
+type UserEditable = Pick<Dial, "title" | "titleLocked" | "description" | "tags" | "category" | "contentType">;
+
+/**
+ * Pure: drop from the enrichment patch every field the user changed between the start of
+ * enrichment and now, so a PATCH made meanwhile keeps the user's value.
+ */
+export function keepUserEdits(start: UserEditable, current: UserEditable, patch: DialPatch): DialPatch {
+  const out: DialPatch = { ...patch };
+  if (current.titleLocked || current.title !== start.title) delete out.title;
+  if (current.description !== start.description) delete out.description;
+  if (current.category !== start.category) delete out.category;
+  if (current.contentType !== start.contentType) delete out.contentType;
+  if (current.tags.join("\n") !== start.tags.join("\n")) delete out.tags;
+  return out;
+}
+
 function requestTags(_userId: string, input: TagInput): TagOutput {
   return tagLinks([input])[0]!;
 }
@@ -89,7 +106,9 @@ async function deriveThumbnail(
   thumbnailSource: "og" | "screenshot" | "favicon" | "none";
   style?: PageStyleInput;
   layout?: SiteLayoutData | null;
+  shotTried: boolean;
 }> {
+  let shotTried = false;
   const tryOg = async () => {
     if (!meta?.imageUrl) return null;
     const img = await downloadImage(meta.imageUrl);
@@ -99,6 +118,7 @@ async function deriveThumbnail(
   };
   const tryShot = async () => {
     if (!pageReachable) return null;
+    shotTried = true;
     const shot = await screenshot(dial.finalUrl ?? dial.url);
     if (!shot.ok) {
       logger.info({ dialId: dial.id, reason: shot.reason, status: shot.status }, "Screenshot not saved");
@@ -111,12 +131,12 @@ async function deriveThumbnail(
   for (const fn of order) {
     try {
       const got = await fn();
-      if (got) return got;
+      if (got) return { ...got, shotTried };
     } catch (err) {
       logger.warn({ err: (err as Error).message, dialId: dial.id }, "Thumbnail step failed");
     }
   }
-  return { thumbnailUrl: null, thumbnailSource: "favicon" };
+  return { thumbnailUrl: null, thumbnailSource: "favicon", shotTried };
 }
 
 /** Fetch the page once and derive everything Cove knows about the link. */
@@ -156,6 +176,8 @@ export async function enrichDial(dialId: string, opts: EnrichOptions = FULL): Pr
       const shotFirst = await wantsScreenshotFirst(dial.userId, opts.screenshotFirst);
       const thumb = await deriveThumbnail({ ...dial, finalUrl: result.finalUrl }, meta, reachable, shotFirst);
       renderedStyle = thumb.style;
+      // A capture that failed or timed out isn't tried again just for the layout.
+      if (thumb.shotTried) layoutTried = true;
       if (thumb.thumbnailSource === "screenshot") {
         layoutTried = true;
         if (thumb.layout) patch.siteLayout = thumb.layout;
@@ -214,7 +236,10 @@ export async function enrichDial(dialId: string, opts: EnrichOptions = FULL): Pr
     }
 
     patch.enrichmentStatus = "done";
-    await dialsRepo.update(st, dialId, patch);
+    // Re-read right before writing: edits the user made while this ran win over the derived values.
+    const current = await dialsRepo.byIdAny(st, dialId);
+    if (!current) return;
+    await dialsRepo.update(st, dialId, keepUserEdits(dial, current, patch));
   } catch (err) {
     logger.error({ err, dialId }, "Enrichment failed");
     await dialsRepo.update(st, dialId, { enrichmentStatus: "failed", faviconUrl: dial.faviconUrl ?? faviconFallback(domainOf(dial.url)) });
