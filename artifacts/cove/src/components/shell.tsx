@@ -32,6 +32,7 @@ function useMedia(query: string) {
 import { BackgroundLayer } from "@/lib/appearance";
 import { BASE } from "@/lib/cove";
 import { cn } from "@/lib/utils";
+import { usePillTransition } from "@/lib/pill-motion";
 
 const MAIN = [
   { href: "/home", label: "Home", icon: "lucide:layout-grid" },
@@ -51,11 +52,12 @@ const INBOX_PARAMS = { inbox: true, limit: 1 };
 function InboxCount() {
   const { data } = useListDials(INBOX_PARAMS, { query: { queryKey: getListDialsQueryKey(INBOX_PARAMS), refetchInterval: 60_000 } });
   if (!data?.total) return null;
-  return <span className="relative ml-auto rounded-full bg-primary/15 px-1.5 font-mono text-[10px] font-semibold text-primary" data-testid="text-inbox-count">{data.total}</span>;
+  return <span className="relative z-10 ml-auto rounded-full bg-primary/15 px-1.5 font-mono text-[10px] font-semibold text-primary" data-testid="text-inbox-count">{data.total}</span>;
 }
 
 function NavItem({ href, label, icon, onNav }: { href: string; label: string; icon: string; onNav?: () => void }) {
   const [loc] = useLocation();
+  const pillTransition = usePillTransition();
   const active = loc === href || loc.startsWith(href + "/");
   return (
     <Link
@@ -64,9 +66,9 @@ function NavItem({ href, label, icon, onNav }: { href: string; label: string; ic
       className={cn("group relative flex items-center gap-3 rounded-xl px-3 py-2 text-[13.5px] font-medium transition-colors", active ? "text-foreground" : "text-sidebar-foreground/75 hover:text-foreground")}
       data-testid={`link-nav-${label.toLowerCase().replace(/\W+/g, "-")}`}
     >
-      {active && <motion.span layoutId="nav-pill" className="absolute inset-0 rounded-xl bg-card shadow-sm ring-1 ring-border/70" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}
-      <Icon icon={icon} className={cn("relative h-[18px] w-[18px] transition-transform group-hover:scale-110", active && "text-primary")} />
-      <span className="relative">{label}</span>
+      {active && <motion.span layoutId="nav-pill" className="absolute inset-0 z-0 rounded-xl bg-card shadow-sm ring-1 ring-border/70" transition={pillTransition} data-testid="pill-indicator-nav" />}
+      <Icon icon={icon} className={cn("relative z-10 h-[18px] w-[18px] transition-transform group-hover:scale-110", active && "text-primary")} />
+      <span className="relative z-10" data-testid={`text-nav-label-${label.toLowerCase().replace(/\W+/g, "-")}`}>{label}</span>
       {href === "/inbox" && <InboxCount />}
     </Link>
   );
@@ -128,13 +130,22 @@ function SidebarBody({ onSpotlight, onNav, themeOpen, setThemeOpen }: { onSpotli
         <span className="flex-1 text-left">Search or jump to…</span>
         <kbd className="rounded-md border bg-card/60 px-1.5 font-mono text-[10px]">{isMac ? "⌘" : "Ctrl"} K</kbd>
       </button>
-      {MAIN.map((n) => <NavItem key={n.href} {...n} onNav={onNav} />)}
-      <div className="eyebrow mb-1 mt-6 px-3">Harbor</div>
-      {TOOLS.map((n) => <NavItem key={n.href} {...n} onNav={onNav} />)}
+      {/* isolate: the sliding highlight sits below the labels of every item it passes, never above them. */}
+      <div className="isolate flex flex-col gap-1">
+        {MAIN.map((n) => <NavItem key={n.href} {...n} onNav={onNav} />)}
+        <div className="eyebrow mb-1 mt-6 px-3">Harbor</div>
+        {TOOLS.map((n) => <NavItem key={n.href} {...n} onNav={onNav} />)}
+      </div>
       <div className="mt-auto flex items-center gap-1 pt-4">
         <div className="min-w-0 flex-1"><AccountMenu /></div>
         {setThemeOpen && <ThemeSwitcher open={!!themeOpen} onOpenChange={setThemeOpen} side="top" align="end" />}
       </div>
+      <p className="flex items-center justify-center gap-1 pt-3 text-[11px] text-muted-foreground" data-testid="text-made-with-love">
+        Made with
+        <span className="heartbeat inline-flex text-dawn" aria-hidden="true" data-testid="icon-heart"><Icon icon="lucide:heart" className="h-3 w-3 fill-current" /></span>
+        <span className="sr-only">love</span>
+        by Zoho &amp; Dwai
+      </p>
     </div>
   );
 }
@@ -260,8 +271,8 @@ export function AppShell({ children }: { children: ReactNode }) {
         {/* No AnimatePresence "wait" exit: it could stall at opacity 0 and leave a page blank until reload. */}
         <motion.div
           key={loc.split("/")[1]}
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
           transition={{ duration: 0.22, ease: [0.2, 0.8, 0.2, 1] }}
           className="mx-auto w-full max-w-[1440px] px-4 py-6 md:px-8 md:py-10"
         >

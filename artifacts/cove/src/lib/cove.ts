@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { useRecordDialVisit, type Dial } from "@workspace/api-client-react";
+import { toast } from "sonner";
+import { getGetDialQueryKey, useRecordDialVisit, useRefreshDial, type Dial } from "@workspace/api-client-react";
 import { formatDistanceToNowStrict } from "date-fns";
 import { openExternal } from "@/lib/desktop";
 
@@ -14,6 +15,33 @@ export function errMessage(e: unknown, fallback = "Something went wrong"): strin
   if (d && typeof d.error === "string") return d.error;
   if (e instanceof Error && e.message) return e.message;
   return fallback;
+}
+
+/**
+ * Refresh a link's picture and details. The server holds the request while it fetches and screenshots the page
+ * (up to ~20s), so the click is acknowledged at once with a loading toast, which then becomes the outcome.
+ * mutateAsync, not mutate's callbacks: those are dropped if the page is left meanwhile, which would leave the
+ * loading toast on screen for good.
+ */
+export function useRefreshPicture() {
+  const qc = useQueryClient();
+  const refresh = useRefreshDial();
+  const run = (id: string) => {
+    const toastId = toast.loading("Refreshing picture…");
+    refresh.mutateAsync({ id }).then(
+      (d) => {
+        qc.setQueryData(getGetDialQueryKey(d.id), d);
+        invalidateLibrary(qc);
+        if (d.enrichmentStatus === "pending" || d.enrichmentStatus === "processing") {
+          toast.info("Still working on it. The picture will update on its own.", { id: toastId });
+        } else {
+          toast.success("Picture refreshed", { id: toastId });
+        }
+      },
+      (e) => { toast.error(errMessage(e, "Couldn't refresh the picture"), { id: toastId }); },
+    );
+  };
+  return { run, isPending: refresh.isPending };
 }
 
 const LIB_PREFIXES = ["/api/dials", "/api/library", "/api/groups", "/api/collections", "/api/rediscover", "/api/health", "/api/tags", "/api/search", "/api/activity", "/api/jobs"];

@@ -322,7 +322,8 @@ export function SpotlightPanel({
   };
   const hideDomain = (d: Dial) => {
     void blockSearchDomain({ domain: d.domain })
-      .then(() => { say(`${d.domain} is hidden from search. Undo in Settings → Search.`); return refreshSearch(); })
+      // The on-device index is trusted for 30s, so ask the server for a fresh copy now or the link would linger.
+      .then(() => { say(`${d.domain} is hidden from search. Undo in Settings → Search.`); return Promise.all([refreshSearch(), searchIndex.refresh()]); })
       .catch(() => say("Couldn't hide that site"));
   };
 

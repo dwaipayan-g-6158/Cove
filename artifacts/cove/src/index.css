@@ -230,6 +230,17 @@
   html, body {
     background: hsl(var(--background));
   }
+  /* Always reserve the page scrollbar's track. Otherwise the scrollbar appears when a page grows past the
+     window (a density change, a filter, a loaded list) and disappears when it shrinks, and everything
+     centred in the viewport slides sideways by half a scrollbar each time. */
+  html { overflow-y: scroll; }
+  /* react-remove-scroll (dialogs, menus) pads <body> by the scrollbar's width while it locks scrolling,
+     to stand in for a scrollbar it is about to hide. The track stays here, so that padding would itself
+     move the page. */
+  body[data-scroll-locked] { margin-right: 0 !important; }
+  /* A modal (the link details drawer, a dialog) sets pointer-events: none on <body>, and toasts, which live
+     outside it, inherit that: an "Undo" button was visible but could not be clicked. */
+  [data-sonner-toast] { pointer-events: auto; }
   body {
     @apply font-sans antialiased text-foreground;
     font-feature-settings: 'ss01', 'cv11';
@@ -333,10 +344,12 @@
     display: inline-flex; align-items: center; gap: 0.5rem; white-space: nowrap;
     border-radius: 999px; border: 1px solid hsl(var(--border)); padding: 0.4rem 0.9rem;
     font-size: 0.8125rem; font-weight: 500; color: hsl(var(--text-2));
-    transition: background-color .15s, color .15s, border-color .15s;
+    transition: color .22s ease, border-color .22s ease;
   }
   .chip:hover { color: hsl(var(--foreground)); border-color: hsl(var(--foreground) / 0.25); }
-  .chip[data-active='true'] { background: hsl(var(--foreground)); color: hsl(var(--background)); border-color: transparent; }
+  /* No background here: the sliding indicator (a layoutId motion.span in the active tab) is the only fill, so
+     the highlight is one motion, not a fade beside a slide. The label colour only has to arrive with it. */
+  .chip[data-active='true'] { color: hsl(var(--background)); border-color: transparent; }
   .eyebrow {
     font-family: var(--app-font-mono);
     font-size: 0.68rem;
@@ -401,8 +414,15 @@
 /* Theme switches cross-fade (View Transitions API, where supported). */
 ::view-transition-old(root),
 ::view-transition-new(root) { animation-duration: 0.35s; animation-timing-function: cubic-bezier(.2,.8,.2,1); }
+/* A heartbeat: two quick pulses, then a rest. */
+@keyframes heartbeat {
+  0%, 28%, 100% { transform: scale(1); }
+  14%, 42% { transform: scale(1.22); }
+}
+.heartbeat { animation: heartbeat 1.4s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
   .drift { animation: none; }
+  .heartbeat { animation: none; }
 }
 
 /* Clerk pseudo-states */

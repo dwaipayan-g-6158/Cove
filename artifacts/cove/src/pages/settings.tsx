@@ -8,7 +8,7 @@ import {
   getGetFocusBlocklistQueryKey, useListApiTokens, getListApiTokensQueryKey, useCreateApiToken, useRevokeApiToken,
   useListGroups, useUpdateWorkspace, useDeleteWorkspace, getListWorkspacesQueryKey,
   type Settings, type SettingsUpdate, type Workspace, type WorkspaceList, type WorkspaceUpdate,
-  useGetSearchStatus, useListBlockedDomains, getListBlockedDomainsQueryKey, unblockSearchDomain, clearSearchHistory,
+  useGetSearchStatus, getGetSearchStatusQueryKey, useReindexSearch, useGetMe, clearSearchHistory, type SearchStatus,
   useRefreshDialLayouts,
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
@@ -18,11 +18,12 @@ import { Switch } from "@/components/ui/switch";
 import { Slider } from "@/components/ui/slider";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Confirm, CoveMark, DIAL_STYLES, JobProgress, PageHeader, Pill, RowSkeletons, isJobActive, useJobPoll, type DialStyle } from "@/components/common";
+import { Confirm, CoveMark, DIAL_STYLES, JobProgress, PageHeader, RowSkeletons, isJobActive, useJobPoll, type DialStyle } from "@/components/common";
 import { MODES, ThemeSwatch } from "@/components/theme-switcher";
 import { useAppearance, loadFont } from "@/lib/appearance";
 import { BRAND_ICON, THEMES, contrastRatio, getTheme, mix, themeFromSeed, type Mode, type Theme, type ThemeId } from "@/lib/themes";
 import { ACCENTS, BASE, BG_PRESETS, FONTS, ago, copyText, errMessage, useHiddenGroups } from "@/lib/cove";
+import { useHiddenSites } from "@/lib/use-hidden-sites";
 import {
   isDesktop, setSpotlightShortcut, getSpotlightShortcut, pauseSpotlightShortcut, prettyShortcut, shortcutFromEvent,
   findTrayApp, connectTrayApp, disconnectTrayApp, type TrayApp,
@@ -61,10 +62,11 @@ function Row({ label, hint, children }: { label: string; hint?: ReactNode; child
     </div>
   );
 }
+/** The ::after copy is invisible and bold: every option reserves its bold width, so choosing one never resizes the control. */
 function Seg<T extends string>({ value, options, onChange, testid }: { value: T; options: [T, string][]; onChange: (v: T) => void; testid: string }) {
   return (
     <div className="inline-flex max-w-full flex-wrap rounded-xl bg-muted/70 p-1">
-      {options.map(([v, l]) => <button key={v} onClick={() => onChange(v)} className={cn("rounded-lg px-3 py-1.5 text-sm transition", value === v ? "bg-card font-medium shadow-sm" : "text-muted-foreground hover:text-foreground")} data-testid={`${testid}-${v}`}>{l}</button>)}
+      {options.map(([v, l]) => <button key={v} onClick={() => onChange(v)} data-label={l} className={cn("flex flex-col items-center rounded-lg px-3 py-1.5 text-sm transition after:invisible after:block after:h-0 after:overflow-hidden after:font-medium after:content-[attr(data-label)]", value === v ? "bg-card font-medium shadow-sm" : "text-muted-foreground hover:text-foreground")} data-testid={`${testid}-${v}`}>{l}</button>)}
     </div>
   );
 }
@@ -743,37 +745,131 @@ function TrayConnection() {
   );
 }
 
-function SearchSection() {
+/** While links are still being understood the card re-checks every few seconds, so the progress moves by itself. */
+const INDEXING_POLL_MS = 5_000;
+
+/** What "Meaning-based search" is, whether this server has it, and how far along it is. */
+function MeaningSearch({ st }: { st: SearchStatus | undefined }) {
   const qc = useQueryClient();
-  const status = useGetSearchStatus();
-  const blocked = useListBlockedDomains();
-  const st = status.data;
-  const refresh = () => {
-    void qc.invalidateQueries({ queryKey: getListBlockedDomainsQueryKey() });
-    void qc.invalidateQueries({ queryKey: ["/api/search"] });
+  const { data: me } = useGetMe();
+  const reindex = useReindexSearch();
+  const enabled = !!st?.semanticEnabled;
+  const understood = st?.embeddedDials ?? 0;
+  const total = st?.totalDials ?? 0;
+  const state = !st ? "checking" : !enabled ? "off" : understood < total ? "indexing" : "on";
+  const chip = { checking: "Checking…", off: "Off", indexing: `Indexing ${understood} of ${total}`, on: "On" }[state];
+  const startIndexing = () => {
+    reindex.mutateAsync().then(
+      (r) => {
+        toast.success(r.queued ? `Indexing ${r.queued} link${r.queued === 1 ? "" : "s"}. This can take a few minutes.` : "Nothing to index right now. Links still being fetched are added when they finish.");
+        void qc.invalidateQueries({ queryKey: getGetSearchStatusQueryKey() });
+      },
+      (e) => { toast.error(errMessage(e, "Couldn't start indexing")); },
+    );
   };
   return (
+    <div className="rounded-2xl border bg-card/50 p-4" data-testid="card-semantic-search">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="text-sm font-medium">Search by meaning</div>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Find a link by what it's about, not only the words in it. Searching “cheap flights” can also find a saved page called “Budget airlines”.
+          </p>
+        </div>
+        <span
+          className={cn("inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-[11px] font-medium", state === "on" ? "bg-kelp/12 text-kelp" : state === "indexing" ? "bg-primary/12 text-primary" : "bg-secondary text-secondary-foreground")}
+          data-testid="pill-semantic"
+        >
+          {chip}
+        </span>
+      </div>
+      {state === "off" && (
+        <div className="mt-3 space-y-2 text-xs text-muted-foreground">
+          <p>Not set up on this server. Search still works on titles, notes, tags and page text.</p>
+          {me?.isSuperadmin && (
+            <details className="rounded-lg bg-muted/60 px-3 py-2" data-testid="details-semantic-admin">
+              <summary className="cursor-pointer font-medium text-foreground">For admins</summary>
+              <p className="mt-2">
+                Set <code className="font-mono">EMBEDDINGS_API_KEY</code> on the server (any OpenAI-compatible embeddings service; optionally <code className="font-mono">EMBEDDINGS_BASE_URL</code> and <code className="font-mono">EMBEDDINGS_MODEL</code>) and restart it.
+                Link titles, notes and page text are sent to that service to be indexed.
+              </p>
+            </details>
+          )}
+        </div>
+      )}
+      {state === "indexing" && (
+        <div className="mt-3">
+          <div role="progressbar" aria-label="Links understood" aria-valuemin={0} aria-valuemax={total} aria-valuenow={understood} className="h-1.5 overflow-hidden rounded-full bg-muted" data-testid="progress-semantic">
+            <div className="h-full rounded-full bg-primary transition-[width] duration-500" style={{ width: `${Math.min(100, (understood / Math.max(1, total)) * 100)}%` }} />
+          </div>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+            <span>{understood} of {total} links understood so far. New links are added automatically.</span>
+            <Button variant="outline" size="sm" onClick={startIndexing} disabled={reindex.isPending} data-testid="button-reindex">Index my links</Button>
+          </div>
+        </div>
+      )}
+      {state === "on" && <p className="mt-3 text-xs text-muted-foreground">All {total} links can be found by meaning.</p>}
+    </div>
+  );
+}
+
+/** Add a site to the hidden list by hand. */
+function HideSiteForm({ hide }: { hide: (domain: string) => Promise<void> }) {
+  const [value, setValue] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const submit = async () => {
+    if (!value.trim() || busy) return;
+    setBusy(true);
+    try {
+      await hide(value.trim());
+      setValue("");
+      setError(null);
+    } catch (err) {
+      setError(errMessage(err, "Couldn't hide that site"));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); void submit(); }} className="mt-3 flex items-start gap-2">
+      <div className="min-w-0 flex-1">
+        <Input value={value} onChange={(e) => { setValue(e.target.value); setError(null); }} placeholder="Paste a site, like news.example.com" aria-label="Site to hide from search" aria-invalid={!!error} data-testid="input-hide-site" />
+        {error && <p role="alert" className="mt-1 text-xs text-destructive" data-testid="text-hide-site-error">{error}</p>}
+      </div>
+      <Button type="submit" variant="outline" disabled={!value.trim() || busy} data-testid="button-hide-site">Hide site</Button>
+    </form>
+  );
+}
+
+function SearchSection() {
+  const qc = useQueryClient();
+  const status = useGetSearchStatus({
+    query: {
+      queryKey: getGetSearchStatusQueryKey(),
+      refetchInterval: (q) => (q.state.data?.semanticEnabled && q.state.data.embeddedDials < q.state.data.totalDials ? INDEXING_POLL_MS : false),
+    },
+  });
+  const sites = useHiddenSites();
+  const st = status.data;
+  return (
     <Section id="search" title="Search" sub="How Spotlight finds your links. Try “quoted phrases”, a OR b, -exclude, has:note and lang:de.">
-      <Row
-        label="Meaning-based search"
-        hint={st?.semanticEnabled
-          ? `On. ${st.embeddedDials} of ${st.totalDials} links understood so far.`
-          : "Off. Set EMBEDDINGS_API_KEY on the server to find links by meaning, not just matching words."}
-      >
-        <Pill className={st?.semanticEnabled ? "bg-kelp/12 text-kelp" : ""} data-testid="pill-semantic">{st?.semanticEnabled ? "On" : "Off"}</Pill>
-      </Row>
+      <MeaningSearch st={st} />
       <Row label="Search index" hint={st ? `${st.indexedDials} of ${st.totalDials} links indexed, including page text.` : "Checking…"}>
         <span />
       </Row>
       <div>
         <div className="text-sm font-medium">Hidden sites</div>
-        <div className="text-xs text-muted-foreground">Sites you chose to never show in search. Hide one from a Spotlight result.</div>
+        <div className="text-xs text-muted-foreground">
+          Sites that never show up in search. Hiding a site hides its subdomains too. You can also hide a link's site from its details, or from a Spotlight result.
+        </div>
+        <HideSiteForm hide={sites.hide} />
         <div className="mt-3 flex flex-wrap gap-2">
-          {(blocked.data ?? []).length === 0 && <span className="text-xs text-muted-foreground">None</span>}
-          {(blocked.data ?? []).map((d) => (
+          {sites.hidden.length === 0 && <span className="text-xs text-muted-foreground">None</span>}
+          {sites.hidden.map((d) => (
             <span key={d} className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-xs" data-testid={`blocked-domain-${d}`}>
               {d}
-              <button onClick={() => void unblockSearchDomain(d).then(refresh)} className="text-muted-foreground hover:text-foreground" aria-label={`Show ${d} again`}>
+              <button onClick={() => void sites.show(d)} className="text-muted-foreground hover:text-foreground" aria-label={`Show ${d} again`}>
                 <Icon icon="lucide:x" className="h-3 w-3" />
               </button>
             </span>

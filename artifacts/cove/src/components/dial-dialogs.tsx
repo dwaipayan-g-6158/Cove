@@ -3,19 +3,22 @@ import { Icon } from "@iconify/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
-  useCreateDial, usePreviewUrl, useCreateDialsBulk, useGetDial, getGetDialQueryKey, useUpdateDial, useRefreshDial,
+  useCreateDial, usePreviewUrl, useCreateDialsBulk, useGetDial, getGetDialQueryKey, useUpdateDial,
   useListGroups, useListCollections, useBulkDialAction, useSetDialThumbnail, type UrlPreview, type Dial,
 } from "@workspace/api-client-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Confirm, Favicon, HealthBadge, Pill, Thumb } from "@/components/common";
-import { ago, errMessage, invalidateLibrary, useDebounced, useOpenDial } from "@/lib/cove";
+import { ago, errMessage, invalidateLibrary, useDebounced, useOpenDial, useRefreshPicture } from "@/lib/cove";
+import { hiddenBy } from "@/lib/hidden-sites";
+import { useHiddenSites } from "@/lib/use-hidden-sites";
 import { deleteWithUndo } from "@/lib/undo";
 import { cn } from "@/lib/utils";
 
@@ -26,6 +29,44 @@ const THUMB_SOURCES = [
   { id: "url", label: "Image link", icon: "lucide:link" },
   { id: "upload", label: "Upload", icon: "lucide:upload" },
 ] as const;
+
+/** A click on a toast (its Undo button) is outside the drawer as far as Radix can tell, but it must not close it. */
+const ignoreToastClicks = (e: Event) => {
+  if ((e.target as HTMLElement | null)?.closest?.("[data-sonner-toast]")) e.preventDefault();
+};
+
+/** One click to keep a link's whole site out of search (Spotlight and the search page); its links stay in the library. */
+function HideFromSearch({ domain }: { domain: string }) {
+  const sites = useHiddenSites();
+  const [busy, setBusy] = useState(false);
+  const by = hiddenBy(domain, sites.hidden);
+  const label = by === null ? `Hide ${domain} from search` : by === domain ? "Hidden from search" : `Hidden from search because ${by} is hidden`;
+  const toggle = async () => {
+    setBusy(true);
+    try {
+      if (by !== null) {
+        await sites.show(by);
+        toast.success(`${by} shows up in search again`);
+      } else {
+        await sites.hide(domain);
+        toast.success(`${domain} is hidden from search`, { action: { label: "Undo", onClick: () => void sites.show(domain) } });
+      }
+    } catch (e) {
+      toast.error(errMessage(e, "Couldn't change that"));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-xl bg-muted/60 px-3 py-2.5">
+      <div className="min-w-0">
+        <div className="truncate text-sm font-medium" data-testid="label-hide-from-search">{label}</div>
+        <div className="text-xs text-muted-foreground">Its links stay in your library. Search never shows them.</div>
+      </div>
+      <Switch checked={by !== null} onCheckedChange={() => void toggle()} disabled={busy || !sites.loaded} aria-label={label} data-testid="switch-hide-from-search" />
+    </div>
+  );
+}
 
 /** Change a tile's picture: the site's icon, a fresh capture of the page, an image address, or an uploaded image. */
 function ThumbnailEditor({ dial }: { dial: Dial }) {
@@ -263,7 +304,7 @@ export function DialDrawer({ id, onOpenChange }: { id: string | null; onOpenChan
   const { data: dial, isLoading } = useGetDial(id ?? "", { query: { enabled: !!id, queryKey: getGetDialQueryKey(id ?? "") } });
   const { data: groups } = useListGroups();
   const update = useUpdateDial();
-  const refresh = useRefreshDial();
+  const refresh = useRefreshPicture();
   const openDial = useOpenDial();
   const [form, setForm] = useState({ title: "", url: "", description: "", notes: "", tags: "", category: "", contentType: "", groupId: "none" });
   const initFor = useRef<string | null>(null);
@@ -295,10 +336,7 @@ export function DialDrawer({ id, onOpenChange }: { id: string | null; onOpenChan
       onError: (e) => toast.error(errMessage(e)),
     });
   };
-  const doRefresh = () => dial && refresh.mutate({ id: dial.id }, {
-    onSuccess: (d) => { qc.setQueryData(getGetDialQueryKey(d.id), d); invalidateLibrary(qc); toast.success("Refreshing picture and details"); },
-    onError: (e) => toast.error(errMessage(e)),
-  });
+  const doRefresh = () => dial && refresh.run(dial.id);
   const togglePin = () => dial && update.mutate({ id: dial.id, data: { pinned: !dial.pinned } }, {
     onSuccess: (d) => { qc.setQueryData(getGetDialQueryKey(d.id), d); invalidateLibrary(qc); toast.success(d.pinned ? "Pinned" : "Unpinned"); },
   });
@@ -311,7 +349,7 @@ export function DialDrawer({ id, onOpenChange }: { id: string | null; onOpenChan
 
   return (
     <Sheet open={!!id} onOpenChange={onOpenChange}>
-      <SheetContent className="glass-strong scroll-thin w-full overflow-y-auto border-l p-0 sm:max-w-md">
+      <SheetContent className="glass-strong scroll-thin w-full overflow-y-auto border-l p-0 sm:max-w-md" onInteractOutside={ignoreToastClicks}>
         <SheetTitle className="sr-only">Link details</SheetTitle>
         {isLoading || !dial ? (
           <div className="space-y-3 p-6"><div className="shimmer aspect-[16/10] rounded-2xl bg-muted" /><div className="shimmer h-6 w-2/3 rounded bg-muted" /></div>
@@ -336,6 +374,7 @@ export function DialDrawer({ id, onOpenChange }: { id: string | null; onOpenChan
                 <Button size="sm" variant="outline" onClick={doRefresh} disabled={refresh.isPending} data-testid="button-drawer-refresh"><Icon icon="lucide:refresh-cw" className={refresh.isPending ? "animate-spin" : ""} />Refresh</Button>
                 <Button size="sm" variant="ghost" className="text-destructive" onClick={doDelete} data-testid="button-drawer-delete"><Icon icon="lucide:trash-2" />Delete</Button>
               </div>
+              <HideFromSearch domain={dial.domain} />
               <div className="grid grid-cols-3 gap-2 text-center">
                 {[["Visits", dial.visitCount], ["Last open", ago(dial.lastVisitedAt)], ["Saved", ago(dial.createdAt)]].map(([l, v]) => (
                   <div key={l as string} className="rounded-xl bg-muted/60 p-2"><div className="eyebrow !text-[9px]">{l}</div><div className="mt-0.5 text-xs font-medium">{v}</div></div>
