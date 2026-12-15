@@ -106,7 +106,9 @@ async function deriveThumbnail(
   thumbnailSource: "og" | "screenshot" | "favicon" | "none";
   style?: PageStyleInput;
   layout?: SiteLayoutData | null;
+  shotTried: boolean;
 }> {
+  let shotTried = false;
   const tryOg = async () => {
     if (!meta?.imageUrl) return null;
     const img = await downloadImage(meta.imageUrl);
@@ -116,6 +118,7 @@ async function deriveThumbnail(
   };
   const tryShot = async () => {
     if (!pageReachable) return null;
+    shotTried = true;
     const shot = await screenshot(dial.finalUrl ?? dial.url);
     if (!shot.ok) {
       logger.info({ dialId: dial.id, reason: shot.reason, status: shot.status }, "Screenshot not saved");
@@ -128,12 +131,12 @@ async function deriveThumbnail(
   for (const fn of order) {
     try {
       const got = await fn();
-      if (got) return got;
+      if (got) return { ...got, shotTried };
     } catch (err) {
       logger.warn({ err: (err as Error).message, dialId: dial.id }, "Thumbnail step failed");
     }
   }
-  return { thumbnailUrl: null, thumbnailSource: "favicon" };
+  return { thumbnailUrl: null, thumbnailSource: "favicon", shotTried };
 }
 
 /** Fetch the page once and derive everything Cove knows about the link. */
@@ -173,6 +176,8 @@ export async function enrichDial(dialId: string, opts: EnrichOptions = FULL): Pr
       const shotFirst = await wantsScreenshotFirst(dial.userId, opts.screenshotFirst);
       const thumb = await deriveThumbnail({ ...dial, finalUrl: result.finalUrl }, meta, reachable, shotFirst);
       renderedStyle = thumb.style;
+      // A capture that failed or timed out isn't tried again just for the layout.
+      if (thumb.shotTried) layoutTried = true;
       if (thumb.thumbnailSource === "screenshot") {
         layoutTried = true;
         if (thumb.layout) patch.siteLayout = thumb.layout;
