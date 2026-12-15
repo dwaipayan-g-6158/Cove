@@ -1,7 +1,8 @@
 export * from "./tables";
 export * from "./codec";
 export * from "./zcql";
-export { Store, appFor } from "./client";
+export type { Store } from "./store";
+export { CatalystStore, appFor } from "./client";
 export { runWithStore, currentStore, maybeStore } from "./context";
 export * from "./repo/users";
 export * from "./repo/settings";

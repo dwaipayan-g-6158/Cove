@@ -1,4 +1,4 @@
-import { Store } from "@workspace/datastore";
+import { CatalystStore, type Store } from "@workspace/datastore";
 import { logger } from "./logger";
 
 /**
@@ -61,7 +61,7 @@ export async function adminApp(): Promise<AdminApp | null> {
 export async function adminStore(): Promise<Store | null> {
   try {
     const app = await adminApp();
-    return app ? new Store(app as never) : null;
+    return app ? new CatalystStore(app as never) : null;
   } catch (err) {
     logger.warn({ err: (err as Error).message }, "Admin Catalyst app unavailable");
     return null;

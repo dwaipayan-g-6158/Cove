@@ -1,4 +1,4 @@
-import type { Store } from "../client";
+import type { Store } from "../store";
 import { q } from "../zcql";
 import { T } from "../tables";
 

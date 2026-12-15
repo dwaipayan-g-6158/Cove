@@ -1,4 +1,4 @@
-import type { Store } from "../client";
+import type { Store } from "../store";
 import { id, q } from "../zcql";
 import { T } from "../tables";
 import { toGroup, type GroupRow } from "./workspaces";
