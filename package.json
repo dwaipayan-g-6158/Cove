@@ -13,7 +13,7 @@
     "build": "pnpm run typecheck && pnpm --filter @workspace/cove run build && pnpm -r --filter \"!@workspace/cove\" --if-present run build",
     "typecheck:libs": "tsc --build",
     "typecheck": "pnpm run typecheck:libs && pnpm -r --filter \"./artifacts/**\" --filter \"./scripts\" --if-present run typecheck",
-    "test": "pnpm --filter @workspace/scripts exec tsx --test \"../lib/search-core/src/**/*.test.ts\" \"../artifacts/api-server/src/**/*.test.ts\" \"../artifacts/cove/src/**/*.test.ts\"",
+    "test": "pnpm --filter @workspace/scripts exec tsx --test \"../lib/search-core/src/**/*.test.ts\" \"../lib/datastore/src/**/*.test.ts\" \"../artifacts/api-server/src/**/*.test.ts\" \"../artifacts/cove/src/**/*.test.ts\"",
     "test:e2e": "playwright test"
   },
   "private": true,

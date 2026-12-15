@@ -32,8 +32,9 @@ A fake that silently returns wrong answers for syntax it does not understand, or
 - The data layer talks only to `Store`: 7 data methods (`select`, `first`, `count`, `insert`, `insertMany`, `update`,
   `remove`) and 3 object methods (`putObject`, `getObject`, `deleteObject`). It is created in two places:
   `middlewares/auth.ts` (`store(req)`) and `lib/catalyst-admin.ts` (`adminStore()`).
-- Query vocabulary the repo layer emits: `col = value`, `AND`, `IN (...)`, `IS NULL`, `IS NOT NULL`, `ORDER BY ROWID [DESC]`,
-  `LIMIT a, b`, `COUNT(ROWID)`, `DELETE ... WHERE`. Values are strings, numbers, `null`, and booleans stored as `'true'`/`'false'`.
+- Query vocabulary the repo layer emits (`where` text passed to the Store): `col = value`, `col IN (...)`, `col NOT IN (...)`,
+  `col IS NULL`, `col IS NOT NULL` (including `ROWID IS NOT NULL`), `AND`, `OR` and parentheses. `ORDER BY ROWID [DESC]` is passed
+  separately. Values are strings (quoted per `q()`), numbers, and `null` inside IN lists; booleans are stored as `'true'`/`'false'`.
 
 ## Approaches considered
 
