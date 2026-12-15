@@ -3,7 +3,9 @@
 Host `https://cove-50048971132.development.catalystappsail.in` · swept 2026-12-14/15 · four testers (speed-dial, find-links, settings-data, access) plus the lead.
 Detail, repro steps and screenshots per area: `docs/sweep/*.md`. Specs: `e2e/catalyst-speed-dial.spec.ts`, `catalyst-find-links.spec.ts`, `catalyst-settings-data.spec.ts`, `catalyst-access-sweep.spec.ts`, `catalyst-auth-ui.spec.ts`.
 
-**Status words.** PASS = behaved as designed. FIXED = bug found, fixed in this batch (commit), deployed to Development. OPEN = bug found, not fixed (reason given). BLOCKED = not exercised (reason given). FIXED items marked *unverified* are CSS/behaviour fixes no browser has seen yet.
+**Status words.** PASS = behaved as designed. FIXED = bug found, fixed in this batch (commit), deployed to Development and re-checked live (the matching test no longer carries `test.fail` and passes). OPEN = bug found, not fixed (reason given). BLOCKED = not exercised (reason given). *unverified* = fixed in code but no live check could prove it.
+
+**Live re-run after the fix deploy (Development, serial, one worker):** the four sweep specs plus the older smoke, roles, happy-path and access specs: **157 passed, 4 skipped, 0 failed** (11.4 min). The two intended expected-failures (no CSP, short host) behaved as expected. The login spec: 4 of 4 passed. Drag and drop (D04) was first run as the regular user, then in the full run. Afterwards the 13 baseline groups had the same names, counts and order, and no `E2E` group, dial, workspace or token was left. Skipped on purpose: accept a collection suggestion, the one real Assistant question (spends a built-in question), and the two account-wide Import / Restore tests (they passed earlier as the regular user, never against the owner's library).
 
 ## How it was run (and what was left out)
 - Accounts: `dwaipayan.g@zohocorp.com` (superadmin; the owner's real library) for the sweeps, `dwaipayan.g@zohotest.com` (regular user) for isolation and for the account-wide Import/Restore tests. Everything was created in throwaway `E2E <run-id>` groups/workspaces/tokens and deleted; the 13 baseline groups (names, dial counts, relative order) were identical at the end of every area.
@@ -22,9 +24,9 @@ Detail, repro steps and screenshots per area: `docs/sweep/*.md`. Specs: `e2e/cat
 | Inbox: save, file into a group, archive, delete | PASS |
 | Workspaces: create, switch, rename, delete keeps groups | PASS (cap of 12 and schedule auto-switch: BLOCKED, would create many workspaces on a shared account) |
 | User isolation (regular user vs the superadmin's groups/dials) | PASS |
-| **Tile drag-and-drop** did nothing (dial ids are strings, code tested `typeof id === "number"`) | **FIXED** 90fe49f, 21b71f3; *unverified in a browser* |
-| **Enrichment queue wedged for minutes after a hung remote browser** (intermittent) | **FIXED** 3dd8c05 (every remote-browser step now has a deadline; a timeout frees the slot and drops the cached connection) |
-| **Explicit "capture" picture hit the platform's 408 after ~34 s** | **FIXED** 76c6d6b (20 s limit, then a clear 504; `/refresh` answers "processing" and finishes in the background) |
+| **Tile drag-and-drop** did nothing (dial ids are strings, code tested `typeof id === "number"`) | **FIXED** 90fe49f, 21b71f3; verified live (D04: tiles reorder, a tile dropped on a tab moves, group order untouched) |
+| **Enrichment queue wedged for minutes after a hung remote browser** (intermittent) | **FIXED** 3dd8c05, 95c9f04 (every remote-browser step has a deadline; a timeout frees the slot; a connection that cannot open a page is dropped, and only that one). The wedge itself is intermittent and was not reproduced, so *unverified* under a real hang |
+| **Explicit "capture" picture hit the platform's 408 after ~34 s** | **FIXED** 76c6d6b (20 s limit, then a clear 504; `/refresh` answers "processing" and finishes in the background); live: capture of a real page answered 200 in 5.6 s |
 | Group-tab drag reorder with the mouse | BLOCKED (would reorder real groups; API reorder PASS) |
 
 ## B. Finding links (Library, Collections, Rediscover, Health, Assistant, Spotlight)
@@ -33,26 +35,26 @@ Detail, repro steps and screenshots per area: `docs/sweep/*.md`. Specs: `e2e/cat
 | Library: text, operators (`tag: site: type: group: has:note OR -word`), date phrases, empty state, odd input, facets, sort, four views, paging, error state | PASS |
 | Library always sends `sort=recent`, so it never shows best-match first | OPEN (note, by current design; Spotlight ranks by relevance) |
 | Collections: suggestions, create/edit/add/remove/delete, empty, unknown id | PASS ("Keep it" on a suggestion: BLOCKED, would create a collection of real links) |
-| **Failed collection delete was silent** | **FIXED** acc2b2a; *unverified* |
+| **Failed collection delete was silent** | **FIXED** acc2b2a; verified live |
 | Rediscover: invariants, empty, error | PASS (forgotten / never-opened / returning-fading need old data: BLOCKED) |
 | Health: good URL, unresolvable URL, failed start, empty state | PASS ("Check everything" BLOCKED: checks the whole real library) |
 | **Toast said "Checking 1 links"** | **FIXED** c95e374 |
 | Assistant: 429/502/500/network/409 paths, one real question (answer in ~6 s with citations) | PASS |
-| **"New conversation" snapped back to the newest conversation** | **FIXED** e28444d, db9ee0a; *unverified* |
-| **Failed conversation delete was silent** | **FIXED** acc2b2a; *unverified* |
+| **"New conversation" snapped back to the newest conversation** | **FIXED** e28444d, db9ee0a; verified live |
+| **Failed conversation delete was silent** | **FIXED** acc2b2a; verified live |
 | Spotlight: Ctrl+K on six routes, keyboard, operators, `/spotlight`, offline fallback | PASS |
-| **Edits made while enrichment ran were overwritten (category, kind, tags)** | **FIXED** 0ef8053 and d4ccc95 (the dial is compared as queued, then re-read before the final write) |
+| **Edits made while enrichment ran were overwritten (category, kind, tags)** | **FIXED** 0ef8053 and d4ccc95 (the dial is compared as queued, then re-read before the final write); verified live |
 
 ## C. Settings and data
 | Feature | Result |
 |---|---|
 | 9 themes x light/dark/auto, custom hue, Increase-contrast, scheduled dark, accent, tile style/pictures, wallpaper, typeface, layout options, real-capture switch, this-device group, focus mode, validation, sections | PASS |
 | API tokens: create, Bearer-only call, bad/no token 401, revoke | PASS |
-| **Token list showed a doubled ellipsis** | **FIXED** c95e374 |
+| **Token list showed a doubled ellipsis** | **FIXED** c95e374; verified live |
 | Export (API + UI), Import preview, Restore points list | PASS |
 | Import run, Restore point create/preview/delete (account-wide, guarded) | PASS as the regular user. Applying a restore point was never done |
 | Shared group page `/s/:slug` (links, images, unknown/odd slugs, unshare) | PASS |
-| **Unsharing took up to 60 s for someone who had already loaded the page** (`cache-control: public, max-age=60`) | **FIXED** 9c836f0 (`no-cache`; ETag keeps repeat loads cheap) |
+| **Unsharing took up to 60 s for someone who had already loaded the page** (`cache-control: public, max-age=60`) | **FIXED** 9c836f0 (`no-cache`; ETag keeps repeat loads cheap); verified live |
 | PWA manifest, icons, `sw.js` registration/caches (no `/api` cached), desktop downloads | PASS |
 | Workspace-card controls, search-history clearing, tile refresh, AI-key save, Spotlight shortcut recorder | BLOCKED (would change the owner's real data or need the desktop app) |
 
@@ -65,14 +67,21 @@ Detail, repro steps and screenshots per area: `docs/sweep/*.md`. Specs: `e2e/cat
 | Cookies (`__Host-` session, Secure, HttpOnly, Lax) | PASS |
 | `/welcome`: anonymous and activated redirects | PASS; the real no-access panel is BLOCKED (both test accounts are activated), rendered with a mocked `/api/me` and checked at 390 px |
 | 390 px on every route | PASS except the two below |
-| **`/settings` was 421-425 px wide at 390 px** (Sign out, FAB and bottom nav pushed off-screen) | **FIXED** 136f7be; *unverified*; a long server-URL button in the extension section may overflow too: check at 390 px |
-| **`/health` overflowed at 390 px when a "Saved twice" set was present** (intermittent) | **FIXED** 136f7be; *unverified, not reproduced* |
-| Response headers: no `X-Powered-By`, `Referrer-Policy`, `Permissions-Policy` | **FIXED** 548356c |
+| **`/settings` was 421-425 px wide at 390 px** (Sign out, FAB and bottom nav pushed off-screen) | **FIXED** 136f7be; verified live (no sideways scroll at 390 px) |
+| **`/health` overflowed at 390 px when a "Saved twice" set was present** (intermittent) | **FIXED** in code (136f7be); *unverified*: the live test only checks `/health` when a duplicate set exists, so a green run does not prove it |
+| Response headers: no `X-Powered-By`, `Referrer-Policy`, `Permissions-Policy` | **FIXED** 548356c; verified live on `/` |
 | No Content-Security-Policy | OPEN (low): needs its own design (inline styles, Iconify, the Catalyst frame, SmartBrowz images); ship Report-Only first |
 | CORS reflects any Origin with credentials | OPEN (defence in depth): not exploitable today (SameSite=Lax session, Origin check on writes, Bearer is not ambient); the browser extension and desktop app depend on it |
 | **Short host `cove.development.catalystappsail.in` answers 400 for every path** yet is `APP_HOST`; the Join mail's `redirect_url` is built from it | **OPEN, needs the owner**: platform routing, not app code. Either attach the short host to this AppSail, or set `APP_INVITE_REDIRECT_URL` to the working host after confirming Catalyst accepts it (Join cannot be tested without sending real mail). See `.agents/memory/hosting-urls.md` |
 | Not-found pages return HTTP 200 (SPA shell); an unknown collection id offers "Try again" | OPEN (low) |
 | Touch targets of 16-20 px (select checkboxes, switches) | OPEN (low, a11y) |
+| Failed remove-from-collection, token revoke and AI-key delete are silent (same missing `onError` as find-links-1/3) | OPEN (low): outside the bugs the sweep found; same one-line fix |
+| A manual "Capture page" that waits for a free slot can answer 504 and then still capture with nobody listening | OPEN (minor, reviewer): the slot wait sits outside the capture deadline |
+| A "Refresh" that runs past 20 s leaves the open drawer showing "processing" until it is reopened (Home re-polls) | OPEN (minor, reviewer) |
+| Remote SmartBrowz pages of an abandoned capture may stay open (`disconnect()` does not close them) | OPEN (to check with Catalyst: does SmartBrowz reap idle sessions?) |
+
+## Review of the whole diff
+An Opus (high) reviewer read `git diff 1268aea..HEAD`. No blockers. Two important findings, both fixed in 95c9f04 before the deploy: a capture timeout dropped the shared browser connection under a healthy capture, and the theme cache was overwritten with the default theme before settings loaded (a flash on every signed-in load, and a signed-out sign-in page that no longer looked like the user's Cove). Minor items: the blank-frame step now holds for about 2 s instead of flickering, load listeners are removed on cleanup, and a stale version comment was corrected. Its "no `display ... !important` on Zoho-toggled elements" concern was checked against the captured Zoho markup: Zoho hides those elements through a parent or an inline `display` on the captcha container, which the sheet already keys on.
 
 ## E. Login screens (lead)
-See `docs/catalyst-parity-report.md` and `e2e/catalyst-auth-ui.spec.ts`: one "Forgot password?" per step, Geist loaded in the frame, the frame's button wears the host `--primary`, dark mode reaches the frame, no dead space under the last control (frame hugs its content), no sideways scroll at 390 px; `/recover` with no address shows no empty "Change" box.
+Live: 4 of 4 checks of `e2e/catalyst-auth-ui.spec.ts` passed on Development after the deploy (light, dark, 390 px, `/recover`). See also `docs/catalyst-parity-report.md`: one "Forgot password?" per step, Geist loaded in the frame, the frame's button wears the host `--primary`, dark mode reaches the frame, no dead space under the last control (frame hugs its content), no sideways scroll at 390 px; `/recover` with no address shows no empty "Change" box.

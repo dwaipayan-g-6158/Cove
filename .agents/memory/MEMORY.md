@@ -4,4 +4,5 @@
 - [Catalyst gotchas](catalyst-gotchas.md) — gateway drops CORS preflight headers (extension needs host_permissions); GitHub API 403s from Catalyst IPs (use releases/latest redirect); pino worker path; Production is separate.
 - [Release workflow](release-workflow.md) — deploy to Development only; the user tests first and says when to roll to Production. Includes the pending Production checklist for the invite removal.
 - [API testing with a temp token](api-testing-with-temp-token.md) — curl signed-in endpoints via a temporary Bearer token; dev DB is the real library, clean up.
+- [Live Catalyst suite](catalyst-live-suite.md) — repo is public (no owner library details in docs, screenshots stay local); serial runs, G01 before D04, baseline check, CAPTCHA-safe login spec, deploy order.
 - [Zoho auth frame styling](catalyst-auth-frame.md) — never display!important on Zoho-toggled elements; quirks-mode frame sizing; zeroheight hiding; toasts; CAPTCHA throttle; live-render test method; cove.lastAppearance cache.
