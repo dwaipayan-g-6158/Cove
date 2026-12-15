@@ -73,6 +73,23 @@ export function faviconFallback(domain: string): string {
   return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`;
 }
 
+/** The fields a user can edit while enrichment runs. */
+type UserEditable = Pick<Dial, "title" | "titleLocked" | "description" | "tags" | "category" | "contentType">;
+
+/**
+ * Pure: drop from the enrichment patch every field the user changed between the start of
+ * enrichment and now, so a PATCH made meanwhile keeps the user's value.
+ */
+export function keepUserEdits(start: UserEditable, current: UserEditable, patch: DialPatch): DialPatch {
+  const out: DialPatch = { ...patch };
+  if (current.titleLocked || current.title !== start.title) delete out.title;
+  if (current.description !== start.description) delete out.description;
+  if (current.category !== start.category) delete out.category;
+  if (current.contentType !== start.contentType) delete out.contentType;
+  if (current.tags.join("\n") !== start.tags.join("\n")) delete out.tags;
+  return out;
+}
+
 function requestTags(_userId: string, input: TagInput): TagOutput {
   return tagLinks([input])[0]!;
 }
@@ -214,7 +231,10 @@ export async function enrichDial(dialId: string, opts: EnrichOptions = FULL): Pr
     }
 
     patch.enrichmentStatus = "done";
-    await dialsRepo.update(st, dialId, patch);
+    // Re-read right before writing: edits the user made while this ran win over the derived values.
+    const current = await dialsRepo.byIdAny(st, dialId);
+    if (!current) return;
+    await dialsRepo.update(st, dialId, keepUserEdits(dial, current, patch));
   } catch (err) {
     logger.error({ err, dialId }, "Enrichment failed");
     await dialsRepo.update(st, dialId, { enrichmentStatus: "failed", faviconUrl: dial.faviconUrl ?? faviconFallback(domainOf(dial.url)) });
