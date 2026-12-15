@@ -148,7 +148,7 @@ router.post("/dials", async (req, res) => {
     position: await nextDialPosition(userId, groupId),
     enrichmentStatus: "pending",
   });
-  queueEnrichment([d.id], FULL_SINGLE);
+  queueEnrichment([d.id], FULL_SINGLE, undefined, new Map([[d.id, d]]));
   await logActivity(userId, "added", `${inbox ? "Saved to Inbox" : "Saved"} ${d.title}`, d.id);
   res.status(201).json(await serializeOne(d));
 });

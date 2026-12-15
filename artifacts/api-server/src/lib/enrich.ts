@@ -140,7 +140,11 @@ async function deriveThumbnail(
 }
 
 /** Fetch the page once and derive everything Cove knows about the link. */
-export async function enrichDial(dialId: string, opts: EnrichOptions = FULL): Promise<void> {
+/**
+ * `start` is the dial as it was when the work was QUEUED (POST /dials passes the new row): with all enrichment slots busy a
+ * PATCH can land before this runs, and an edit made then must not be mistaken for the starting value.
+ */
+export async function enrichDial(dialId: string, opts: EnrichOptions = FULL, start?: UserEditable): Promise<void> {
   const st = currentStore();
   const dial = await dialsRepo.byIdAny(st, dialId);
   if (!dial) return;
@@ -239,7 +243,7 @@ export async function enrichDial(dialId: string, opts: EnrichOptions = FULL): Pr
     // Re-read right before writing: edits the user made while this ran win over the derived values.
     const current = await dialsRepo.byIdAny(st, dialId);
     if (!current) return;
-    await dialsRepo.update(st, dialId, keepUserEdits(dial, current, patch));
+    await dialsRepo.update(st, dialId, keepUserEdits(start ?? dial, current, patch));
   } catch (err) {
     logger.error({ err, dialId }, "Enrichment failed");
     await dialsRepo.update(st, dialId, { enrichmentStatus: "failed", faviconUrl: dial.faviconUrl ?? faviconFallback(domainOf(dial.url)) });
@@ -273,7 +277,7 @@ function capturedStore(): Store | null {
   }
 }
 
-export function queueEnrichment(dialIds: string[], opts: EnrichOptions = FULL, jobId?: string): void {
+export function queueEnrichment(dialIds: string[], opts: EnrichOptions = FULL, jobId?: string, starts?: ReadonlyMap<string, UserEditable>): void {
   const st = capturedStore();
   if (!st) return;
   for (const id of dialIds) {
@@ -281,7 +285,7 @@ export function queueEnrichment(dialIds: string[], opts: EnrichOptions = FULL, j
       runWithStore(st, async () => {
         let ok = true;
         try {
-          await enrichDial(id, opts);
+          await enrichDial(id, opts, starts?.get(id));
         } catch {
           ok = false;
         }
