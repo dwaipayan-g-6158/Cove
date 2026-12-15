@@ -8,6 +8,7 @@ import { users } from "./repo/users";
 import { T } from "./tables";
 import { UnsupportedZcqlError } from "./where";
 
+const dup = (e: unknown) => (e as { code?: string }).code === "DUPLICATE_VALUE" && /duplicate|unique/i.test((e as Error).message);
 const dial = (user: string, extra: Row = {}): Row => ({ user_key: user, url: "https://a.example.test", title: "a", ...extra });
 
 describe("MemoryStore rows", () => {
@@ -70,7 +71,6 @@ describe("MemoryStore rows", () => {
 
   it("unique columns", async () => {
     const st = new MemoryStore();
-    const dup = (e: unknown) => (e as { code?: string }).code === "DUPLICATE_VALUE" && /duplicate|unique/i.test((e as Error).message);
     await st.insert(T.groups, { user_key: "u1", group_name: "A", share_slug: "abc" });
     await assert.rejects(() => st.insert(T.groups, { user_key: "u2", group_name: "B", share_slug: "abc" }), dup);
     await st.insert(T.groups, { user_key: "u1", group_name: "C", share_slug: null });
@@ -80,6 +80,29 @@ describe("MemoryStore rows", () => {
     await st.update(T.groups, String(g.id), { share_slug: "def" });
     await st.insert(T.userSettings, { user_key: "u1", prefs: {} });
     await assert.rejects(() => st.insert(T.userSettings, { user_key: "u1", prefs: {} }), dup);
+  });
+
+  it("pk columns are unique where the repo relies on it", async () => {
+    const st = new MemoryStore();
+    for (const [table, pk] of [
+      [T.collectionItems, "1:2"],
+      [T.searchSelections, "u:q:2"],
+      [T.searchPins, "u:q:2"],
+      [T.savedSearches, "u:q"],
+      [T.blockedDomains, "u:d"],
+    ] as const) {
+      await st.insert(table, { user_key: "u", pk });
+      await assert.rejects(() => st.insert(table, { user_key: "u", pk }), dup, table);
+      await st.insert(table, { user_key: "u", pk: pk + "x" });
+    }
+  });
+
+  it("ROWIDs are as wide as Catalyst's: above 2^53, so Number(id) bugs show up in CI", async () => {
+    const st = new MemoryStore();
+    const id = String((await st.insert<Row>(T.dials, dial("u1"))).id);
+    assert.equal(id.length, 17);
+    assert.ok(BigInt(id) > 2n ** 53n);
+    assert.notEqual(String(Number(id)), id);
   });
 
   it("insertMany keeps input order", async () => {

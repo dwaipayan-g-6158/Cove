@@ -45,6 +45,12 @@ describe("compileWhere", () => {
     assert.equal(hit("group_id NOT IN (7)", { group_id: null }), false);
   });
 
+  it("NOT IN with a null in the list is unsupported (SQL says UNKNOWN, not every row)", () => {
+    for (const w of ["a NOT IN (null)", "a NOT IN (null, 2)", "a NOT IN " + inList([])]) {
+      assert.throws(() => compileWhere(w), UnsupportedZcqlError, w);
+    }
+  });
+
   it("empty IN list", () => {
     assert.equal(hit("ROWID IN " + inList([]), { ROWID: "1" }), false);
   });

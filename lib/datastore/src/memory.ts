@@ -9,15 +9,25 @@ import { id } from "./zcql";
 // It has no schema: unknown columns and wrong types are not caught here. The live suite against Development
 // is the check for real Catalyst behaviour.
 
-/** Columns Data Store enforces as unique, as far as the repo code declares them (null never conflicts). */
+/**
+ * Columns Data Store enforces as unique, as far as the repo code declares them (null never conflicts).
+ * The pk tables hold a composite key in "pk"; repo/library.ts and repo/search.ts count on a duplicate insert failing.
+ */
 const UNIQUE: Partial<Record<TableName, string[]>> = {
   [T.groups]: ["share_slug"], // routes/groups.ts retries on a duplicate slug
   [T.userSettings]: ["user_key"], // repo/settings.ts: "user_key is unique, so a racing insert just re-reads"
+  [T.collectionItems]: ["pk"],
+  [T.searchSelections]: ["pk"],
+  [T.searchPins]: ["pk"],
+  [T.savedSearches]: ["pk"],
+  [T.blockedDomains]: ["pk"],
 };
 
 type Stored = Row & { ROWID: string };
 
-const FIRST_ROWID = BigInt("1000000000000000");
+// Catalyst ROWIDs are 17 digits, above 2^53: start the same way (odd, so Number(id) visibly rounds it), or an
+// id-precision bug passes CI and breaks in production.
+const FIRST_ROWID = BigInt("10000000000000001");
 
 function duplicate(table: string, col: string): Error {
   return Object.assign(new Error("Duplicate value for " + col + " in " + table), { code: "DUPLICATE_VALUE" });

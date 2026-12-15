@@ -106,12 +106,15 @@ export function compileWhere(where: string): Pred {
     return fail("expected a value");
   }
 
+  let listHadNull = false;
   function list(): Set<string> {
     expectPunct("(");
     const vals = new Set<string>();
+    listHadNull = false;
     for (;;) {
       const v = literal();
-      if (v !== null) vals.add(v); // null elements are ignored, so (null) matches nothing
+      if (v !== null) vals.add(v);
+      else listHadNull = true; // IN ignores it, so (null) matches nothing; NOT IN refuses it (see below)
       if (isPunct(peek(), ",")) {
         pos++;
         continue;
@@ -145,6 +148,8 @@ export function compileWhere(where: string): Pred {
     if (eatWord("NOT")) {
       expectWord("IN");
       const vals = list();
+      // SQL gives no row for NOT IN (..., null); treating the null as absent would match every row instead.
+      if (listHadNull) return fail("NOT IN with null in the list");
       return (row) => !isNil(row[col]) && !vals.has(text(row[col]));
     }
     if (eatWord("IS")) {
