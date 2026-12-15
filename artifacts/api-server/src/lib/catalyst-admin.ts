@@ -1,4 +1,5 @@
-import { CatalystStore, type Store } from "@workspace/datastore";
+import { CatalystStore, sharedMemoryStore, type Store } from "@workspace/datastore";
+import { DATA_BACKEND } from "./data-backend";
 import { logger } from "./logger";
 
 /**
@@ -59,6 +60,7 @@ export async function adminApp(): Promise<AdminApp | null> {
 
 /** A Data Store connection that does not depend on a request; null when not configured. */
 export async function adminStore(): Promise<Store | null> {
+  if (DATA_BACKEND === "memory") return sharedMemoryStore();
   try {
     const app = await adminApp();
     return app ? new CatalystStore(app as never) : null;
