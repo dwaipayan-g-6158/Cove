@@ -18,7 +18,8 @@ router.get("/share/:slug", async (req, res) => {
   const dials = (await dialsRepo.inGroups(st, g.userId, [g.id])).sort(
     (a, b) => a.position - b.position || (BigInt(a.id) < BigInt(b.id) ? -1 : 1),
   );
-  res.setHeader("cache-control", "public, max-age=60");
+  // Revalidate every time (the ETag keeps it cheap) so turning sharing off takes effect at once.
+  res.setHeader("cache-control", "no-cache");
   res.json({
     name: g.name,
     ownerName: owner?.name?.split(" ")[0] ?? null,
