@@ -183,8 +183,9 @@ async function getBrowser(): Promise<Browser | null> {
   const wsEndpoint = process.env.BROWSER_WS_ENDPOINT?.trim();
   const exe = wsEndpoint ? null : findChromium();
   if (!wsEndpoint && !exe) return null;
+  // Import first: the check below and the assignment must run in one tick, or two captures starting together each open a browser and the first is orphaned.
+  const puppeteer = await import("puppeteer-core");
   if (!browserPromise) {
-    const puppeteer = await import("puppeteer-core");
     const p: Promise<Browser> = withDeadline(
       wsEndpoint
         ? puppeteer.connect({ browserWSEndpoint: wsEndpoint, protocolTimeout: PROTOCOL_TIMEOUT_MS })
