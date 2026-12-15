@@ -1,0 +1,146 @@
+import { expect, test, type Page } from "@playwright/test";
+
+/**
+ * The embedded Zoho sign-in / reset form must read as part of Cove's card (Phase 1 of the login redesign).
+ * Anonymous only: it looks an address up (the email step) but never signs in, so it spends no sign-in attempts.
+ * Checked in light, dark and at 390px: one "Forgot password?" per step, Geist actually loaded inside the frame, the frame's button
+ * wearing the host's --primary, dark mode reaching into the frame, no dead space under the last control, no sideways overflow.
+ */
+const EMAIL = "dwaipayan.g@zohotest.com";
+const MAX_GAP = 24;
+
+interface FrameProbe { forgots: number; lastBottom: number; geist: boolean; btn: string | null; scheme: string; changeShown: boolean }
+
+function frameOf(page: Page) {
+  const f = page.frames().find((x) => x !== page.mainFrame());
+  if (!f) throw new Error("no sign-in frame");
+  return f;
+}
+
+/** Runs inside Zoho's frame. "Shown" ignores Zoho's zero-height clipped wrappers (#password_container.zeroheight). */
+async function probeFrame(page: Page): Promise<FrameProbe> {
+  return frameOf(page).evaluate(() => {
+    const shown = (e: Element) => {
+      const r = e.getBoundingClientRect();
+      const cs = getComputedStyle(e);
+      return r.width > 0 && r.height > 0 && cs.visibility !== "hidden" && cs.opacity !== "0" && !e.closest(".zeroheight");
+    };
+    const all = [...document.querySelectorAll("a, span, button, input, label, div")].filter(shown);
+    const leaves = all.filter((e) => e.children.length === 0 && (e.textContent ?? "").trim());
+    const controls = all.filter((e) => ["INPUT", "BUTTON"].includes(e.tagName)).concat(leaves);
+    const btn = document.querySelector("#nextbtn");
+    return {
+      forgots: leaves.filter((e) => /forgot password/i.test(e.textContent ?? "")).length,
+      lastBottom: Math.max(0, ...controls.map((e) => e.getBoundingClientRect().bottom + scrollY)),
+      geist: [...document.fonts].some((f) => f.family.replace(/["']/g, "") === "Geist" && f.status === "loaded"),
+      btn: btn ? getComputedStyle(btn).backgroundColor : null,
+      scheme: getComputedStyle(document.documentElement).colorScheme,
+      changeShown: leaves.some((e) => /^change$/i.test((e.textContent ?? "").trim())),
+    };
+  });
+}
+
+/** Host side: the card title, the frame's height, --primary resolved to a colour, dark flag and sideways overflow. */
+async function probeHost(page: Page) {
+  return page.evaluate(() => {
+    const t = document.createElement("i");
+    t.style.color = "hsl(var(--primary))";
+    document.body.appendChild(t);
+    const primary = getComputedStyle(t).color;
+    t.remove();
+    return {
+      h1: document.querySelector("h1")?.textContent ?? "",
+      iframeH: document.querySelector("iframe")?.offsetHeight ?? 0,
+      primary,
+      dark: document.documentElement.classList.contains("dark"),
+      overflowX: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    };
+  });
+}
+
+async function openEmailStep(page: Page) {
+  await page.goto("/sign-in");
+  await page.frameLocator("iframe").locator("#login_id").waitFor({ timeout: 30_000 });
+  await expect(page.locator("h1")).toHaveText("Welcome back");
+}
+
+/**
+ * Zoho answers a burst of automated address lookups with its own CAPTCHA (the card then reads "Quick security check").
+ * That is a rate limit, not a Cove fault: check that screen is tidy too, then skip the rest rather than fail.
+ */
+async function toPasswordStep(page: Page) {
+  const f = page.frameLocator("iframe");
+  await f.locator("#login_id").fill(EMAIL);
+  await f.locator("#nextbtn").click();
+  await expect(page.locator("h1")).toHaveText(/Enter your password|Quick security check/, { timeout: 20_000 });
+  if ((await page.locator("h1").textContent()) === "Quick security check") {
+    await expectTidy(page);
+    test.skip(true, "Zoho showed its CAPTCHA after repeated automated lookups from this address; re-run after a few minutes");
+  }
+  await f.locator("#password").waitFor();
+}
+
+/** Settles the 250 ms sizer, then asserts what every step must satisfy. */
+async function expectTidy(page: Page, opts: { dark?: boolean } = {}) {
+  await page.mouse.move(0, 0); // a click leaves the pointer over the next button, whose hover colour is intentionally different
+  await expect.poll(async () => (await probeFrame(page)).geist, { message: "Geist loaded inside the frame", timeout: 15_000 }).toBe(true);
+  await expect.poll(async () => {
+    const [h, f] = [await probeHost(page), await probeFrame(page)];
+    return h.iframeH - f.lastBottom;
+  }, { message: `frame gap under the last control stays within ${MAX_GAP}px`, timeout: 10_000 }).toBeLessThanOrEqual(MAX_GAP);
+  const [h, f] = [await probeHost(page), await probeFrame(page)];
+  expect(f.forgots, "visible 'Forgot password?' links in the frame").toBeLessThanOrEqual(1);
+  // Polled: the button eases between its hover and resting colours over 150ms.
+  await expect.poll(async () => (await probeFrame(page)).btn, { message: "frame button wears the host --primary", timeout: 5_000 }).toBe(h.primary);
+  expect(h.overflowX, "no sideways scroll on the page").toBe(false);
+  if (opts.dark) {
+    expect(h.dark).toBe(true);
+    expect(f.scheme, "dark mode reaches into the frame").toBe("dark");
+  }
+  // Cove's own footer must not offer a third reset link next to Zoho's.
+  await expect(page.getByTestId("link-reset-password")).toHaveCount(0);
+}
+
+test.describe("sign-in card (light, desktop)", () => {
+  test("email, password and forgot steps are tidy", async ({ page }) => {
+    await openEmailStep(page);
+    await expect(page.getByTestId("button-open-join")).toBeVisible();
+    await expectTidy(page);
+
+    await toPasswordStep(page);
+    await expect(page.getByTestId("button-open-join"), "Join is for the first step only").toHaveCount(0);
+    await expectTidy(page);
+    expect((await probeFrame(page)).forgots, "exactly one Forgot password? on the password step").toBe(1);
+
+    await frameOf(page).getByText("Forgot Password?").locator("visible=true").first().click();
+    await expect(page.locator("h1")).toHaveText(/Quick security check|Check your email|Reset your password/, { timeout: 20_000 });
+    await expectTidy(page);
+    expect((await probeFrame(page)).forgots, "no Forgot link inside the reset flow").toBe(0);
+  });
+
+  test("/recover with no address has no empty Change box", async ({ page }) => {
+    await page.goto("/recover");
+    await page.frameLocator("iframe").locator("#login_id").waitFor({ timeout: 30_000 });
+    await expect(page.locator("h1")).toHaveText("Reset your password");
+    expect((await probeFrame(page)).changeShown).toBe(false);
+    await expectTidy(page);
+  });
+});
+
+test.describe("sign-in card (dark)", () => {
+  test.use({ colorScheme: "dark" });
+  test("follows dark mode into the frame", async ({ page }) => {
+    await openEmailStep(page);
+    await toPasswordStep(page);
+    await expectTidy(page, { dark: true });
+  });
+});
+
+test.describe("sign-in card (390px)", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+  test("fits a phone without sideways scroll", async ({ page }) => {
+    await openEmailStep(page);
+    await toPasswordStep(page);
+    await expectTidy(page);
+  });
+});
