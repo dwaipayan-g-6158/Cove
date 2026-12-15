@@ -3,6 +3,7 @@ export * from "./codec";
 export * from "./zcql";
 export type { Store } from "./store";
 export { CatalystStore, appFor } from "./client";
+export { MemoryStore, sharedMemoryStore } from "./memory";
 export { runWithStore, currentStore, maybeStore } from "./context";
 export * from "./repo/users";
 export * from "./repo/settings";
