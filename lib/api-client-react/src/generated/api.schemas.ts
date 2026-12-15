@@ -193,6 +193,7 @@ export const DialThumbnailSource = {
   favicon: 'favicon',
   custom: 'custom',
   upload: 'upload',
+  capture: 'capture',
   none: 'none',
 } as const;
 

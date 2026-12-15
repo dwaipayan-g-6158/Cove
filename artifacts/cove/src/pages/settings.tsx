@@ -909,7 +909,7 @@ export default function SettingsPage() {
       <div className="min-w-0 flex-1 space-y-6">
         <Section id="appearance" title="Appearance" sub="Pick a theme. Cove re-tints everything (wallpaper, tiles, icon) instantly, on every device you use.">
           <ThemesPanel s={s} save={save} />
-          <Row label="Tile pictures" hint="Minimal draws each page as a calm, text-free preview in the site's colour. Pictures you upload always show as they are.">
+          <Row label="Tile pictures" hint="Minimal draws each page as a calm, text-free preview in the site's colour. Pictures you upload, link or capture yourself always show as they are.">
             <Seg value={s.thumbStyle} options={[["minimal", "Minimal"], ["soft", "Soft"], ["picture", "Page picture"]]} onChange={(v) => save({ thumbStyle: v })} testid="seg-thumbs" />
           </Row>
           <Row label="Tile style" hint={DIAL_STYLES.find((x) => x.id === (s.dialStyle ?? "flip"))?.hint ?? ""}>

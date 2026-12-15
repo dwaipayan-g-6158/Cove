@@ -527,7 +527,7 @@ router.post("/dials/:id/thumbnail", async (req, res) => {
         return;
       }
       if (!shot.ok) return fail(captureFailureMessage(shot.reason, shot.status));
-      patch = { thumbnailUrl: thumbnailPublicUrl(await storeImage(shot.buf, "image/jpeg")), thumbnailSource: "screenshot" };
+      patch = { thumbnailUrl: thumbnailPublicUrl(await storeImage(shot.buf, "image/jpeg")), thumbnailSource: "capture" };
       if (shot.layout) patch.siteLayout = shot.layout;
       const style = deriveSiteStyle(shot.style);
       if (style.color) patch.siteColor = style.color;

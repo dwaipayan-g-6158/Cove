@@ -325,7 +325,7 @@ function thumbImg(dial, className = "shot") {
   const minimal = el("img", { src: minimalThumbUri(dial.domain, dial.contentType, isDarkFor(settings), dial.siteColor, dial.siteDark, { url: dial.url, layout: dial.siteLayout }), alt: "", className, draggable: false });
   const shot = absolute(cfg.server, dial.thumbnailUrl);
   const style = settings?.thumbStyle ?? "minimal";
-  const userPicked = dial.thumbnailSource === "upload" || dial.thumbnailSource === "custom";
+  const userPicked = dial.thumbnailSource === "upload" || dial.thumbnailSource === "custom" || dial.thumbnailSource === "capture";
   if (!shot || !(userPicked || style === "picture")) return minimal;
   const img = el("img", { src: shot, alt: "", className, loading: "lazy" });
   img.addEventListener("error", () => img.replaceWith(minimal));

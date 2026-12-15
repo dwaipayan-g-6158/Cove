@@ -35,7 +35,7 @@ function ThumbnailEditor({ dial }: { dial: Dial }) {
   const [imageUrl, setImageUrl] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-  const current = dial.thumbnailSource === "screenshot" ? "capture" : dial.thumbnailSource === "custom" ? "url" : dial.thumbnailSource;
+  const current = dial.thumbnailSource === "screenshot" || dial.thumbnailSource === "capture" ? "capture" : dial.thumbnailSource === "custom" ? "url" : dial.thumbnailSource;
 
   const run = (source: "favicon" | "capture" | "url" | "upload", extra: { imageUrl?: string; data?: string } = {}) => {
     setBusy(source);

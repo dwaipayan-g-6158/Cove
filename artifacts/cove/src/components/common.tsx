@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { HEALTH_META } from "@/lib/cove";
 import { useAppearance } from "@/lib/appearance";
 import { BRAND_ICON, SQUIRCLE_PATH, type IconPalette } from "@/lib/themes";
-import { minimalThumbUri } from "@/lib/thumbs";
+import { isUserPicture, minimalThumbUri } from "@/lib/thumbs";
 
 /** The Haven mark in its app-icon squircle. Follows the theme when "Match app icon to theme" is on. */
 export function CoveMark({ className, size = 28, palette, bare }: { className?: string; size?: number; palette?: IconPalette; bare?: boolean }) {
@@ -80,7 +80,7 @@ export function Thumb({
   const [seenFav, setSeenFav] = useState(faviconUrl);
   if (seenThumb !== thumbnailUrl) { setSeenThumb(thumbnailUrl); setThumbOk(true); }
   if (seenFav !== faviconUrl) { setSeenFav(faviconUrl); setFavOk(true); }
-  const userPicked = source === "upload" || source === "custom";
+  const userPicked = isUserPicture(source);
   const hasPicture = !!thumbnailUrl && thumbOk;
   const minimal = useMemo(
     () => minimalThumbUri(domain, contentType, isDark, siteColor, siteDark, { url, layout: siteLayout }),
@@ -166,6 +166,8 @@ type ThumbProps = Parameters<typeof Thumb>[0];
  * Expects a `group` ancestor for hover states.
  */
 export function DialFace({ style, ...p }: ThumbProps & { style: DialStyle }) {
+  // A picture the user chose for this tile is the tile, in every style (the styles below keep the picture for hover).
+  if (isUserPicture(p.source) && p.thumbnailUrl) return <Thumb {...p} className={cn(p.className, style === "spotlight" && "dial-spotlight")} />;
   const bg = brandColor(p.siteColor, p.domain);
   const ink = inkFor(bg);
   const picture = <Thumb {...p} className="absolute inset-0" />;

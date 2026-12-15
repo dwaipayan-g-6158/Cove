@@ -1525,7 +1525,7 @@ components:
           description: Web page picture (site preview image or real screenshot)
         thumbnailSource:
           type: string
-          enum: [og, screenshot, favicon, custom, upload, none]
+          enum: [og, screenshot, favicon, custom, upload, capture, none]
         siteColor:
           type: ["string", "null"]
           pattern: "^#[0-9a-f]{6}$"
