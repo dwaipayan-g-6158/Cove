@@ -49,6 +49,14 @@ export const FONT_STACKS: Record<FontRole, string> = {
   jakarta: "'Plus Jakarta Sans', 'Geist', system-ui, sans-serif",
 };
 
+/**
+ * Saturation applied to a theme's own wash (the Plain wallpaper). The wash is a very pale tint, so fading
+ * it with opacity alone barely shows; raising its colour with the Wallpaper strength slider makes the slider
+ * visible. Dark washes are already saturated glows, so they are left as they are. Flat washes (Graphite,
+ * High Contrast) have no colour to raise and stay flat.
+ */
+export const washSaturation = (strength: number, dark = false) => (dark ? 1 : 1 + 2.5 * Math.min(1, Math.max(0, strength)));
+
 export const BRAND_ICON: IconPalette = { from: "#1E8F93", to: "#0B4A5A", mark: "#FFFFFF", pearl: "#FFB088" };
 
 export const THEMES: Theme[] = [

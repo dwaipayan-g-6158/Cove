@@ -10,6 +10,11 @@
 export type ThumbLayout = "hero" | "grid" | "doc" | "video" | "dash";
 export type SiteTone = { hue: number; sat: number };
 
+/** True when the user chose this picture in the edit drawer (an upload, an image link or a page capture). Pictures Cove picked itself (preview image, automatic capture, site icon) are not. */
+export function isUserPicture(source: string | null | undefined): boolean {
+  return source === "upload" || source === "custom" || source === "capture";
+}
+
 /** Hues for well-known sites. sat < 0.2 = a monochrome brand. */
 const BRANDS: Record<string, [number, number]> = {
   "github.com": [220, 0.08], "gitlab.com": [18, 1], "youtube.com": [0, 1], "youtu.be": [0, 1], "google.com": [217, 0.9],

@@ -565,5 +565,7 @@ test("T02a SmartBrowz: explicit capture returns a real screenshot", async () => 
   // speed-dial-2 (fixed): a capture that cannot finish answers the app's own JSON error inside ~25 s (400 "couldn't capture", or 504 "took too long"), never the platform's 408.
   expect([200, 400, 504]).toContain(cap.status());
   if (cap.status() !== 200) expect(typeof (await cap.json()).error).toBe("string");
+  // An explicit capture is the user's own pick, so tiles show it as it is (not the minimal drawing).
+  else expect((await cap.json()).thumbnailSource).toBe("capture");
 });
 

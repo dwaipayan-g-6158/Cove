@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { hashedTone, minimalThumbUri, tileDark, toneFor, toneFromHex } from "./thumbs";
+import { hashedTone, isUserPicture, minimalThumbUri, tileDark, toneFor, toneFromHex } from "./thumbs";
 
 describe("tileDark", () => {
   it("follows the site when Cove knows whether it renders dark", () => {
@@ -105,5 +105,14 @@ describe("minimalThumbUri", () => {
     const evil = minimalThumbUri("example.com", null, false, '#000000"/><script>alert(1)</script>');
     assert.equal(evil, plain);
     assert.ok(!decodeURIComponent(evil).includes("<script"));
+  });
+});
+
+describe("isUserPicture", () => {
+  it("is true for a picture the user chose in the edit drawer", () => {
+    for (const s of ["upload", "custom", "capture"]) assert.equal(isUserPicture(s), true, s);
+  });
+  it("is false for pictures Cove picked itself, and for none", () => {
+    for (const s of ["og", "screenshot", "favicon", "none", "", null, undefined]) assert.equal(isUserPicture(s), false, String(s));
   });
 });

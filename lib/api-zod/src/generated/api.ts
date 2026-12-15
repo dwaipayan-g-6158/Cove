@@ -288,7 +288,7 @@ export const ListDialsResponse = zod.object({
   "domain": zod.string(),
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
-  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'capture', 'none']),
   "siteColor": zod.string().regex(listDialsResponseItemsItemSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
   "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
   "siteLayout": zod.union([zod.object({
@@ -359,7 +359,7 @@ export const CreateDialResponse = zod.object({
   "domain": zod.string(),
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
-  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'capture', 'none']),
   "siteColor": zod.string().regex(createDialResponseSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
   "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
   "siteLayout": zod.union([zod.object({
@@ -449,7 +449,7 @@ export const CreateDialsBulkResponse = zod.object({
   "domain": zod.string(),
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
-  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'capture', 'none']),
   "siteColor": zod.string().regex(createDialsBulkResponseCreatedItemSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
   "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
   "siteLayout": zod.union([zod.object({
@@ -567,7 +567,7 @@ export const GetDialResponse = zod.object({
   "domain": zod.string(),
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
-  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'capture', 'none']),
   "siteColor": zod.string().regex(getDialResponseSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
   "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
   "siteLayout": zod.union([zod.object({
@@ -645,7 +645,7 @@ export const UpdateDialResponse = zod.object({
   "domain": zod.string(),
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
-  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'capture', 'none']),
   "siteColor": zod.string().regex(updateDialResponseSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
   "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
   "siteLayout": zod.union([zod.object({
@@ -717,7 +717,7 @@ export const RecordDialVisitResponse = zod.object({
   "domain": zod.string(),
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
-  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'capture', 'none']),
   "siteColor": zod.string().regex(recordDialVisitResponseSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
   "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
   "siteLayout": zod.union([zod.object({
@@ -775,7 +775,7 @@ export const ListDuplicatesResponse = zod.object({
   "domain": zod.string(),
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
-  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'capture', 'none']),
   "siteColor": zod.string().regex(listDuplicatesResponseSetsItemDialsItemSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
   "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
   "siteLayout": zod.union([zod.object({
@@ -842,7 +842,7 @@ export const MergeDialsResponse = zod.object({
   "domain": zod.string(),
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
-  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'capture', 'none']),
   "siteColor": zod.string().regex(mergeDialsResponseSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
   "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
   "siteLayout": zod.union([zod.object({
@@ -910,7 +910,7 @@ export const SetDialThumbnailResponse = zod.object({
   "domain": zod.string(),
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
-  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'capture', 'none']),
   "siteColor": zod.string().regex(setDialThumbnailResponseSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
   "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
   "siteLayout": zod.union([zod.object({
@@ -972,7 +972,7 @@ export const RefreshDialResponse = zod.object({
   "domain": zod.string(),
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
-  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'capture', 'none']),
   "siteColor": zod.string().regex(refreshDialResponseSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
   "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
   "siteLayout": zod.union([zod.object({
@@ -1221,7 +1221,7 @@ export const SearchDialsResponse = zod.object({
   "domain": zod.string(),
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
-  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'capture', 'none']),
   "siteColor": zod.string().regex(searchDialsResponseResultsItemDialSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
   "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
   "siteLayout": zod.union([zod.object({
@@ -1549,7 +1549,7 @@ export const GetLibrarySummaryResponse = zod.object({
   "domain": zod.string(),
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
-  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'capture', 'none']),
   "siteColor": zod.string().regex(getLibrarySummaryResponseRecentlyAddedItemSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
   "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
   "siteLayout": zod.union([zod.object({
@@ -1593,7 +1593,7 @@ export const GetLibrarySummaryResponse = zod.object({
   "domain": zod.string(),
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
-  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'capture', 'none']),
   "siteColor": zod.string().regex(getLibrarySummaryResponseMostVisitedItemSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
   "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
   "siteLayout": zod.union([zod.object({
@@ -1772,7 +1772,7 @@ export const GetCollectionResponse = zod.object({
   "domain": zod.string(),
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
-  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'capture', 'none']),
   "siteColor": zod.string().regex(getCollectionResponseDialsItemSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
   "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
   "siteLayout": zod.union([zod.object({
@@ -1939,7 +1939,7 @@ export const GetRediscoverResponse = zod.object({
   "domain": zod.string(),
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
-  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'capture', 'none']),
   "siteColor": zod.string().regex(getRediscoverResponseForgottenItemSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
   "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
   "siteLayout": zod.union([zod.object({
@@ -1983,7 +1983,7 @@ export const GetRediscoverResponse = zod.object({
   "domain": zod.string(),
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
-  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'capture', 'none']),
   "siteColor": zod.string().regex(getRediscoverResponseNeverOpenedItemSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
   "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
   "siteLayout": zod.union([zod.object({
@@ -2027,7 +2027,7 @@ export const GetRediscoverResponse = zod.object({
   "domain": zod.string(),
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
-  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'capture', 'none']),
   "siteColor": zod.string().regex(getRediscoverResponseOnThisDayItemSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
   "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
   "siteLayout": zod.union([zod.object({
@@ -2078,7 +2078,7 @@ export const GetRediscoverResponse = zod.object({
   "domain": zod.string(),
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
-  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'capture', 'none']),
   "siteColor": zod.string().regex(getRediscoverResponseTopicsItemDialsItemSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
   "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
   "siteLayout": zod.union([zod.object({
@@ -2158,7 +2158,7 @@ export const GetHealthReportResponse = zod.object({
   "domain": zod.string(),
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
-  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'capture', 'none']),
   "siteColor": zod.string().regex(getHealthReportResponseIssuesItemSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
   "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
   "siteLayout": zod.union([zod.object({
@@ -2802,7 +2802,7 @@ export const GetConversationResponse = zod.object({
   "domain": zod.string(),
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
-  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'capture', 'none']),
   "siteColor": zod.string().regex(getConversationResponseMessagesItemCitedDialsItemSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
   "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
   "siteLayout": zod.union([zod.object({
@@ -2896,7 +2896,7 @@ export const SendChatMessageResponse = zod.object({
   "domain": zod.string(),
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
-  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'capture', 'none']),
   "siteColor": zod.string().regex(sendChatMessageResponseUserMessageCitedDialsItemSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
   "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
   "siteLayout": zod.union([zod.object({
@@ -2946,7 +2946,7 @@ export const SendChatMessageResponse = zod.object({
   "domain": zod.string(),
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
-  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'capture', 'none']),
   "siteColor": zod.string().regex(sendChatMessageResponseAssistantMessageCitedDialsItemSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
   "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
   "siteLayout": zod.union([zod.object({
@@ -3088,7 +3088,7 @@ export const GetVaultUserLibraryResponse = zod.object({
   "domain": zod.string(),
   "faviconUrl": zod.string().nullable(),
   "thumbnailUrl": zod.string().nullable().describe('Web page picture (site preview image or real screenshot)'),
-  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'none']),
+  "thumbnailSource": zod.enum(['og', 'screenshot', 'favicon', 'custom', 'upload', 'capture', 'none']),
   "siteColor": zod.string().regex(getVaultUserLibraryResponseDialsItemSiteColorRegExp).nullable().describe('The site\'s own colour (#rrggbb) for minimal tile pictures, from its theme-color or rendered background'),
   "siteDark": zod.boolean().nullable().describe('Whether the page itself is dark, when known'),
   "siteLayout": zod.union([zod.object({

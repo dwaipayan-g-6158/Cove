@@ -8,7 +8,7 @@ import { ACCENTS, backgroundCss, errMessage } from "@/lib/cove";
 import { useWorkspaces } from "@/lib/workspaces";
 import { saveLastAppearance } from "@/lib/last-appearance";
 import {
-  BRAND_ICON, appIconSvg, getTheme, isThemeId, themeCssVars, hexToHslTriplet, type IconPalette, type Mode, type Theme, type ThemeId,
+  BRAND_ICON, appIconSvg, getTheme, isThemeId, themeCssVars, hexToHslTriplet, washSaturation, type IconPalette, type Mode, type Theme, type ThemeId,
 } from "@/lib/themes";
 
 type Ctx = {
@@ -189,11 +189,16 @@ export function BackgroundLayer() {
   // A workspace can carry its own wallpaper; otherwise the global one, otherwise the theme's own wash.
   const { active } = useWorkspaces(!!settings);
   const value = (isDark ? active?.backgroundDark : active?.backgroundLight) ?? (isDark ? settings?.backgroundDark : settings?.backgroundLight);
-  const css = backgroundCss(value) ?? theme[mode].wash;
+  const picked = backgroundCss(value);
+  const css = picked ?? theme[mode].wash;
   const opacity = settings?.backgroundOpacity ?? 0.85;
+  // Plain (the theme's own wash) is so pale in light mode that opacity alone hides the slider; a chosen wallpaper is left as it is.
+  // Not before settings arrive: the 0.85 fallback would flash a strong tint on every load.
+  const sat = picked || !settings ? 1 : washSaturation(opacity, isDark);
+  const filter = sat === 1 ? undefined : `saturate(${sat})`;
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
-      {css && <div className="drift absolute -inset-[6%] transition-opacity duration-700" style={{ background: css, opacity }} />}
+      {css && <div className="drift absolute -inset-[6%] transition-[opacity,filter] duration-700" style={{ background: css, opacity, filter }} />}
     </div>
   );
 }

@@ -87,7 +87,7 @@ export function serializeDial(d: Dial, groupName: string | null, collectionIds: 
     domain: d.domain,
     faviconUrl: d.faviconUrl,
     thumbnailUrl: d.thumbnailUrl,
-    thumbnailSource: d.thumbnailSource as "og" | "screenshot" | "favicon" | "custom" | "upload" | "none",
+    thumbnailSource: d.thumbnailSource as "og" | "screenshot" | "favicon" | "custom" | "upload" | "capture" | "none",
     siteColor: normalizeHex(d.siteColor),
     siteDark: d.siteDark ?? null,
     siteLayout: cleanLayout(d.siteLayout as never),
