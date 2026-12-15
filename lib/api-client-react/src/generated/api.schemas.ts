@@ -616,6 +616,10 @@ export interface SearchStatus {
   totalDials: number;
 }
 
+export interface ReindexResult {
+  queued: number;
+}
+
 /**
  * Just enough of a link to search it on the device
  */

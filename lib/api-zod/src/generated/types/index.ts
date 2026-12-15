@@ -87,6 +87,7 @@ export * from './mergeDialsInput';
 export * from './okResponse';
 export * from './rediscoverResponse';
 export * from './refreshLayoutsInput';
+export * from './reindexResult';
 export * from './removeSavedSearchParams';
 export * from './reorderInput';
 export * from './restorePoint';

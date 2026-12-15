@@ -64,22 +64,39 @@ export function queueIndex(userId: string, dialIds: string[]): void {
 }
 
 /**
- * Boot backfill: queue every link that has no passages yet (lost when the server stopped mid-index).
- * Runs inside runWithStore with the Self Client store; links still enriching are skipped because
- * enrichment re-indexes them when it finishes.
+ * The links that still need indexing: those with no passages and, when embeddings are on, also those indexed before
+ * a key was set (passages but no vectors). Links still enriching are skipped because enrichment re-indexes them
+ * when it finishes.
+ */
+async function toIndex(st: Store, userId: string): Promise<string[]> {
+  const [list, cov] = await Promise.all([dialsRepo.listForUser(st, userId), searchRepo.passages.coverage(st, userId)]);
+  const done = embeddingsEnabled() ? cov.embedded : cov.indexed;
+  return list.filter((d) => !done.has(d.id) && d.enrichmentStatus !== "pending" && d.enrichmentStatus !== "processing").map((d) => d.id);
+}
+
+/**
+ * Boot backfill: queue every link toIndex finds (work lost when the server stopped mid-index, or links indexed
+ * before an embeddings key was set). Runs inside runWithStore with the Self Client store.
  */
 export async function backfillSearchIndex(): Promise<number> {
   const st = currentStore();
   const owners = [...new Set((await st.select(T.users, "user_key IS NOT NULL")).map((r) => String(r.user_key)))];
   let queued = 0;
   for (const userId of owners) {
-    const [list, cov] = await Promise.all([dialsRepo.listForUser(st, userId), searchRepo.passages.coverage(st, userId)]);
-    const missing = list.filter((d) => !cov.indexed.has(d.id) && d.enrichmentStatus !== "pending" && d.enrichmentStatus !== "processing").map((d) => d.id);
+    const missing = await toIndex(st, userId);
     if (missing.length) queueIndex(userId, missing);
     queued += missing.length;
   }
   if (queued) logger.info({ count: queued }, "Search index backfill queued");
   return queued;
+}
+
+/** "Index my links": queue everything toIndex finds for this user. Does nothing unless meaning-based search is set up. */
+export async function reindexMissing(userId: string): Promise<number> {
+  if (!embeddingsEnabled()) return 0;
+  const ids = await toIndex(currentStore(), userId);
+  if (ids.length) queueIndex(userId, ids);
+  return ids.length;
 }
 
 export async function indexStatus(userId: string) {

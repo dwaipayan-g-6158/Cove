@@ -673,6 +673,17 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/SearchStatus" }
+  /search/reindex:
+    post:
+      operationId: reindexSearch
+      tags: [search]
+      summary: Queue the links that have no meaning vectors yet (links saved before meaning-based search was turned on). Does nothing when it is off.
+      responses:
+        "200":
+          description: How many links were queued
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ReindexResult" }
   /search/index:
     get:
       operationId: getSearchIndex
@@ -1869,6 +1880,11 @@ components:
         indexedDials: { type: integer }
         embeddedDials: { type: integer }
         totalDials: { type: integer }
+    ReindexResult:
+      type: object
+      required: [queued]
+      properties:
+        queued: { type: integer }
     SearchIndexItem:
       type: object
       description: Just enough of a link to search it on the device
