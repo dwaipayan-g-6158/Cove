@@ -13,20 +13,25 @@ Project `31210000001793224` · org `60066539659` · Dev URL `https://cove-500489
 | Superadmin vault | `COVE_SUPERADMIN_EMAILS` | ✅ manual (superadmin), spec (regular user 404) |
 | User data isolation | Per-user Data Store rows | ✅ roles spec |
 | PWA manifest / SW | Same files from AppSail | ✅ smoke spec |
-| Password reset | `/recover` with remembered email | ✅ manual up to CAPTCHA |
+| Password reset | `/recover` and the in-frame "Forgot Password?" flow, styled by the v11 sheets | ✅ live up to the CAPTCHA; later steps previewed (see `.agents/memory/catalyst-auth-frame.md`); completing a reset needs a mailed code |
+| Sign-in / reset screens | One Cove card (`AuthCard`) around Zoho's own form; step-aware titles, live theme + dark mode into the frame, frame hugs its content | ✅ `catalyst-auth-ui.spec.ts` (light, dark, 390px) |
 
 ## Automated suites
-`npx playwright test -c playwright.catalyst.config.ts` (`CATALYST_BASE_URL`, `CATALYST_STATE_SUPERADMIN`, `CATALYST_STATE_USER`).
-- `catalyst-smoke.spec.ts` — 19/19 pass
-- `catalyst-roles.spec.ts`, `catalyst-happy-path.spec.ts` — 5/5 pass as regular user; superadmin spec skipped (no saved session)
+`npx playwright test -c playwright.catalyst.config.ts` (`CATALYST_BASE_URL`, `CATALYST_STATE_SUPERADMIN`, `CATALYST_STATE_USER`; `COVE_ALLOW_ACCOUNT_WIDE=1` for the guarded Import/Restore tests, `COVE_SWEEP_AI=1` to spend one real Assistant question).
+- `catalyst-smoke.spec.ts`, `catalyst-roles.spec.ts`, `catalyst-happy-path.spec.ts`, `catalyst-access.spec.ts`: the earlier suite.
+- `catalyst-auth-ui.spec.ts`: anonymous login-screen checks; skips (does not fail) when Zoho CAPTCHAs repeated address lookups.
+- Sweep specs (see `docs/catalyst-feature-sweep.md`): `catalyst-speed-dial`, `catalyst-find-links`, `catalyst-settings-data`, `catalyst-access-sweep`. Bugs still open are marked `test.fail` and say why.
+- Run sign-in-dependent specs one at a time: they share the account and flip account-wide settings for seconds.
 
 ## Known items
 - Desktop tray probe errors on `/settings` (`127.0.0.1:47615–47617`) also occur on localhost.
-- Short host `cove.development.catalystappsail.in` still held by the deleted project; rename later.
+- Short host `cove.development.catalystappsail.in` answers 400 for every path (held by the deleted project) yet is `APP_HOST`; the Join mail redirect is built from it. Owner decision: attach it to this AppSail, or set `APP_INVITE_REDIRECT_URL` to the cove-<zaid> host (see `.agents/memory/hosting-urls.md`).
+- No Content-Security-Policy; CORS reflects any Origin with credentials (not exploitable today; the extension and desktop app depend on it).
 - No third-party API keys configured; AI features stay off as on localhost without keys.
 - Localhost baseline was not recorded with Playwright.
 
 ## Production checklist
+0. Redeploys of the auth sheets: bump `AUTH_CSS_VERSION` in `lib/recovery-url.ts` and the `?v=` in `catalyst-auth.css` / `catalyst-recovery.css` together (11 now).
 1. Run `write-app-config.mjs` with Production project values and Prod ZAID (from Prod `init.js`).
 2. Add the Prod host to Authorized Domains; invite both users in Production.
 3. Create SmartBrowz/Stratus equivalents for Production if not shared.
