@@ -62,6 +62,9 @@ jobs:
       # PWA checks against the dev server (manifest, icons, service worker, offline shell).
       - run: pnpm exec playwright test e2e/pwa.spec.ts --project=chromium
         if: success() || failure()
+      # A browser write through the dev server's /api proxy must reach the API with the browser's Host (else 403).
+      - run: pnpm exec playwright test e2e/dev-proxy.spec.ts --project=chromium
+        if: success() || failure()
       # Same checks against a production build, where hashed /assets/* must be cached and boot offline.
       - name: PWA checks on production build
         if: success() || failure()
@@ -72,7 +75,7 @@ jobs:
           pnpm --filter @workspace/cove run build
           (cd artifacts/cove && WEB_PORT=4173 nohup pnpm run serve > ../../preview.log 2>&1 &)
           for i in $(seq 1 30); do curl -sf http://localhost:4173 > /dev/null && break; sleep 1; done
-          pnpm exec playwright test e2e/pwa.spec.ts --project=chromium
+          pnpm exec playwright test e2e/pwa.spec.ts e2e/dev-proxy.spec.ts --project=chromium
       - if: failure()
         uses: actions/upload-artifact@v7
         with:

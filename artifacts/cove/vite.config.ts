@@ -72,13 +72,15 @@ export default defineConfig({
     cors: false,
     // Forward API calls to the local API server so the UI and API share an origin.
     proxy: {
-      '/api': `http://localhost:${process.env.API_PORT ?? '8080'}`,
+      // Keep the browser's Host: the API refuses a write whose Origin host differs from the Host it sees.
+      '/api': { target: `http://localhost:${process.env.API_PORT ?? '8080'}`, changeOrigin: false },
     },
   },
   // Same /api forwarding as dev so a production build can be tested locally (e2e PWA checks).
   preview: {
     proxy: {
-      '/api': `http://localhost:${process.env.API_PORT ?? '8080'}`,
+      // Keep the browser's Host: the API refuses a write whose Origin host differs from the Host it sees.
+      '/api': { target: `http://localhost:${process.env.API_PORT ?? '8080'}`, changeOrigin: false },
     },
     strictPort: true,
     port,
