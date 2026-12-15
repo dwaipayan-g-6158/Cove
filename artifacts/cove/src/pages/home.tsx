@@ -34,6 +34,7 @@ import { Link } from "wouter";
 import { SORT_TO_DIAL, copyText, errMessage, getUnlockToken, invalidateLibrary, useHiddenGroups, useOpenDial } from "@/lib/cove";
 import { deleteWithUndo, usePendingDeletes } from "@/lib/undo";
 import { extractUrl, hasDroppableLink, isTypingTarget, openAllInTabs, urlFromDataTransfer } from "@/lib/links";
+import { isGroupTabId, isTileId, moveIndices } from "@/lib/dnd-ids";
 import { cn } from "@/lib/utils";
 
 const ACTIVE_KEY = "cove.activeGroup";
@@ -47,7 +48,7 @@ const DENSITY: { id: Density; icon: string; label: string }[] = [
 
 function GroupTab({ g, active, onSelect, onMenu }: { g: Group; active: boolean; onSelect: () => void; onMenu: (a: string) => void }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging, isOver, active: dragging } = useSortable({ id: `g-${g.id}` });
-  const tileOver = isOver && typeof dragging?.id === "number";
+  const tileOver = isOver && !!dragging && isTileId(dragging.id);
   return (
     <div ref={setNodeRef} role="presentation" style={{ transform: tileOver ? undefined : CSS.Transform.toString(transform), transition }} className={cn("relative shrink-0 rounded-full transition", isDragging && "z-10 opacity-80", tileOver && "scale-105 ring-2 ring-primary ring-offset-2 ring-offset-background")}>
       <ContextMenu>
@@ -481,21 +482,21 @@ export default function HomePage() {
   const pills = usePillStrip<HTMLDivElement>(active?.id, dragKind !== null);
   // Tiles can be dropped on a group tab (pointer inside the tab) or among other tiles; tabs only reorder among tabs.
   const collision: CollisionDetection = (args) => {
-    const isTile = typeof args.active.id === "number";
-    const tabs = args.droppableContainers.filter((c) => String(c.id).startsWith("g-"));
+    const isTile = isTileId(args.active.id);
+    const tabs = args.droppableContainers.filter((c) => isGroupTabId(c.id));
     if (isTile) {
       const onTab = pointerWithin({ ...args, droppableContainers: tabs });
       if (onTab.length) return onTab;
-      return closestCenter({ ...args, droppableContainers: args.droppableContainers.filter((c) => typeof c.id === "number") });
+      return closestCenter({ ...args, droppableContainers: args.droppableContainers.filter((c) => isTileId(c.id)) });
     }
     return closestCenter({ ...args, droppableContainers: tabs });
   };
-  const onDragStart = (e: DragStartEvent) => setDragKind(typeof e.active.id === "number" ? "tile" : "group");
+  const onDragStart = (e: DragStartEvent) => setDragKind(isTileId(e.active.id) ? "tile" : "group");
   const onDragEnd = (e: DragEndEvent) => {
     setDragKind(null);
-    if (typeof e.active.id === "number") {
+    if (isTileId(e.active.id)) {
       const overId = e.over ? String(e.over.id) : "";
-      if (overId.startsWith("g-")) return moveTileToGroup(String(e.active.id), overId.slice(2));
+      if (isGroupTabId(overId)) return moveTileToGroup(String(e.active.id), overId.slice(2));
       if (sortMode === "manual" && !filter) onDialDragEnd(e);
       return;
     }
@@ -518,15 +519,17 @@ export default function HomePage() {
   };
 
   const onGroupDragEnd = (e: DragEndEvent) => {
-    if (!e.over || e.active.id === e.over.id || !groupsQ.data) return;
-    const ids = groupsQ.data.map((g) => `g-${g.id}`);
-    const next = arrayMove(groupsQ.data, ids.indexOf(String(e.active.id)), ids.indexOf(String(e.over.id)));
+    if (!e.over || !groupsQ.data) return;
+    const move = moveIndices(groupsQ.data.map((g) => `g-${g.id}`), e.active.id, e.over.id);
+    if (!move) return;
+    const next = arrayMove(groupsQ.data, ...move);
     qc.setQueryData(getListGroupsQueryKey(), next);
     reorderGroups.mutate({ data: { ids: next.map((g) => g.id) } }, { onError: () => { toast.error("Couldn't save group order"); qc.invalidateQueries({ queryKey: getListGroupsQueryKey() }); } });
   };
   const onDialDragEnd = (e: DragEndEvent) => {
-    if (!e.over || e.active.id === e.over.id) return;
-    const next = arrayMove(order, order.indexOf(String(e.active.id)), order.indexOf(String(e.over.id)));
+    const move = e.over ? moveIndices(order, e.active.id, e.over.id) : null;
+    if (!move) return;
+    const next = arrayMove(order, ...move);
     setOrder(next);
     reorderDials.mutate({ data: { groupId: active?.id ?? null, ids: next } }, { onError: () => toast.error("Couldn't save the new order") });
   };

@@ -14,6 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Confirm, EmptyState, Favicon, Thumb } from "@/components/common";
 import { useAppearance } from "@/lib/appearance";
 import { ago, errMessage, errStatus, useOpenDial } from "@/lib/cove";
+import { conversationAfterDelete, conversationToAutoOpen } from "@/lib/conversation-pick";
 import { cn } from "@/lib/utils";
 
 const STARTERS = ["What did I save about typography?", "Which links have I never opened?", "Summarize my Work group", "Find that recipe site from last spring"];
@@ -69,7 +70,13 @@ export default function AssistantPage() {
   const [delId, setDelId] = useState<string | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => { if (!activeId && convs.data?.length) setActiveId(convs.data[0].id); }, [convs.data, activeId]);
+  const autoOpened = useRef(false);
+  useEffect(() => {
+    if (!convs.data) return;
+    const id = conversationToAutoOpen(activeId, convs.data.map((c) => c.id), autoOpened.current);
+    autoOpened.current = true;
+    if (id) setActiveId(id);
+  }, [convs.data, activeId]);
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [conv.data?.messages.length, pending]);
 
   if (settings && !settings.ai.hasChatKey && !settings.ai.builtInAvailable) return <div className="pt-10"><SetupState /></div>;
@@ -155,7 +162,7 @@ export default function AssistantPage() {
           </div>
         </div>
       </div>
-      <Confirm open={delId !== null} onOpenChange={(o) => !o && setDelId(null)} title="Delete this conversation?" onConfirm={() => delId && del.mutate({ id: delId }, { onSuccess: () => { qc.invalidateQueries({ queryKey: getListConversationsQueryKey() }); if (activeId === delId) setActiveId(null); toast.success("Conversation deleted"); } })} />
+      <Confirm open={delId !== null} onOpenChange={(o) => !o && setDelId(null)} title="Delete this conversation?" onConfirm={() => delId && del.mutate({ id: delId }, { onSuccess: () => { qc.invalidateQueries({ queryKey: getListConversationsQueryKey() }); if (activeId === delId) setActiveId(conversationAfterDelete(convs.data?.map((c) => c.id), delId)); toast.success("Conversation deleted"); } })} />
     </div>
   );
 }
