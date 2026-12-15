@@ -1,0 +1,35 @@
+/* Calm backgrounds (see lib/calm.js). Layers drift very slowly: only transform and opacity animate, one cycle takes
+   40-120 s, and styles.css switches every animation off under prefers-reduced-motion. */
+.bg[data-scene] { overflow: hidden; }
+.bg[data-scene] > .layer { position: absolute; display: block; will-change: transform, opacity; }
+
+/* Mist: three soft colour fields that drift and breathe on out-of-phase cycles.
+   Each layer's own opacity is its resting look, the middle of its breathing range: it is what shows under reduced
+   motion, when the animations are off. Ripples and Fireflies set one the same way. */
+.bg[data-scene="mist"] > .layer { inset: -15%; animation-timing-function: ease-in-out; animation-iteration-count: infinite; animation-direction: alternate; }
+.bg[data-scene="mist"] > .layer:nth-child(1) { background: radial-gradient(ellipse 60% 55% at 28% 32%, #2fa7a0, transparent 70%); opacity: .5; animation-name: calm-mist-a; animation-duration: 70s; animation-delay: -18s; }
+.bg[data-scene="mist"] > .layer:nth-child(2) { background: radial-gradient(ellipse 55% 50% at 74% 68%, #1d5f8a, transparent 70%); opacity: .55; animation-name: calm-mist-b; animation-duration: 85s; animation-delay: -41s; }
+.bg[data-scene="mist"] > .layer:nth-child(3) { background: radial-gradient(ellipse 40% 35% at 62% 22%, #ffb47a, transparent 70%); opacity: .2; animation-name: calm-mist-c; animation-duration: 95s; animation-delay: -60s; }
+@keyframes calm-mist-a { from { transform: translate3d(-4%, -3%, 0) scale(1); opacity: .45; } to { transform: translate3d(5%, 4%, 0) scale(1.12); opacity: .6; } }
+@keyframes calm-mist-b { from { transform: translate3d(5%, 3%, 0) scale(1.08); opacity: .5; } to { transform: translate3d(-5%, -4%, 0) scale(1); opacity: .65; } }
+@keyframes calm-mist-c { from { transform: translate3d(-3%, 4%, 0) scale(1); opacity: .16; } to { transform: translate3d(4%, -3%, 0) scale(1.1); opacity: .28; } }
+
+/* Tide: three wave bands slide sideways, each a different speed and wavelength. The band is twice the width of the
+   scene and moves half of its own width, and its wave tile divides that evenly, so the loop has no seam. */
+.bg[data-scene="tide"] > .layer { left: 0; width: 200%; height: 60%; background-repeat: repeat-x; animation: calm-tide-slide linear infinite; }
+.bg[data-scene="tide"] > .layer:nth-child(1) { top: 55%; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 8Q25 3 50 8T100 8V100H0Z' fill='%233aa6a0' fill-opacity='.14'/%3E%3C/svg%3E"); background-size: 50% 100%; animation-duration: 120s; }
+.bg[data-scene="tide"] > .layer:nth-child(2) { top: 68%; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 8Q25 3 50 8T100 8V100H0Z' fill='%232b7fa0' fill-opacity='.18'/%3E%3C/svg%3E"); background-size: 25% 100%; animation-duration: 105s; }
+.bg[data-scene="tide"] > .layer:nth-child(3) { top: 80%; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M0 8Q25 3 50 8T100 8V100H0Z' fill='%238fd0c8' fill-opacity='.12'/%3E%3C/svg%3E"); background-size: 16.6667% 100%; animation-duration: 90s; }
+@keyframes calm-tide-slide { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-50%, 0, 0); } }
+
+/* Ripples: a ring slowly widens and fades, then starts again in the same spot. */
+.bg[data-scene="ripples"] > .layer { width: 55%; aspect-ratio: 2.2 / 1; margin: -12.5% 0 0 -27.5%; border: 1.5px solid rgb(190 235 230 / .5); border-radius: 50%; opacity: .4; animation: calm-ripple ease-out infinite; }
+.bg[data-scene="ripples"] > .layer:nth-child(1) { left: 22%; top: 30%; animation-duration: 48s; animation-delay: -20s; }
+.bg[data-scene="ripples"] > .layer:nth-child(2) { left: 68%; top: 55%; animation-duration: 56s; animation-delay: -34s; }
+.bg[data-scene="ripples"] > .layer:nth-child(3) { left: 40%; top: 78%; animation-duration: 64s; animation-delay: -9s; }
+@keyframes calm-ripple { 0% { transform: scale(.15); opacity: 0; } 35% { opacity: .65; } 100% { transform: scale(1.4); opacity: 0; } }
+
+/* Fireflies: a few warm dots rise and fade over a dusk sky. Where each one sits and how fast it goes is set by lib/calm.js. */
+.bg[data-scene="fireflies"] { background-image: linear-gradient(180deg, #14152e 0%, #1c2044 55%, #2a2a52 100%); }
+.bg[data-scene="fireflies"] > .layer { left: var(--x); top: var(--y); width: 10px; height: 10px; border-radius: 50%; background: radial-gradient(circle, #ffe0a0 0, #ffe0a099 25%, #ffe0a022 55%, transparent 72%); opacity: .6; animation: calm-firefly var(--dur) linear var(--delay) infinite; }
+@keyframes calm-firefly { 0% { transform: translate3d(0, 0, 0); opacity: 0; } 20% { opacity: .7; } 80% { opacity: .7; } 100% { transform: translate3d(var(--drift), -45vh, 0); opacity: 0; } }

@@ -54,6 +54,9 @@
 .menu .menu-foot { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; padding: 8px 6px 2px; margin-top: 4px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
 .menu .menu-foot a { flex-direction: row; padding: 0; font-size: 12px; color: var(--primary); }
 .menu .menu-foot a:hover { background: none; text-decoration: underline; }
+.menu .menu-foot { gap: 12px; }
+.menu .menu-foot span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu .menu-foot a { flex: none; white-space: nowrap; }
 @keyframes pop { from { opacity: 0; transform: scale(.96) translateY(-4px); } }
 
 /* ---------------------------------------------------------------- hero */
@@ -94,10 +97,10 @@
 .nudge:hover { border-color: var(--primary); }
 
 /* ---------------------------------------------------------------- groups */
-.tabs { display: flex; justify-content: center; gap: 2px; flex-wrap: wrap; margin: 6px auto 22px; padding: 4px; width: fit-content; max-width: 100%; border-radius: 999px; background: var(--glass); border: 1px solid var(--line); backdrop-filter: blur(16px); }
+.tabs { display: flex; align-items: center; gap: 2px; margin: 6px auto 22px; padding: 4px; width: fit-content; max-width: 100%; border-radius: 999px; background: var(--glass); border: 1px solid var(--line); backdrop-filter: blur(16px); }
 .tab {
   display: inline-flex; align-items: center; gap: 7px;
-  height: 30px; padding: 0 14px; border-radius: 999px; border: 0;
+  height: 30px; padding: 0 14px; border-radius: 999px; border: 0; flex: none; white-space: nowrap;
   background: transparent; cursor: pointer; color: var(--muted); font-weight: 500; font-size: 13px;
   transition: background .15s ease, color .15s ease;
 }
@@ -109,6 +112,11 @@
 .tab.manage { color: var(--primary); }
 .tab.manage .ico { width: 14px; height: 14px; }
 .tab:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.tabs-scroll { --fl: 0px; --fr: 0px; display: flex; gap: 2px; min-width: 0; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--fl), #000 calc(100% - var(--fr)), transparent); mask-image: linear-gradient(90deg, transparent, #000 var(--fl), #000 calc(100% - var(--fr)), transparent); }
+.tabs-scroll::-webkit-scrollbar { display: none; }
+.tabs-scroll.fade-l { --fl: 28px; }
+.tabs-scroll.fade-r { --fr: 28px; }
+.tabs-scroll .tab:focus-visible { outline-offset: -2px; }
 
 /* ---------------------------------------------------------------- tiles */
 .grid {
@@ -296,7 +304,7 @@
 
 /* Tile style + sample wallpaper pickers */
 .drawer .setting.stack { flex-direction: column; align-items: flex-start; gap: 8px; }
-.seg.wrap { flex-wrap: wrap; }
+.seg.wrap { flex-wrap: wrap; padding: 3px; margin: 0; } /* not the page-layout .wrap: no side or bottom padding */
 .wp-row { display: block; }
 .seg.wp-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 0; background: none; border: 0; width: 100%; }
 .seg.wp-grid .wp { aspect-ratio: 16 / 10; padding: 0; border-radius: 9px; border: 2px solid transparent; box-shadow: inset 0 0 0 1px rgb(255 255 255 / .12); cursor: pointer; transition: transform .15s ease; }

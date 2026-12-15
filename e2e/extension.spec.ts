@@ -42,6 +42,54 @@ async function api<T = unknown>(p: string, init: RequestInit = {}): Promise<T> {
   return (res.status === 204 ? null : await res.json()) as T;
 }
 
+// Brightest 16x16 block of what the page currently shows, as mean relative luminance (0 black, 1 white).
+async function maxBlockLuminance(page: Page): Promise<number> {
+  const png = (await page.screenshot()).toString("base64");
+  return page.evaluate(async (b64) => {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const bmp = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+    const canvas = document.createElement("canvas");
+    canvas.width = bmp.width;
+    canvas.height = bmp.height;
+    const ctx = canvas.getContext("2d")!;
+    ctx.drawImage(bmp, 0, 0);
+    const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const lin = (v: number) => {
+      const s = v / 255;
+      return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    };
+    let max = 0;
+    for (let by = 0; by < canvas.height; by += 16) {
+      for (let bx = 0; bx < canvas.width; bx += 16) {
+        let sum = 0;
+        let n = 0;
+        for (let y = by; y < Math.min(by + 16, canvas.height); y++) {
+          for (let x = bx; x < Math.min(bx + 16, canvas.width); x++) {
+            const i = (y * canvas.width + x) * 4;
+            sum += 0.2126 * lin(data[i]) + 0.7152 * lin(data[i + 1]) + 0.0722 * lin(data[i + 2]);
+            n++;
+          }
+        }
+        max = Math.max(max, sum / n);
+      }
+    }
+    return max;
+  }, png);
+}
+
+async function withExtraGroups<T>(n: number, fn: () => Promise<T>): Promise<T> {
+  const ids: number[] = [];
+  try {
+    for (let i = 1; i <= n; i++) {
+      const g = await api<{ id: number }>("/groups", { method: "POST", body: JSON.stringify({ name: `Tabs ${RUN} ${String(i).padStart(2, "0")} group` }) });
+      ids.push(g.id);
+    }
+    return await fn();
+  } finally {
+    for (const id of ids) await api(`/groups/${id}`, { method: "DELETE" }).catch(() => {});
+  }
+}
+
 async function open(file: string, opts: { popup?: boolean; init?: (arg: string) => void; arg?: string } = {}) {
   const page = await ctx.newPage();
   page.on("pageerror", (e) => pageErrors.push(`${file}: ${e.message}`));
@@ -143,6 +191,160 @@ test.describe("connected", () => {
     await expect(menu).toBeHidden();
   });
 
+  test("new tab: Open Cove menu footer keeps a long address on one line", async () => {
+    await nt.setViewportSize({ width: 1872, height: 902 });
+    await nt.click("#apps-btn");
+    const hostEl = nt.locator("#apps-menu .menu-foot > span");
+    await expect(hostEl).toBeVisible();
+    await expect(hostEl).toHaveAttribute("title", /\S/);
+    expect(await hostEl.getAttribute("title")).toBe(await hostEl.textContent());
+    await hostEl.evaluate((s) => {
+      s.textContent = "cove-50048971132.development.catalystappsail.in";
+    });
+    const m = await nt.evaluate(() => {
+      const menu = document.querySelector("#apps-menu")!.getBoundingClientRect();
+      const span = document.querySelector("#apps-menu .menu-foot > span")!;
+      const link = document.querySelector("#apps-menu .menu-foot > a")!.getBoundingClientRect();
+      return { hostH: span.getBoundingClientRect().height, linkH: link.height, lineH: parseFloat(getComputedStyle(span).lineHeight), linkRight: link.right, menuRight: menu.right };
+    });
+    expect(m.hostH).toBeLessThanOrEqual(m.lineH * 1.5);
+    expect(m.linkH).toBeLessThanOrEqual(m.lineH * 1.5);
+    expect(m.linkRight).toBeLessThanOrEqual(m.menuRight - 8);
+    await nt.keyboard.press("Escape");
+    await nt.setViewportSize({ width: 1440, height: 900 });
+  });
+
+  test("new tab: 14 groups share one row, line up with the grid, and scroll", async () => {
+    await nt.setViewportSize({ width: 1872, height: 902 });
+    const strip = nt.locator("#tabs-scroll");
+    const tabs = nt.locator("#tabs-scroll [role=tab]");
+    const before = await nt.locator("#tabs [role=tab]").count();
+    const scrollLeft = () => strip.evaluate((e) => e.scrollLeft);
+    const fades = () => strip.evaluate((e) => ({ l: e.classList.contains("fade-l"), r: e.classList.contains("fade-r") }));
+    const activeInside = () =>
+      nt.evaluate(() => {
+        const s = document.querySelector("#tabs-scroll")!.getBoundingClientRect();
+        const a = document.querySelector('#tabs-scroll [aria-selected="true"]')?.getBoundingClientRect();
+        return !!a && a.left >= s.left - 1 && a.right <= s.right + 1;
+      });
+    try {
+      await withExtraGroups(13, async () => {
+        await nt.reload();
+        await expect.poll(() => tabs.count()).toBeGreaterThanOrEqual(14);
+        // 1. one row
+        const tops = await tabs.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().top));
+        expect(Math.max(...tops) - Math.min(...tops)).toBeLessThanOrEqual(1);
+        // 2 + 3. the pill spans the grid; Manage sits pinned after the strip, inside the pill
+        const r = await nt.evaluate(() => {
+          const rect = (s: string) => {
+            const b = document.querySelector(s)!.getBoundingClientRect();
+            return { left: b.left, right: b.right };
+          };
+          return { tabs: rect("#tabs"), grid: rect("#grid"), scroll: rect("#tabs-scroll"), manage: rect("#tabs-manage") };
+        });
+        expect(Math.abs(r.tabs.left - r.grid.left)).toBeLessThanOrEqual(1);
+        expect(Math.abs(r.tabs.right - r.grid.right)).toBeLessThanOrEqual(1);
+        await expect(nt.locator("#tabs-manage")).toBeVisible();
+        expect(r.manage.left).toBeGreaterThanOrEqual(r.scroll.right - 1);
+        expect(r.manage.right).toBeLessThanOrEqual(r.tabs.right);
+        // 4. fade edges follow the scroll position
+        await expect.poll(fades).toEqual({ l: false, r: true });
+        await strip.evaluate((e) => {
+          e.scrollLeft = e.scrollWidth;
+        });
+        await expect.poll(fades).toEqual({ l: true, r: false });
+        // 5. the page itself never scrolls sideways
+        expect(await nt.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+        // 6. a vertical wheel over the strip scrolls it sideways, not the page
+        await strip.evaluate((e) => {
+          e.scrollLeft = 0;
+        });
+        const sb = (await strip.boundingBox())!;
+        await nt.mouse.move(sb.x + sb.width / 2, sb.y + sb.height / 2);
+        await nt.mouse.wheel(0, 200);
+        await expect.poll(scrollLeft).toBeGreaterThan(0);
+        expect(await nt.evaluate(() => window.scrollY)).toBe(0);
+        // 7. clicking a fully visible tab does not make the strip jump
+        const mid = await strip.evaluate((el) => {
+          const s = el.getBoundingClientRect();
+          const cx = s.left + s.width / 2;
+          let best = -1;
+          let bd = Infinity;
+          [...el.querySelectorAll("[role=tab]")].forEach((t, i) => {
+            const b = t.getBoundingClientRect();
+            const d = Math.abs(b.left + b.width / 2 - cx);
+            if (b.left >= s.left && b.right <= s.right && d < bd) {
+              bd = d;
+              best = i;
+            }
+          });
+          return best;
+        });
+        expect(mid).toBeGreaterThanOrEqual(0);
+        const before7 = await scrollLeft();
+        await tabs.nth(mid).click();
+        await expect(tabs.nth(mid)).toHaveAttribute("aria-selected", "true");
+        expect(Math.abs((await scrollLeft()) - before7)).toBeLessThanOrEqual(2);
+        // 7b. a fully visible tab sitting under the fade edge is nudged clear of it, not re-centred
+        await strip.evaluate((e) => {
+          e.scrollLeft = 0;
+        });
+        const edgeIdx = await strip.evaluate((el) => {
+          const s = el.getBoundingClientRect();
+          const all = [...el.querySelectorAll("[role=tab]")];
+          const i = all.findIndex((t) => t.getBoundingClientRect().right >= s.right - 10);
+          el.scrollLeft += all[i].getBoundingClientRect().right - (s.right - 10); // its right edge now sits 10px inside the strip
+          return i;
+        });
+        expect(edgeIdx).toBeGreaterThan(0);
+        const before7b = await scrollLeft();
+        await tabs.nth(edgeIdx).dispatchEvent("click"); // a DOM click, so Playwright does not scroll it first
+        await expect(tabs.nth(edgeIdx)).toHaveAttribute("aria-selected", "true");
+        expect(Math.abs((await scrollLeft()) - before7b), "nudged clear of the fade, not re-centred").toBeLessThanOrEqual(32);
+        // 8. selecting an off-screen tab brings it fully into view (a DOM click, so Playwright does not scroll it first)
+        await strip.evaluate((e) => {
+          e.scrollLeft = 0;
+        });
+        const lastTitle = await tabs.last().getAttribute("title");
+        await tabs.last().dispatchEvent("click");
+        await expect(tabs.last()).toHaveAttribute("aria-selected", "true");
+        await expect.poll(activeInside).toBe(true);
+        // 9. a group that is off-screen on load is scrolled into view
+        await nt.reload();
+        await expect.poll(() => tabs.count()).toBeGreaterThanOrEqual(14);
+        await expect(nt.locator('#tabs-scroll [aria-selected="true"]')).toHaveAttribute("title", lastTitle!);
+        await expect.poll(activeInside).toBe(true);
+        // 10. a round trip through zen mode (which hides the strip) keeps the active group in view
+        const zenOn = () => nt.evaluate(() => document.documentElement.classList.contains("zen"));
+        await nt.mouse.click(5, 5);
+        await nt.keyboard.press("z");
+        await expect.poll(zenOn).toBe(true);
+        await nt.keyboard.press("z");
+        await expect.poll(zenOn).toBe(false);
+        await expect.poll(activeInside).toBe(true);
+        // 11. loaded in Zen mode (the strip is hidden) with an off-screen group active: leaving Zen brings it into view
+        await store(nt, { ntPrefs: { zen: true } });
+        await nt.reload();
+        await expect.poll(() => tabs.count()).toBeGreaterThanOrEqual(14);
+        await nt.mouse.click(5, 5);
+        await nt.keyboard.press("z");
+        await expect.poll(zenOn).toBe(false);
+        await expect.poll(activeInside).toBe(true);
+        await expect.poll(fades).toMatchObject({ l: true });
+        await nt.evaluate(() => chrome.storage.local.remove("ntPrefs"));
+      });
+      // the extra groups are gone again: back to a short strip that hugs its content, without fade edges
+      await store(nt, { activeGroupId: groupId });
+      await nt.reload();
+      await expect.poll(() => tabs.count()).toBe(before);
+      expect(await fades()).toEqual({ l: false, r: false });
+      const w = await nt.evaluate(() => ({ tabs: document.querySelector("#tabs")!.getBoundingClientRect().width, grid: document.querySelector("#grid")!.getBoundingClientRect().width }));
+      expect(w.tabs).toBeLessThan(w.grid);
+    } finally {
+      await nt.setViewportSize({ width: 1440, height: 900 });
+    }
+  });
+
   test("new tab: tile hover actions", async () => {
     await tiles(nt).first().hover();
     expect(await nt.locator("#grid .actions button").count()).toBeGreaterThan(0);
@@ -183,6 +385,182 @@ test.describe("connected", () => {
     await expect(second.locator("#widgets > *")).toHaveCount(4);
     await second.close();
     await nt.evaluate(() => chrome.storage.local.remove(["ntPrefs", "ntScratch"]));
+  });
+
+  const bgPrefs = () => nt.evaluate(async () => (await chrome.storage.local.get("ntPrefs")).ntPrefs?.background);
+  // The animations that run on the scene's layers: how many, their state, cycle length and animated properties.
+  const layerAnims = () =>
+    nt.evaluate(() =>
+      [...document.querySelectorAll("#bg > .layer")]
+        .flatMap((l) => l.getAnimations())
+        .map((a) => {
+          const fx = a.effect as KeyframeEffect;
+          const props = new Set(fx.getKeyframes().flatMap((k) => Object.keys(k)));
+          for (const ignore of ["offset", "easing", "composite", "computedOffset"]) props.delete(ignore);
+          return { state: a.playState, duration: Number(fx.getTiming().duration), props: [...props] };
+        }),
+    );
+  const openDrawer = async () => {
+    await nt.keyboard.press(",");
+    await expect(nt.locator("#drawer")).toHaveAttribute("aria-hidden", "false");
+  };
+  const resetPrefs = async () => {
+    await nt.evaluate(() => chrome.storage.local.remove("ntPrefs"));
+    await nt.reload();
+    await expect(tiles(nt)).toHaveCount(SEED.length, { timeout: 15_000 });
+  };
+
+  test("new tab: Calm mounts a scene that keeps running while Dim changes", async () => {
+    try {
+      await openDrawer();
+      await nt.click('#bg-kind button[data-v="calm"]');
+      await expect.poll(async () => (await bgPrefs())?.kind).toBe("calm");
+      await expect(nt.locator('#bg[data-scene="mist"]')).toHaveCount(1);
+      await expect(nt.locator("#bg > .layer")).toHaveCount(3);
+      await expect(nt.locator("html")).toHaveClass(/custom-bg/);
+      await expect(nt.locator("html")).toHaveClass(/on-photo/);
+      await expect(nt.locator('#calm-scenes button[data-v="mist"]')).toHaveAttribute("aria-pressed", "true");
+      await expect(nt.locator("#bg-dim")).toBeVisible();
+      const anims = await layerAnims();
+      expect(anims.length).toBeGreaterThanOrEqual(3);
+      for (const a of anims) {
+        expect(a.state).toBe("running");
+        expect(a.duration).toBeGreaterThanOrEqual(40_000);
+        expect(a.duration).toBeLessThanOrEqual(120_000);
+        for (const p of a.props) expect(["transform", "opacity"]).toContain(p);
+      }
+      // Dragging Dim fires many events: the same layers must keep running, not restart.
+      const t0 = await nt.evaluate(() => {
+        const layer = document.querySelector("#bg > .layer") as HTMLElement;
+        layer.dataset.probe = "1";
+        return Number(layer.getAnimations()[0].currentTime);
+      });
+      await nt.locator("#bg-dim").fill("0.5");
+      await expect.poll(async () => (await bgPrefs())?.dim).toBe(0.5);
+      const t1 = await nt.evaluate(() => {
+        const layer = document.querySelector('#bg > .layer[data-probe="1"]');
+        return layer ? Number(layer.getAnimations()[0].currentTime) : null;
+      });
+      expect(t1, "the probed layer was replaced").not.toBeNull();
+      expect(t1!).toBeGreaterThanOrEqual(t0);
+    } finally {
+      await resetPrefs();
+    }
+  });
+
+  test("new tab: Calm stands still under reduced motion and stays readable", async () => {
+    try {
+      await nt.bringToFront();
+      await nt.emulateMedia({ reducedMotion: "reduce" });
+      await openDrawer();
+      await nt.click('#bg-kind button[data-v="calm"]');
+      for (const id of ["mist", "tide", "ripples", "fireflies"]) {
+        await nt.click(`#calm-scenes button[data-v="${id}"]`);
+        await expect(nt.locator(`#bg[data-scene="${id}"]`)).toHaveCount(1);
+        await expect.poll(async () => (await layerAnims()).length, id).toBe(0);
+        // With nothing animating, each layer shows its resting look. It must be as dark as the moving scene, or the clock and greeting lose contrast.
+        const hide = await nt.addStyleTag({ content: "body > :not(#bg) { visibility: hidden !important; }" });
+        try {
+          await nt.waitForTimeout(120);
+          expect(await maxBlockLuminance(nt), `${id} at rest`).toBeLessThanOrEqual(0.12);
+        } finally {
+          await hide.evaluate((s) => (s as HTMLElement).remove());
+        }
+      }
+    } finally {
+      await nt.emulateMedia({ reducedMotion: null });
+      await resetPrefs();
+    }
+  });
+
+  test("new tab: an unknown Calm scene shows Mist, and leaving Calm clears the layers", async () => {
+    try {
+      await store(nt, { ntPrefs: { background: { kind: "calm", scene: "nope" } } });
+      await nt.reload();
+      await expect(nt.locator('#bg[data-scene="mist"]')).toHaveCount(1);
+      await openDrawer();
+      await nt.click('#bg-kind button[data-v="solid"]');
+      await expect(nt.locator("#bg")).not.toHaveAttribute("data-scene", /.*/);
+      await expect(nt.locator("#bg > *")).toHaveCount(0);
+      expect(await layerAnims()).toHaveLength(0);
+      await nt.click('#bg-kind button[data-v="calm"]');
+      await expect(nt.locator('#bg[data-scene="mist"]')).toHaveCount(1);
+      await expect(nt.locator("#bg > .layer")).toHaveCount(3);
+    } finally {
+      await resetPrefs();
+    }
+  });
+
+  test("new tab: five style buttons fit the Customize panel", async () => {
+    try {
+      await openDrawer();
+      await expect(nt.locator("#bg-kind button")).toHaveCount(5);
+      const m = await nt.evaluate(() => {
+        const body = document.querySelector("#drawer .drawer-body")!;
+        const seg = document.querySelector("#bg-kind")!.getBoundingClientRect();
+        return { overflow: body.scrollWidth - body.clientWidth, segRight: seg.right, bodyRight: body.getBoundingClientRect().right };
+      });
+      expect(m.overflow).toBeLessThanOrEqual(1);
+      expect(m.segRight).toBeLessThanOrEqual(m.bodyRight);
+      // all five share one row (the row is a `seg wrap`; the page-layout class `.wrap` must not pad it)
+      const tops = await nt.locator("#bg-kind button").evaluateAll((bs) => bs.map((b) => Math.round(b.getBoundingClientRect().top)));
+      expect(new Set(tops).size, "the five style buttons share one row").toBe(1);
+    } finally {
+      await resetPrefs();
+    }
+  });
+
+  test("new tab: every Calm scene runs slowly and keeps text readable", async () => {
+    // an extension page can import its own module; a string keeps the test transpiler from rewriting the import()
+    const scenes = (await nt.evaluate("import('./lib/calm.js').then((m) => m.CALM_SCENES.map(({ id, layers }) => ({ id, layers })))")) as { id: string; layers: number }[];
+    expect(scenes).toEqual([
+      { id: "mist", layers: 3 },
+      { id: "tide", layers: 3 },
+      { id: "ripples", layers: 3 },
+      { id: "fireflies", layers: 14 },
+    ]);
+    await nt.bringToFront();
+    try {
+      await openDrawer();
+      await nt.click('#bg-kind button[data-v="calm"]'); // shows the scene swatches
+      for (const { id, layers } of scenes) {
+        await nt.click(`#calm-scenes button[data-v="${id}"]`);
+        await expect(nt.locator(`#bg[data-scene="${id}"]`)).toHaveCount(1);
+        await expect(nt.locator("#bg > .layer")).toHaveCount(layers);
+        const perLayer = await nt.evaluate(() => [...document.querySelectorAll("#bg > .layer")].map((l) => l.getAnimations().length));
+        expect(perLayer.every((n) => n >= 1), `${id}: every layer animates`).toBe(true);
+        for (const a of await layerAnims()) {
+          expect(a.state, id).toBe("running");
+          expect(a.duration, id).toBeGreaterThanOrEqual(40_000);
+          expect(a.duration, id).toBeLessThanOrEqual(120_000);
+          for (const p of a.props) expect(["transform", "opacity"], id).toContain(p);
+        }
+        // Readability: show only the background (the page's own content and the drawer hidden), freeze every layer at
+        // five points of its cycle, and find the brightest 16x16 block. 0.12 keeps white text at 6.2:1 or better.
+        const hide = await nt.addStyleTag({ content: "body > :not(#bg) { visibility: hidden !important; }" });
+        try {
+          for (const phase of [0, 0.25, 0.5, 0.75, 1]) {
+            await nt.evaluate((ph) => {
+              for (const l of document.querySelectorAll("#bg > .layer")) {
+                for (const a of l.getAnimations()) {
+                  const t = (a.effect as KeyframeEffect).getTiming();
+                  a.pause();
+                  // every layer at the same point of its own cycle: the delay is undone, and four whole cycles are added so a
+                  // negative delay never puts the animation before its start (where it would show unanimated, at full opacity)
+                  a.currentTime = (ph + 4) * Number(t.duration) + Number(t.delay ?? 0);
+                }
+              }
+            }, phase);
+            await nt.waitForTimeout(120); // let the frozen frame paint
+            expect(await maxBlockLuminance(nt), `${id} at ${phase}`).toBeLessThanOrEqual(0.12);
+          }
+        } finally {
+          await hide.evaluate((s) => (s as HTMLElement).remove());
+        }
+      }
+    } finally {
+      await resetPrefs();
+    }
   });
 
   test("new tab: no sideways scroll at 800px", async () => {

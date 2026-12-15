@@ -1,6 +1,7 @@
 import { absolute, getConfig, isConfigured, request, sameUrlKey } from "./lib/api.js";
 import { applyTheme, iconUri, isDarkFor, minimalThumbUri } from "./lib/cove-ui.js";
 import { COVE_LINKS, appUrl, hydrateIcons, icon } from "./lib/links.js";
+import { CALM_SCENES, clearScene, getScene, mountScene } from "./lib/calm.js";
 import { getBgImage, getPrefs, onPrefsChange, setPrefs, storeBgImage } from "./lib/prefs.js";
 
 const $ = (id) => document.getElementById(id);
@@ -110,6 +111,20 @@ function renderWallpapers() {
   }
 }
 
+function renderCalmScenes() {
+  const box = $("calm-scenes");
+  if (box.childElementCount) return;
+  for (const s of CALM_SCENES) {
+    const b = el("button", { type: "button", className: "wp", title: `${s.name} scene` });
+    b.dataset.v = s.id;
+    b.style.backgroundColor = s.base;
+    b.style.backgroundImage = s.art;
+    b.setAttribute("aria-label", `${s.name} scene`);
+    b.addEventListener("click", () => setPrefs({ background: { kind: "calm", scene: s.id } }));
+    box.append(b);
+  }
+}
+
 async function applyBackground(p) {
   const bg = $("bg");
   const b = p.background || {};
@@ -117,6 +132,7 @@ async function applyBackground(p) {
   bg.style.backgroundColor = "";
   bg.style.filter = "";
   bg.style.setProperty("--dim", "0");
+  if (b.kind !== "calm") clearScene(bg);
   let custom = false;
   let onPhoto = false;
   if (b.kind === "solid") {
@@ -131,6 +147,13 @@ async function applyBackground(p) {
     bg.style.backgroundColor = w.base;
     bg.style.backgroundImage = w.art;
     bg.style.setProperty("--dim", String(b.dim ?? 0.15));
+  } else if (b.kind === "calm") {
+    const scene = getScene(b.scene);
+    custom = true;
+    onPhoto = true;
+    bg.style.backgroundColor = scene.base;
+    bg.style.setProperty("--dim", String(b.dim ?? 0.15));
+    mountScene(bg, scene.id);
   } else if (b.kind === "image") {
     const img = await getBgImage();
     if (img) {
@@ -142,7 +165,7 @@ async function applyBackground(p) {
     }
   }
   // Paint the page itself too, so overscroll never shows the theme colour behind a custom background.
-  root.style.backgroundColor = !custom ? "" : b.kind === "solid" ? b.color || "#12303a" : b.kind === "sample" ? bg.style.backgroundColor : "#000";
+  root.style.backgroundColor = !custom ? "" : b.kind === "solid" ? b.color || "#12303a" : b.kind === "sample" || b.kind === "calm" ? bg.style.backgroundColor : "#000";
   root.classList.toggle("custom-bg", custom);
   root.classList.toggle("on-photo", onPhoto);
 }
@@ -210,7 +233,7 @@ function buildMenus() {
       return cfg.server;
     }
   })();
-  menu.append(el("div", { className: "menu-foot" }, el("span", { textContent: host }), el("a", { href: toCove("/home"), textContent: "Open Cove ↗" })));
+  menu.append(el("div", { className: "menu-foot" }, el("span", { textContent: host, title: host }), el("a", { href: toCove("/home"), textContent: "Open Cove ↗" })));
 
   const quick = $("quick-links");
   quick.replaceChildren(
@@ -219,6 +242,7 @@ function buildMenus() {
     ),
   );
   $("brand").href = toCove("/home");
+  $("tabs-manage").href = toCove("/home");
   $("inbox-btn").href = toCove("/inbox");
   $("nudge").href = toCove("/inbox");
 }
@@ -456,20 +480,65 @@ function dialTile(dial) {
 }
 
 function renderTabs() {
-  const nav = $("tabs");
-  nav.replaceChildren();
+  const strip = $("tabs-scroll");
+  strip.replaceChildren();
   groups.forEach((g, i) => {
     const btn = el("button", { className: "tab", role: "tab", title: i < 9 ? `${g.name} (${i + 1})` : g.name });
     btn.setAttribute("aria-selected", String(g.id === activeGroupId));
     if (g.isLocked) btn.append(icon("lock"));
     btn.append(el("span", { textContent: g.name }), el("span", { className: "count", textContent: String(g.dialCount ?? "") }));
     btn.addEventListener("click", () => selectGroup(g.id));
-    nav.append(btn);
+    strip.append(btn);
   });
-  const manage = el("a", { className: "tab manage", href: toCove("/home"), title: "Add or arrange groups in Cove" }, icon("plus"), el("span", { textContent: "Manage" }));
-  nav.append(manage);
-  nav.hidden = !groups.length;
+  $("tabs").hidden = !groups.length;
+  syncTabFades();
+  revealActiveTab();
 }
+
+/** Soft fade on whichever edge of the group strip has more tabs hidden past it. */
+function syncTabFades() {
+  const s = $("tabs-scroll");
+  s.classList.toggle("fade-l", s.scrollLeft > 1);
+  s.classList.toggle("fade-r", s.scrollLeft + s.clientWidth < s.scrollWidth - 1);
+}
+
+/** Keep the active group in view without a glide: only when it is within 32px of an edge or past it, and then by the least that works. */
+function revealActiveTab() {
+  const s = $("tabs-scroll");
+  const t = s.querySelector('[aria-selected="true"]');
+  if (!t || s.scrollWidth <= s.clientWidth) return;
+  const sr = s.getBoundingClientRect();
+  const tr = t.getBoundingClientRect();
+  // Out of view altogether (on load, after Zen): centre it. Partly or nearly under a fade edge: nudge it just clear.
+  const gone = tr.right <= sr.left || tr.left >= sr.right;
+  const delta = gone ? tr.left + tr.width / 2 - (sr.left + sr.width / 2) : tr.left < sr.left + 32 ? tr.left - (sr.left + 32) : tr.right > sr.right - 32 ? tr.right - (sr.right - 32) : 0;
+  if (!delta) return;
+  s.scrollTo({ left: s.scrollLeft + delta, behavior: "auto" });
+  syncTabFades();
+}
+
+$("tabs-scroll").addEventListener("scroll", syncTabFades, { passive: true });
+// The strip has no width while Zen mode (or not being connected) hides it, and it changes with the window. Keep the fade
+// edges right, and when it shows again after being hidden, put the active group back in view.
+let tabsShownWidth = 0;
+new ResizeObserver(([entry]) => {
+  const w = entry.contentRect.width;
+  syncTabFades();
+  if (w && !tabsShownWidth) revealActiveTab();
+  tabsShownWidth = w;
+}).observe($("tabs-scroll"));
+// A vertical wheel over the strip scrolls it sideways while it can still move that way; at either end the page scrolls as usual.
+$("tabs-scroll").addEventListener(
+  "wheel",
+  (e) => {
+    const s = e.currentTarget;
+    if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+    if (e.deltaY > 0 ? s.scrollLeft >= s.scrollWidth - s.clientWidth - 1 : s.scrollLeft <= 0) return;
+    e.preventDefault();
+    s.scrollLeft += e.deltaY;
+  },
+  { passive: false },
+);
 
 function renderDials(dials) {
   const grid = $("grid");
@@ -934,7 +1003,9 @@ function syncDrawer() {
   setSeg("clock-fmt", prefs.clock24 ? "24" : "12");
   setSeg("bg-kind", prefs.background.kind);
   renderWallpapers();
+  renderCalmScenes();
   setSeg("bg-samples", prefs.background.kind === "sample" ? prefs.background.sample || WALLPAPERS[0].id : "");
+  setSeg("calm-scenes", prefs.background.kind === "calm" ? getScene(prefs.background.scene).id : "");
   $("bg-color").value = prefs.background.color || "#12303a";
   $("bg-dim").value = String(prefs.background.dim ?? 0.3);
   $("bg-blur").value = String(prefs.background.blur ?? 0);
