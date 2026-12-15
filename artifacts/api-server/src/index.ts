@@ -3,6 +3,7 @@ import { logger } from "./lib/logger";
 import { closeInterruptedJobs } from "./lib/jobs";
 import { resumePendingEnrichment } from "./lib/enrich";
 import { backfillSearchIndex } from "./lib/searchIndex";
+import { backfillWeakFavicons } from "./lib/favicon";
 import { adminStore } from "./lib/catalyst-admin";
 import { runWithStore } from "@workspace/datastore";
 
@@ -39,6 +40,7 @@ app.listen(port, (err) => {
         ["close interrupted jobs", closeInterruptedJobs],
         ["resume enrichment", resumePendingEnrichment],
         ["backfill search index", backfillSearchIndex],
+        ["backfill weak favicons", backfillWeakFavicons],
       ] as const) {
         try {
           await step();

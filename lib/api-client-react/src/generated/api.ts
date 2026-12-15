@@ -86,6 +86,7 @@ import type {
   OkResponse,
   RediscoverResponse,
   RefreshLayoutsInput,
+  ReindexResult,
   RemoveSavedSearchParams,
   ReorderInput,
   RestorePoint,
@@ -3885,6 +3886,80 @@ export function useGetSearchStatus<TData = Awaited<ReturnType<typeof getSearchSt
 
 
 
+
+export const getReindexSearchUrl = () => {
+
+
+
+
+  return `/api/search/reindex`
+}
+
+/**
+ * @summary Queue the links that have no meaning vectors yet (links saved before meaning-based search was turned on). Does nothing when it is off.
+ */
+export const reindexSearch = async ( options?: Parameters<typeof customFetch>[1]): Promise<ReindexResult> => {
+
+  return customFetch<ReindexResult>(getReindexSearchUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getReindexSearchMutationKey = () => ['reindexSearch'] as const;
+
+export const getReindexSearchMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reindexSearch>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reindexSearch>>, TError,void, TContext> => {
+
+const mutationKey = getReindexSearchMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reindexSearch>>, void> = () => {
+
+
+          return  reindexSearch(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReindexSearchMutationResult = NonNullable<Awaited<ReturnType<typeof reindexSearch>>>
+
+    export type ReindexSearchMutationError = ErrorType<unknown>
+
+
+    /**
+ * @summary Queue the links that have no meaning vectors yet (links saved before meaning-based search was turned on). Does nothing when it is off.
+ */
+export const useReindexSearch = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reindexSearch>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof reindexSearch>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getReindexSearchMutationOptions(options), queryClient);
+    }
 
 export const getGetSearchIndexUrl = (params?: GetSearchIndexParams,) => {
   const normalizedParams = new URLSearchParams();

@@ -8,7 +8,7 @@ import {
 import { unlockTokenOf, validate } from "../lib/http";
 import { hiddenGroupIds, isVisible, ownedDialIds, serializeDials } from "../lib/library";
 import { normalizeQuery, parseQuery } from "../lib/search";
-import { groupIdsByName, indexStatus, runSearch } from "../lib/searchIndex";
+import { groupIdsByName, indexStatus, reindexMissing, runSearch } from "../lib/searchIndex";
 import { uid } from "../middlewares/auth";
 
 const router: IRouter = Router();
@@ -43,6 +43,11 @@ router.get("/search", async (req, res) => {
 
 router.get("/search/status", async (req, res) => {
   res.json(await indexStatus(uid(req)));
+});
+
+// "Index my links": queue the links that have no meaning vectors yet. A no-op when meaning-based search is off.
+router.post("/search/reindex", async (req, res) => {
+  res.json({ queued: await reindexMissing(uid(req)) });
 });
 
 // ---------------------------------------------------------------- on-device index

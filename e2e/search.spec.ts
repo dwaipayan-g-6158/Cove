@@ -78,7 +78,7 @@ test("Settings shows the Search section", async ({ page }) => {
   await page.goto("/settings");
   const tab = page.getByRole("button", { name: /^search$/i }).or(page.getByRole("link", { name: /^search$/i }));
   if (await tab.first().isVisible().catch(() => false)) await tab.first().click();
-  await expect(page.getByText("Meaning-based search")).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText("Search by meaning")).toBeVisible({ timeout: 10_000 });
   await expect(page.getByText(/links indexed/)).toBeVisible();
   await expect(page.getByText("Hidden sites")).toBeVisible();
 });

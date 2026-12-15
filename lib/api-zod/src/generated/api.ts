@@ -1410,6 +1410,14 @@ export const GetSearchStatusResponse = zod.object({
 
 
 /**
+ * @summary Queue the links that have no meaning vectors yet (links saved before meaning-based search was turned on). Does nothing when it is off.
+ */
+export const ReindexSearchResponse = zod.object({
+  "queued": zod.int()
+})
+
+
+/**
  * @summary A slim copy of the library for instant, on-device Spotlight search. Honours locked groups and hidden sites. Sent with an ETag, so unchanged libraries cost nothing.
  */
 export const getSearchIndexQueryLimitMax = 50000;

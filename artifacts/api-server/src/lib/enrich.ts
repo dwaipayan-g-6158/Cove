@@ -10,6 +10,7 @@ import { domainOf } from "./urls";
 import { queueIndex } from "./searchIndex";
 import type { SiteLayoutData } from "./layout";
 import { logger } from "./logger";
+import { googleFaviconUrl, resolveFavicon } from "./favicon";
 
 export interface EnrichOptions {
   metadata?: boolean; // refresh title/description/favicon
@@ -69,8 +70,9 @@ async function wantsScreenshotFirst(userId: string, opt: EnrichOptions["screensh
 const enrichRunner = createRunner(4);
 const healthRunner = createRunner(8);
 
+/** The placeholder icon for a link that has none yet; enrichment replaces it with a probed icon (see favicon.ts). */
 export function faviconFallback(domain: string): string {
-  return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=128`;
+  return googleFaviconUrl(domain);
 }
 
 /** The fields a user can edit while enrichment runs. */
@@ -153,7 +155,6 @@ export async function enrichDial(dialId: string, opts: EnrichOptions = FULL, sta
     const result = await fetchPage(dial.url);
     const meta = result.html ? parseMeta(result.html, result.finalUrl) : null;
     const verdict = classify(result, meta);
-    const domain = domainOf(dial.url);
     const patch: DialPatch =
       opts.health === false
         ? {}
@@ -168,10 +169,13 @@ export async function enrichDial(dialId: string, opts: EnrichOptions = FULL, sta
     if (opts.metadata) {
       if (!dial.titleLocked && meta?.title) patch.title = meta.title;
       if (meta?.description) patch.description = meta.description;
-      patch.faviconUrl = meta?.faviconUrl ?? dial.faviconUrl ?? faviconFallback(domain);
       if (meta?.text) patch.pageText = meta.text.slice(0, 4000);
     }
-    if (!dial.faviconUrl && !patch.faviconUrl) patch.faviconUrl = faviconFallback(domain);
+    // The icon: the page's own, else the stored one, else a probed fallback (null shows the site's initial). Looked up
+    // when metadata is refreshed, or when the link has no icon yet.
+    if (opts.metadata || !dial.faviconUrl) {
+      patch.faviconUrl = await resolveFavicon({ pageIcon: opts.metadata ? (meta?.faviconUrl ?? null) : null, stored: dial.faviconUrl, pageUrl: dial.url });
+    }
 
     let renderedStyle: PageStyleInput | undefined;
     const reachable = SCREENSHOT_WORTHY.includes(verdict.status);

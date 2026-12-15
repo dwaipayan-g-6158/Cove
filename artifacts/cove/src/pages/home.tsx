@@ -13,7 +13,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import {
   useListGroups, getListGroupsQueryKey, useListDials, getListDialsQueryKey, useReorderGroups, useReorderDials,
-  useDeleteGroup, useUpdateDial, useRefreshDial, useBulkDialAction, useCreateDial, useUpdateSettings, getGetSettingsQueryKey,
+  useDeleteGroup, useUpdateDial, useBulkDialAction, useCreateDial, useUpdateSettings, getGetSettingsQueryKey,
   useGetHealthReport, getGetHealthReportQueryKey,
   type Dial, type Group, type Settings,
 } from "@workspace/api-client-react";
@@ -31,11 +31,12 @@ import { GroupDialog, PasswordDialog, ShareDialog, UnlockPanel } from "@/compone
 import { useAppearance } from "@/lib/appearance";
 import { useAccount } from "@/lib/auth";
 import { Link } from "wouter";
-import { SORT_TO_DIAL, copyText, errMessage, getUnlockToken, invalidateLibrary, useHiddenGroups, useOpenDial } from "@/lib/cove";
+import { SORT_TO_DIAL, copyText, errMessage, getUnlockToken, invalidateLibrary, useHiddenGroups, useOpenDial, useRefreshPicture } from "@/lib/cove";
 import { deleteWithUndo, usePendingDeletes } from "@/lib/undo";
 import { extractUrl, hasDroppableLink, isTypingTarget, openAllInTabs, urlFromDataTransfer } from "@/lib/links";
 import { isGroupTabId, isTileId, moveIndices } from "@/lib/dnd-ids";
 import { cn } from "@/lib/utils";
+import { usePillTransition } from "@/lib/pill-motion";
 
 const ACTIVE_KEY = "cove.activeGroup";
 const TILE_MAX: Record<string, string> = { sm: "max-w-[980px]", md: "max-w-[1200px]", lg: "max-w-[1440px]" };
@@ -49,6 +50,7 @@ const DENSITY: { id: Density; icon: string; label: string }[] = [
 function GroupTab({ g, active, onSelect, onMenu }: { g: Group; active: boolean; onSelect: () => void; onMenu: (a: string) => void }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging, isOver, active: dragging } = useSortable({ id: `g-${g.id}` });
   const tileOver = isOver && !!dragging && isTileId(dragging.id);
+  const pillTransition = usePillTransition();
   return (
     <div ref={setNodeRef} role="presentation" style={{ transform: tileOver ? undefined : CSS.Transform.toString(transform), transition }} className={cn("relative shrink-0 rounded-full transition", isDragging && "z-10 opacity-80", tileOver && "scale-105 ring-2 ring-primary ring-offset-2 ring-offset-background")}>
       <ContextMenu>
@@ -63,14 +65,14 @@ function GroupTab({ g, active, onSelect, onMenu }: { g: Group; active: boolean; 
             className="chip relative"
             data-testid={`tab-group-${g.id}`}
           >
-            {active && <motion.span layoutId="group-pill" className="absolute -inset-px rounded-full bg-foreground" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}
+            {active && <motion.span layoutId="group-pill" className="absolute -inset-px z-0 rounded-full bg-foreground" transition={pillTransition} data-testid="pill-indicator-group" />}
             {g.icon && g.icon !== "lucide:house" && g.icon !== "lucide:anchor" && (
-              <Icon icon={g.icon} className="relative h-3.5 w-3.5" style={active ? undefined : { color: g.color ?? undefined }} />
+              <Icon icon={g.icon} className="relative z-10 h-3.5 w-3.5" style={active ? undefined : { color: g.color ?? undefined }} />
             )}
-            <span className="relative">{g.name}</span>
-            {g.isLocked && <Icon icon="lucide:lock" className="relative h-3 w-3 opacity-60" />}
-            {g.shareEnabled && <Icon icon="lucide:globe" className="relative h-3 w-3 opacity-70" />}
-            <span className="relative text-[11px] tabular-nums opacity-55">{g.dialCount}</span>
+            <span className="relative z-10" data-testid={`text-tab-label-${g.id}`}>{g.name}</span>
+            {g.isLocked && <Icon icon="lucide:lock" className="relative z-10 h-3 w-3 opacity-60" />}
+            {g.shareEnabled && <Icon icon="lucide:globe" className="relative z-10 h-3 w-3 opacity-70" />}
+            <span className="relative z-10 text-[11px] tabular-nums opacity-55">{g.dialCount}</span>
           </button>
         </ContextMenuTrigger>
         <GroupMenuItems onMenu={onMenu} g={g} kind="context" />
@@ -467,7 +469,7 @@ export default function HomePage() {
   const createDial = useCreateDial();
   const updateSettings = useUpdateSettings();
   const updateDial = useUpdateDial();
-  const refreshDial = useRefreshDial();
+  const refreshPicture = useRefreshPicture();
   const bulk = useBulkDialAction();
   const openDial = useOpenDial();
   const gridRef = useRef<HTMLDivElement>(null);
@@ -620,7 +622,7 @@ export default function HomePage() {
     if (a === "collection") setColIds([d.id]);
     if (a === "select") toggleSel(d.id);
     if (a === "copy") { copyText(d.url); toast.success("Link copied"); }
-    if (a === "refresh") refreshDial.mutate({ id: d.id }, { onSuccess: () => { toast.success("Fetching a fresh picture"); invalidateLibrary(qc); } });
+    if (a === "refresh") refreshPicture.run(d.id);
     if (a === "pin") updateDial.mutate({ id: d.id, data: { pinned: !d.pinned } }, { onSuccess: (x) => { toast.success(x.pinned ? "Pinned to the top" : "Unpinned"); invalidateLibrary(qc); } });
     if (a === "delete") deleteWithUndo(qc, [d.id], `Deleted “${d.title}”`);
   };
@@ -663,7 +665,7 @@ export default function HomePage() {
 
   return (
     <div
-      className={cn("relative mx-auto", TILE_MAX[settings?.tileSize ?? "md"])}
+      className={cn("relative", TILE_MAX[settings?.tileSize ?? "md"])}
       onDragEnter={onDragEnter}
       onDragLeave={onDragLeave}
       onDragOver={onDragOver}
@@ -679,7 +681,8 @@ export default function HomePage() {
         )}
       </AnimatePresence>
       <div className="mb-8 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-        <div className="min-w-0">
+        {/* self-start: when a long name makes the controls wrap onto two rows, the title keeps its top instead of sliding down with the row's bottom edge. */}
+        <div className="min-w-0 md:self-start">
           <div className="eyebrow mb-2">{new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</div>
           <h1 className="truncate font-display text-3xl font-semibold md:text-[2.4rem] md:leading-[1.1]" data-testid="text-greeting">
             {greeting()}{firstName ? <>, <span className="font-serif-i font-normal text-primary">{firstName}</span></> : null}
@@ -698,7 +701,7 @@ export default function HomePage() {
               </button>
             ))}
           </div>
-          <Button variant="outline" onClick={() => (selecting ? clearSel() : setSelecting(true))} className="glass rounded-full" data-testid="button-select-mode">
+          <Button variant="outline" onClick={() => (selecting ? clearSel() : setSelecting(true))} className="glass min-w-[6.5rem] rounded-full" data-testid="button-select-mode">
             <Icon icon={selecting ? "lucide:x" : "lucide:square-check"} />{selecting ? "Done" : "Select"}
           </Button>
           <Button onClick={() => setAddOpen(true)} disabled={!active} className="hidden rounded-full px-4 font-semibold shadow-[0_6px_18px_-6px_hsl(var(--primary))] lg:inline-flex" data-testid="button-add-dial"><Icon icon="lucide:plus" />Save link</Button>
@@ -728,7 +731,7 @@ export default function HomePage() {
           <div className="group/pills relative flex min-w-0 items-center">
           {pills.edges.left && <button type="button" tabIndex={-1} aria-label="Scroll groups left" onClick={() => pills.nudge(-1)} className="absolute left-0 top-1/2 z-20 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full border bg-background/90 text-muted-foreground opacity-0 shadow-sm transition hover:text-foreground group-hover/pills:opacity-100" data-testid="button-pills-left"><Icon icon="lucide:chevron-left" className="h-4 w-4" /></button>}
           {pills.edges.right && <button type="button" tabIndex={-1} aria-label="Scroll groups right" onClick={() => pills.nudge(1)} className="absolute right-0 top-1/2 z-20 grid h-7 w-7 -translate-y-1/2 place-items-center rounded-full border bg-background/90 text-muted-foreground opacity-0 shadow-sm transition hover:text-foreground group-hover/pills:opacity-100" data-testid="button-pills-right"><Icon icon="lucide:chevron-right" className="h-4 w-4" /></button>}
-          <div ref={pills.ref} className={cn("scroll-none -my-1 flex min-w-0 items-center gap-1.5 overflow-x-auto py-1", pills.edges.left && pills.edges.right ? "fade-x-both" : pills.edges.left ? "fade-x-left" : pills.edges.right ? "fade-x-right" : "")} data-testid="pill-strip">
+          <div ref={pills.ref} className={cn("scroll-none isolate -my-1 flex min-w-0 items-center gap-1.5 overflow-x-auto py-1", pills.edges.left && pills.edges.right ? "fade-x-both" : pills.edges.left ? "fade-x-left" : pills.edges.right ? "fade-x-right" : "")} data-testid="pill-strip">
             <div role="tablist" aria-label="Groups" className="contents">
               <SortableContext items={visibleGroups.map((g) => `g-${g.id}`)} strategy={dragKind === "tile" ? () => null : horizontalListSortingStrategy}>
                 {visibleGroups.map((g) => <GroupTab key={g.id} g={g} active={g.id === active?.id} onSelect={() => selectGroup(g.id)} onMenu={groupMenu(g)} />)}
