@@ -33,6 +33,7 @@ import { enrichDial, faviconFallback, FULL_SINGLE, LAYOUT_ONLY, markPending, que
 import { createJob, runningJob, serializeJob } from "../lib/jobs";
 import { captureFailureMessage, downloadImage, screenshot, storeImage, thumbnailPublicUrl } from "../lib/thumbnails";
 import type { SiteLayoutData } from "../lib/layout";
+import { DeadlineError, withDeadline } from "../lib/deadline";
 import { deriveSiteStyle } from "../lib/color";
 import { uid } from "../middlewares/auth";
 
@@ -500,6 +501,8 @@ router.post("/dials/:id/visit", async (req, res) => {
 });
 
 const MAX_UPLOAD = 5 * 1024 * 1024;
+// Answer well before AppSail cuts the request off (~30 s) with its own 408.
+const ROUTE_DEADLINE_MS = 20_000;
 
 router.post("/dials/:id/thumbnail", async (req, res) => {
   const id = rowIdParam(req, res);
@@ -515,7 +518,14 @@ router.post("/dials/:id/thumbnail", async (req, res) => {
       patch = { thumbnailUrl: null, thumbnailSource: "favicon" };
       break;
     case "capture": {
-      const shot = await screenshot(d.finalUrl ?? d.url);
+      let shot;
+      try {
+        shot = await withDeadline(screenshot(d.finalUrl ?? d.url), ROUTE_DEADLINE_MS, "capture");
+      } catch (err) {
+        if (!(err instanceof DeadlineError)) throw err;
+        res.status(504).json({ error: "Capturing the page took too long, so nothing was saved. Try again in a minute, or use an image link or upload." });
+        return;
+      }
       if (!shot.ok) return fail(captureFailureMessage(shot.reason, shot.status));
       patch = { thumbnailUrl: thumbnailPublicUrl(await storeImage(shot.buf, "image/jpeg")), thumbnailSource: "screenshot" };
       if (shot.layout) patch.siteLayout = shot.layout;
@@ -557,9 +567,15 @@ router.post("/dials/:id/refresh", async (req, res) => {
   const d = await oneDial(uid(req), id);
   if (!d) return notFound(res, "Dial not found");
   try {
-    await enrichDial(id, { metadata: true, thumbnail: true, forceThumbnail: true, tags: true, screenshotFirst: "if_picture_style" });
+    // Past the deadline the refresh carries on in the background; the dial answers "processing" and
+    // the client polls until it is done.
+    await withDeadline(
+      enrichDial(id, { metadata: true, thumbnail: true, forceThumbnail: true, tags: true, screenshotFirst: "if_picture_style" }),
+      ROUTE_DEADLINE_MS,
+      "refresh",
+    );
   } catch {
-    /* status already recorded as failed on the dial */
+    /* status already recorded as failed on the dial, or still processing */
   }
   await logActivity(uid(req), "enriched", `Refreshed ${d.title}`, id);
   res.json(await serializeOne((await oneDial(uid(req), id)) ?? d));
