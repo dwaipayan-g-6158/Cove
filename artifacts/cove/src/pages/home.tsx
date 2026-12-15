@@ -527,8 +527,9 @@ export default function HomePage() {
     reorderGroups.mutate({ data: { ids: next.map((g) => g.id) } }, { onError: () => { toast.error("Couldn't save group order"); qc.invalidateQueries({ queryKey: getListGroupsQueryKey() }); } });
   };
   const onDialDragEnd = (e: DragEndEvent) => {
-    if (!e.over || e.active.id === e.over.id) return;
-    const next = arrayMove(order, order.indexOf(String(e.active.id)), order.indexOf(String(e.over.id)));
+    const move = e.over ? moveIndices(order, e.active.id, e.over.id) : null;
+    if (!move) return;
+    const next = arrayMove(order, ...move);
     setOrder(next);
     reorderDials.mutate({ data: { groupId: active?.id ?? null, ids: next } }, { onError: () => toast.error("Couldn't save the new order") });
   };
