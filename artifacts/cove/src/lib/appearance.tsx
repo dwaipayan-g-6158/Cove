@@ -107,6 +107,8 @@ export function AppearanceProvider({ enabled, children }: { enabled: boolean; ch
   // Theme tokens -> :root. Cross-fade when the look changes (not on first paint).
   const applied = useRef<string | null>(null);
   useEffect(() => {
+    // Signed out, or settings still loading: leave the look main.tsx restored from the cache. Applying the defaults here would flash lagoon and overwrite that cache.
+    if (!settings) return;
     const vars = themeCssVars(theme, mode, accentOverride(settings?.accent, isDark));
     const key = `${theme.id}:${seed}:${mode}:${settings?.accent}`;
     const apply = () => {
@@ -124,7 +126,7 @@ export function AppearanceProvider({ enabled, children }: { enabled: boolean; ch
     const vt = (document as Document & { startViewTransition?: (cb: () => void) => unknown }).startViewTransition;
     if (!first && vt && !reduceMotion()) vt.call(document, apply);
     else apply();
-  }, [theme, mode, isDark, seed, settings?.accent]);
+  }, [theme, mode, isDark, seed, settings?.accent, !!settings]);
 
   // Fonts the theme needs that index.css does not preload.
   useEffect(() => {

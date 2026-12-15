@@ -171,11 +171,11 @@ function closeBrowser(b: Browser): void {
   void (process.env.BROWSER_WS_ENDPOINT?.trim() ? b.disconnect() : b.close()).catch(() => undefined);
 }
 
-/** Forget a wedged browser so the next capture connects afresh. */
-function dropBrowser(): void {
+/** Forget a wedged browser so the next capture connects afresh. Only `b` itself: a newer connection another capture opened since is left alone. */
+function dropBrowser(b: Browser): void {
   const p = browserPromise;
-  browserPromise = null;
-  void p?.then(closeBrowser, () => undefined);
+  if (p) void p.then((cur) => { if (cur === b && browserPromise === p) browserPromise = null; }, () => undefined);
+  closeBrowser(b);
 }
 
 async function getBrowser(): Promise<Browser | null> {
@@ -340,8 +340,10 @@ export async function screenshot(url: string): Promise<ScreenshotResult> {
   if (!isPublicHttpUrl(url)) return { ok: false, reason: "not_public" };
   await acquire();
   try {
-    // A capture that runs past its deadline frees the slot and drops the browser connection.
-    return await withDeadline(capture(url), CAPTURE_DEADLINE_MS, "page capture", { onTimeout: dropBrowser });
+    // A capture that runs past its deadline frees the slot. The shared connection stays: a slow site is not a wedged browser,
+    // and the other capture may be using it. A connection that cannot even open a page is dropped (below), and the abandoned
+    // capture closes its own page when its last call settles (every call is bounded by protocolTimeout).
+    return await withDeadline(capture(url), CAPTURE_DEADLINE_MS, "page capture");
   } catch (err) {
     logger.warn({ err: (err as Error).message, url }, "Screenshot failed");
     return { ok: false, reason: err instanceof DeadlineError ? "timeout" : "unreachable" };
@@ -354,7 +356,7 @@ async function capture(url: string): Promise<ScreenshotResult> {
   const browser = await getBrowser();
   if (!browser) return { ok: false, reason: "no_browser" };
   const page = await withDeadline(browser.newPage(), NEW_PAGE_DEADLINE_MS, "new page", {
-    onTimeout: dropBrowser,
+    onTimeout: () => dropBrowser(browser),
     onLate: (p) => void p.close().catch(() => undefined),
   });
   let navBlocked = false;

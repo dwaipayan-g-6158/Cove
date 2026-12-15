@@ -27,7 +27,7 @@ export function useAuthFrame(
   useEffect(() => {
     let heldUntil = 0;
     let noticeKey = "";
-    const listening = new WeakSet<HTMLIFrameElement>();
+    const listening = new Set<HTMLIFrameElement>();
 
     const tick = () => {
       const frame = getRef.current();
@@ -39,7 +39,8 @@ export function useAuthFrame(
       try {
         syncFrameTokens(doc, hostTokenCss());
         const next = detectAuthStep(visibleMarkerIds(doc));
-        setStep((prev) => (prev === next ? prev : next));
+        // A tick with no marker showing (Zoho swapping steps) keeps the last known step, so the title and footer do not flicker.
+        setStep((prev) => (prev === next || next === "unknown" ? prev : next));
 
         const shown = readFrameNotice(doc);
         const now = Date.now();
@@ -62,7 +63,10 @@ export function useAuthFrame(
 
     tick();
     const id = window.setInterval(tick, 250);
-    return () => window.clearInterval(id);
+    return () => {
+      window.clearInterval(id);
+      for (const f of listening) f.removeEventListener("load", tick);
+    };
   }, []);
 
   return { step, notice };
