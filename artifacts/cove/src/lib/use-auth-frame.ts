@@ -4,6 +4,8 @@ import { frameContentHeight, hostTokenCss, readFrameNotice, syncFrameTokens, vis
 
 /** How long a Zoho toast stays on Cove's card after Zoho itself hides it. */
 const NOTICE_HOLD_MS = 4500;
+/** Ticks (250 ms each) a blank frame keeps the last known step before the card falls back to "unknown". */
+const UNKNOWN_HOLD_TICKS = 8;
 
 /**
  * One 250 ms loop for a Zoho frame (the embedded sign-in form, or the same-origin reset page). It
@@ -27,6 +29,7 @@ export function useAuthFrame(
   useEffect(() => {
     let heldUntil = 0;
     let noticeKey = "";
+    let blankTicks = 0;
     const listening = new Set<HTMLIFrameElement>();
 
     const tick = () => {
@@ -39,8 +42,10 @@ export function useAuthFrame(
       try {
         syncFrameTokens(doc, hostTokenCss());
         const next = detectAuthStep(visibleMarkerIds(doc));
-        // A tick with no marker showing (Zoho swapping steps) keeps the last known step, so the title and footer do not flicker.
-        setStep((prev) => (prev === next || next === "unknown" ? prev : next));
+        // A tick with no marker showing (Zoho swapping steps) keeps the last known step for ~2 s, so the title and footer do not flicker.
+        blankTicks = next === "unknown" ? blankTicks + 1 : 0;
+        const keep = next === "unknown" && blankTicks <= UNKNOWN_HOLD_TICKS;
+        setStep((prev) => (prev === next || keep ? prev : next));
 
         const shown = readFrameNotice(doc);
         const now = Date.now();
