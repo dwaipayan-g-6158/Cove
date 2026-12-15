@@ -29,6 +29,7 @@ import {
 } from "@/lib/desktop";
 import { cn } from "@/lib/utils";
 import { EXTENSION_DOWNLOAD_URL } from "@/lib/links";
+import { tokenPrefixLabel } from "@/lib/wording";
 import { WORKSPACE_ICONS, useWorkspaces } from "@/lib/workspaces";
 import { NewWorkspaceDialog } from "@/components/workspace-switcher";
 
@@ -429,7 +430,7 @@ function TokensSection() {
           {list.data?.map((t) => (
             <div key={t.id} className="flex items-center gap-3 p-3 text-sm" data-testid={`row-token-${t.id}`}>
               <Icon icon="lucide:key" className="h-4 w-4 text-muted-foreground" />
-              <div className="flex-1"><div className="font-medium">{t.name}</div><div className="font-mono text-xs text-muted-foreground">{t.prefix}… · used {ago(t.lastUsedAt)}</div></div>
+              <div className="flex-1"><div className="font-medium">{t.name}</div><div className="font-mono text-xs text-muted-foreground">{tokenPrefixLabel(t.prefix)} · used {ago(t.lastUsedAt)}</div></div>
               <Button size="sm" variant="ghost" className="text-destructive" onClick={() => setRev(t.id)} data-testid={`button-revoke-token-${t.id}`}>Revoke</Button>
             </div>
           ))}
