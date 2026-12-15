@@ -108,7 +108,7 @@ export class MemoryStore implements Store {
     for (const r of this.match(table, where)) t.delete(r.ROWID);
   }
 
-  async putObject(key: string, body: Buffer | string): Promise<void> {
+  async putObject(key: string, body: Buffer | string, _contentType?: string): Promise<void> {
     this.objects.set(key, Buffer.from(body));
   }
 
