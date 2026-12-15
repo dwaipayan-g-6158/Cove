@@ -35,7 +35,7 @@ describe("recoveryUrl", () => {
     assert.equal(u.pathname, "/accounts/p/123456/password");
     assert.equal(u.searchParams.get("LOGIN_ID"), "a+b@x.io");
     assert.equal(u.searchParams.get("serviceurl"), "https://h.example/sign-in");
-    assert.equal(u.searchParams.get("css_url"), "https://h.example/catalyst-recovery.css?v=7");
+    assert.equal(u.searchParams.get("css_url"), "https://h.example/catalyst-recovery.css?v=11");
     assert.equal(u.searchParams.get("portal"), "123456");
   });
 });

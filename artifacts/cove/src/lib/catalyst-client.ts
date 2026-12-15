@@ -22,6 +22,8 @@
  *  - Bounce routes for the markers the SDK pushes: catalyst-bounce.ts / catalyst-bounce-component.tsx.
  */
 
+import { AUTH_CSS_VERSION } from './recovery-url'; // one version for the frame's sheets and the /recover URL
+
 declare global {
   interface Window {
     // The Web SDK ships no types.
@@ -100,7 +102,6 @@ export function loadCatalystSDK(): Promise<any> {
  * own styling is used. That sheet must likewise @import Zoho's embedded_password_reset.css first, or every recovery
  * step is drawn at once. [MEASURED 2026-11-20]
  */
-const AUTH_CSS_VERSION = 7;
 
 export async function renderSignInForm(elementId: string): Promise<void> {
   const sdk = await loadCatalystSDK();

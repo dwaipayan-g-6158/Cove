@@ -1,4 +1,7 @@
 import { useEffect, useState } from 'react';
+import { AuthCard, AuthFrame } from '@/components/auth-card';
+import { CoveMark } from '@/components/common';
+import { Button } from '@/components/ui/button';
 import { bounceKindFor, clearBounceGuard, guardKey, shouldBounce, type BounceKind } from '@/lib/catalyst-bounce';
 
 /**
@@ -41,28 +44,21 @@ export function CatalystAuthBounce({ kind, beforeReload }: { kind: BounceKind; b
   // attempt. Retrying hands the guard back and does a real document load, so the next pass is a genuine first attempt.
   if (spent) {
     return (
-      <div style={{ display: 'grid', minHeight: '100dvh', placeItems: 'center', background: '#0b0c17', color: '#fff', padding: '0 1.5rem' }}>
-        <div style={{ maxWidth: '24rem', textAlign: 'center' }}>
-          <p style={{ fontSize: '1.125rem' }}>We could not finish signing you in.</p>
-          <p style={{ marginTop: '0.5rem', fontSize: '0.875rem', color: '#b9bcd6' }}>
-            Your Zoho account was verified, but the app did not receive it. Trying again usually clears it; if it does not, ask your admin.
-          </p>
-          <button
-            type="button"
-            style={{ marginTop: '1.5rem', borderRadius: '0.5rem', padding: '0.5rem 1rem', background: 'rgba(255,255,255,0.1)', color: '#fff', border: 0 }}
-            onClick={() => { clearBounceGuard(kind); window.location.assign('/sign-in'); }}
-          >
-            Try again
-          </button>
-        </div>
-      </div>
+      <AuthFrame>
+        <AuthCard title="We could not finish signing you in" subtitle="Your Zoho account was verified, but the app did not receive it. Trying again usually clears it; if it does not, ask your admin.">
+          <Button className="h-11 w-full rounded-xl" onClick={() => { clearBounceGuard(kind); window.location.assign('/sign-in'); }}>Try again</Button>
+        </AuthCard>
+      </AuthFrame>
     );
   }
 
   return (
-    <div style={{ display: 'grid', minHeight: '100dvh', placeItems: 'center', background: '#0b0c17', color: '#b9bcd6' }}>
-      <p style={{ fontSize: '0.875rem' }}>Finishing up...</p>
-    </div>
+    <AuthFrame>
+      <div className="flex flex-col items-center gap-3">
+        <CoveMark size={44} className="animate-pulse" />
+        <p className="text-sm text-muted-foreground">Finishing up...</p>
+      </div>
+    </AuthFrame>
   );
 }
 

@@ -1,20 +1,20 @@
+/* Zoho's reset sheet MUST be first (it draws one step at a time), then the Cove theme. Bump ?v= with AUTH_CSS_VERSION in lib/catalyst-client.ts. */
 @import url("/__catalyst/auth/static-file?file_name=embedded_password_reset.css");
-@import url("/catalyst-auth-theme.css?v=7");
-body { background: transparent !important; font-family: "Geist", system-ui, sans-serif; }
+@import url("/catalyst-auth-theme.css?v=11");
 
 /* Fixes measured in catalyst-native-auth/password-reset.md section 3 */
-.hover-tool-tip { position: static !important; width: auto !important; opacity: 1 !important; background: transparent !important; box-shadow: none !important; }
 .rec_modes_contact_support, .org_admin_content { display: none !important; }
 #password_matched_msg { position: static !important; width: auto !important; margin: 0 0 12px !important; }
-#recovery_user_info .menutext { font-size: 13px !important; word-break: normal !important; overflow-wrap: anywhere !important; }
-.recovery_container { margin-top: 0 !important; min-height: 0 !important; box-shadow: none !important; background: transparent !important; }
-.recovery_box { padding-left: 0 !important; padding-right: 0 !important; min-height: 0 !important; width: auto !important; }
-.recovery_container .logo_parent, .recovery_container .zoho_logo { display: none !important; }
-
-/* Headings and helper text in Cove's voice */
-.recovery_container .rec_head_text, .recovery_container .password_head { font-size: 18px !important; font-weight: 600 !important; color: #0f172a !important; }
-.recovery_container .head_info, .recovery_container .rec_head_info { font-size: 13px !important; color: #64748b !important; line-height: 1.5 !important; }
-
-/* Terminate Sessions: checkbox and label on one row */
-#terminate_session_div .checkbox_div { display: flex !important; align-items: flex-start !important; gap: 10px !important; position: relative !important; }
-#terminate_session_div .checkbox_div input[type="checkbox"] { position: relative !important; opacity: 1 !important; width: 16px !important; height: 16px !important; margin: 2px 0 0 !important; accent-color: #0d9488; }
+.recover_sections { padding: 0 !important; }
+.back_identifier { margin: 0 !important; }
+/* Password rules: Zoho floats them beside the field (hidden at opacity 0). Put them under the form, collapsed until a password field is in use. */
+.hover-tool-tip { position: static !important; width: auto !important; top: auto !important; left: auto !important; opacity: 1 !important; box-sizing: border-box; max-height: 0; margin: 0; padding: 0 !important; overflow: hidden; background: transparent !important; box-shadow: none !important; transition: max-height .2s ease, margin .2s ease; }
+.hover-tool-tip::after { display: none !important; }
+body:has(#change_password:focus, #reneter_password:focus, #change_password:not(:placeholder-shown), #reneter_password:not(:placeholder-shown)) .hover-tool-tip { max-height: 160px; margin: 12px 0 0; }
+.hover-tool-tip p { margin: 0 0 4px !important; font-size: 13px !important; font-weight: 500; color: var(--cove-fg); }
+.hover-tool-tip ul { margin: 0 !important; padding: 0 !important; }
+.hover-tool-tip ul li { font-size: 13px !important; line-height: 22px !important; color: var(--cove-muted); white-space: normal; }
+.hover-tool-tip ul li::before { background-color: var(--cove-danger) !important; }
+.hover-tool-tip ul li.success::before { background-color: var(--cove-ok) !important; }
+.hover-tool-tip ul li.success { color: var(--cove-fg); }
+#reset_password_submit, #otp_confirm_submit { margin-top: 8px !important; }

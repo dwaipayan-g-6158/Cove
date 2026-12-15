@@ -6,6 +6,7 @@ import {
 } from "@workspace/api-client-react";
 import { ACCENTS, backgroundCss, errMessage } from "@/lib/cove";
 import { useWorkspaces } from "@/lib/workspaces";
+import { saveLastAppearance } from "@/lib/last-appearance";
 import {
   BRAND_ICON, appIconSvg, getTheme, isThemeId, themeCssVars, hexToHslTriplet, type IconPalette, type Mode, type Theme, type ThemeId,
 } from "@/lib/themes";
@@ -114,6 +115,7 @@ export function AppearanceProvider({ enabled, children }: { enabled: boolean; ch
       root.classList.toggle("dark", isDark);
       root.dataset.theme = theme.id;
       root.style.colorScheme = mode;
+      saveLastAppearance({ vars, dark: isDark, themeId: theme.id }); // signed-out pages (sign-in, reset) put this back
       document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme[mode].bg);
     };
     const first = applied.current === null;

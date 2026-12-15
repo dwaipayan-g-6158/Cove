@@ -2,8 +2,13 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useGetMe, getGetMeQueryKey } from "@workspace/api-client-react";
 import { catalystSignOut, renderSignInForm } from "@/lib/catalyst-client";
-import { CoveMark } from "@/components/common";
+import { AuthCard } from "@/components/auth-card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
 import { watchRecoveryFrame } from "@/lib/skip-last-password";
+import { stepCopy, stepShowsJoin } from "@/lib/auth-step";
+import { useAuthFrame } from "@/lib/use-auth-frame";
 import { captureEmailFromFrame, getRememberedEmail } from "@/lib/remembered-email";
 import {
   clearBounceGuard,
@@ -135,48 +140,47 @@ export function CatalystSignIn() {
 
     renderSignInForm("cove-signin-slot").catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
     void poll();
-
-    // The SDK never resizes its frame; grow the slot to the (same-origin) frame's content.
-    const sizer = window.setInterval(() => {
-      const frame = slotRef.current?.querySelector("iframe");
-      watchRecoveryFrame(frame);
-      captureEmailFromFrame(frame);
-      try {
-        // Prefill the remembered address once so returning users only type their password.
-        const input = frame?.contentDocument?.querySelector<HTMLInputElement>("#login_id");
-        const known = getRememberedEmail();
-        if (input && known && !input.value && !input.dataset.covePrefilled) {
-          input.dataset.covePrefilled = "1";
-          input.value = known;
-          input.dispatchEvent(new Event("input", { bubbles: true }));
-        }
-      } catch { /* cross-origin while loading */ }
-      try {
-        const h = frame?.contentDocument?.documentElement?.scrollHeight;
-        if (frame && h && h > 100) frame.style.height = `${h}px`;
-      } catch { /* cross-origin while loading */ }
-    }, 400);
-
-    return () => { stopped = true; window.clearInterval(sizer); };
+    return () => { stopped = true; };
   }, [qc]);
 
+  // The SDK never resizes or themes its frame: this hugs the (same-origin) frame's content, hands it Cove's live colours,
+  // names the step on the card, and relays Zoho's toasts.
+  const { step, notice } = useAuthFrame(
+    () => slotRef.current?.querySelector("iframe"),
+    (frame, doc) => {
+      watchRecoveryFrame(frame);
+      captureEmailFromFrame(frame);
+      // Prefill the remembered address once so returning users only type their password.
+      const input = doc.querySelector<HTMLInputElement>("#login_id");
+      const known = getRememberedEmail();
+      if (input && known && !input.value && !input.dataset.covePrefilled) {
+        input.dataset.covePrefilled = "1";
+        input.value = known;
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+    },
+  );
+
   if (refused) {
-    return <p className="text-center text-sm text-muted-foreground">This account is not allowed into Cove. Cove only accepts @zohocorp.com email addresses.</p>;
+    return (
+      <AuthCard title="No access yet" subtitle="This account is not allowed into Cove. Cove only accepts @zohocorp.com email addresses." />
+    );
   }
+  const copy = stepCopy(step);
   return (
-    <div className="glass-strong mx-auto w-[440px] max-w-full rounded-3xl px-8 pb-6 pt-8 shadow-xl">
-      <div className="mb-2 flex flex-col items-center text-center">
-        <CoveMark size={44} />
-        <h1 className="mt-4 font-display text-2xl font-semibold">Welcome back to Cove</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Sign in with your Zoho account.</p>
-      </div>
-      <div id="cove-signin-slot" ref={slotRef} className="w-full [&_iframe]:block [&_iframe]:w-full [&_iframe]:border-0 [&_iframe]:bg-transparent" style={{ minHeight: 320 }} />
+    <AuthCard title={copy.title} subtitle={copy.subtitle} footer={stepShowsJoin(step) ? <JoinForm /> : undefined}>
+      {notice && (
+        <p
+          role="status"
+          className={cn("mb-3 rounded-xl border px-3 py-2 text-left text-sm", notice.kind === "error" ? "border-destructive/30 bg-destructive/10 text-destructive" : "border-primary/20 bg-primary/10 text-foreground")}
+          data-testid="text-auth-notice"
+        >
+          {notice.text}
+        </p>
+      )}
+      <div id="cove-signin-slot" ref={slotRef} className="w-full [&_iframe]:block [&_iframe]:w-full [&_iframe]:border-0 [&_iframe]:bg-transparent" />
       {error && <p className="mt-3 text-center text-sm text-destructive">{error}</p>}
-      <p className="mt-4 border-t border-border/60 pt-4 text-center text-xs text-muted-foreground">
-        <a href="/recover" onClick={(e) => { const m = getRememberedEmail(); if (m) { e.preventDefault(); window.location.assign(`/recover#login=${encodeURIComponent(m)}`); } }} className="text-primary hover:underline" data-testid="link-reset-password">Reset password</a>
-      </p>
-      <JoinForm />
-    </div>
+    </AuthCard>
   );
 }
 
@@ -188,7 +192,7 @@ function JoinForm() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   if (!open) {
     return (
-      <p className="mt-2 text-center text-xs text-muted-foreground">
+      <p>
         New here? <button type="button" onClick={() => setOpen(true)} className="text-primary hover:underline" data-testid="button-open-join">Join with your Zoho email</button>
       </p>
     );
@@ -208,10 +212,10 @@ function JoinForm() {
     }
   };
   return (
-    <form onSubmit={submit} className="mt-3 flex flex-col gap-2" data-testid="form-join">
+    <form onSubmit={submit} className="flex flex-col gap-2" data-testid="form-join">
       <div className="flex gap-2">
-        <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@zohocorp.com" className="h-9 flex-1 rounded-lg border bg-background px-3 text-sm" data-testid="input-join-email" />
-        <button type="submit" disabled={busy || !email.trim()} className="h-9 rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground disabled:opacity-50" data-testid="button-join">{busy ? "Sending…" : "Join"}</button>
+        <Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@zohocorp.com" className="h-11 flex-1 rounded-xl bg-background/60 text-sm" data-testid="input-join-email" />
+        <Button type="submit" disabled={busy || !email.trim()} className="h-11 rounded-xl px-5" data-testid="button-join">{busy ? "Sending…" : "Join"}</Button>
       </div>
       {msg && <p className={`text-center text-xs ${msg.ok ? "text-muted-foreground" : "text-destructive"}`} data-testid="text-join-result">{msg.text}</p>}
     </form>

@@ -5,6 +5,8 @@ import { useSignOut } from "@/lib/auth";
 import { useGetSharedGroup, getGetSharedGroupQueryKey } from "@workspace/api-client-react";
 import { CoveMark, CoveWordmark, Favicon, Thumb } from "@/components/common";
 import { BASE } from "@/lib/cove";
+import { AuthCard, AuthFrame } from "@/components/auth-card";
+import { Button } from "@/components/ui/button";
 
 const FEATURES = [
   { icon: "lucide:layout-grid", title: "A speed dial worth looking at", body: "Every link as a real picture of the page. Groups as tabs, drag to arrange, lock the private ones." },
@@ -75,14 +77,6 @@ export function LandingPage() {
   );
 }
 
-function AuthFrame({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="grain relative flex min-h-[100dvh] items-center justify-center px-4 py-10">
-      <div className="absolute inset-0"><img src={`${BASE}/cove-hero.jpg`} alt="" className="h-full w-full object-cover opacity-60 dark:opacity-25" /><div className="absolute inset-0 bg-background/40 backdrop-blur-[2px]" /></div>
-      <div className="relative z-10 w-full">{children}</div>
-    </div>
-  );
-}
 export { AuthFrame };
 
 /** Signed in with Zoho but not let into Cove: not an allowed company address. */
@@ -90,11 +84,14 @@ export function WelcomePage() {
   const signOut = useSignOut();
   return (
     <AuthFrame>
-      <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="glass-strong mx-auto w-[440px] max-w-full rounded-3xl p-8 text-center" data-testid="panel-no-access">
-        <CoveMark size={48} className="mx-auto" />
-        <h1 className="mt-5 font-display text-2xl font-semibold">You don't have access yet</h1>
-        <p className="mt-1.5 text-sm text-muted-foreground">Cove accepts @zohocorp.com email addresses. Sign out and sign in with your Zoho company account.</p>
-        <button onClick={() => signOut({ redirectUrl: BASE || "/" })} className="mt-6 text-sm text-primary hover:underline" data-testid="button-welcome-signout">Sign out</button>
+      <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
+        <AuthCard
+          testId="panel-no-access"
+          title="You don't have access yet"
+          subtitle="Cove accepts @zohocorp.com email addresses. Sign out and sign in with your Zoho company account."
+        >
+          <Button onClick={() => signOut({ redirectUrl: BASE || "/" })} className="h-11 w-full rounded-xl" data-testid="button-welcome-signout">Sign out</Button>
+        </AuthCard>
       </motion.div>
     </AuthFrame>
   );

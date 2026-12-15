@@ -3,8 +3,12 @@ import { toast } from 'sonner';
 
 import App from './App';
 import { ErrorBoundary } from '@/components/error-boundary';
+import { applyLastAppearance } from '@/lib/last-appearance';
 
 import './index.css';
+
+// Before first paint: the last signed-in theme and dark mode (or the OS preference), so sign-in looks like your Cove.
+applyLastAppearance();
 
 createRoot(document.getElementById('root')!, {
   // Keeps caught errors off reportError(), which would raise the dev overlay.
