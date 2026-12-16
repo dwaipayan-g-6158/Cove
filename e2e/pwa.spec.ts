@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { expect, test } from "@playwright/test";
 
 // PWA checks: manifest, icons, service worker, offline shell.
@@ -80,6 +82,39 @@ test.describe("PWA", () => {
     try {
       await page.reload();
       // The React app must actually boot from cached assets, not just the HTML shell.
+      await expect(page.locator("#root > *").first()).toBeAttached({ timeout: 10_000 });
+    } finally {
+      await context.setOffline(false);
+    }
+  });
+
+  // The app requests every page's script once it is idle, and the worker caches what passes through it: a page never opened online still opens offline.
+  test("production build: every script and stylesheet is cached, so a page never opened online opens offline", async ({ page, context, browserName }) => {
+    test.skip(browserName !== "chromium", "Chromium-only");
+    test.skip(!process.env.COVE_PWA_PROD, "set COVE_PWA_PROD=1 and point COVE_URL at `vite preview`");
+    const dist = process.env.COVE_DIST ?? path.resolve("artifacts/cove/dist/public/assets");
+    const built = fs.existsSync(dist) ? fs.readdirSync(dist).filter((f) => /\.(js|css)$/.test(f)) : [];
+    expect(built.length, "no production build in " + dist).toBeGreaterThan(1);
+
+    await page.goto("/");
+    await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+    await page.reload();
+    await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+
+    const missing = () => page.evaluate(async (files) => {
+      const cached = new Set<string>();
+      for (const k of await caches.keys()) for (const r of await (await caches.open(k)).keys()) cached.add(new URL(r.url).pathname.replace("/assets/", ""));
+      return files.filter((f) => !cached.has(f));
+    }, built);
+    await expect.poll(missing, { timeout: 20_000, message: "built files the worker has not cached" }).toEqual([]);
+
+    await context.setOffline(true);
+    try {
+      // The page chunk comes from the worker's cache, not the network.
+      const settings = built.find((f) => f.startsWith("settings-"));
+      expect(settings, "the build has a Settings chunk").toBeTruthy();
+      await expect(page.evaluate((f) => import(/* @vite-ignore */ "/assets/" + f).then(() => "loaded"), settings!)).resolves.toBe("loaded");
+      await page.goto("/settings");
       await expect(page.locator("#root > *").first()).toBeAttached({ timeout: 10_000 });
     } finally {
       await context.setOffline(false);

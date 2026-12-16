@@ -1,4 +1,4 @@
-import { Suspense, type ReactNode } from "react";
+import { Suspense, useEffect, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AuthShow, CatalystSignIn, SessionBridge } from "@/lib/auth";
 import { CatalystBounceRoute } from "@/components/catalyst-bounce";
@@ -14,8 +14,9 @@ import RecoverPage from "@/pages/recover";
 import NotFound from "@/pages/not-found";
 import HomePage from "@/pages/home";
 import SpotlightPage from "@/pages/spotlight-page";
+import { prefetchWhenIdle } from "@/lib/idle-prefetch";
 import {
-  LibraryPage, InboxPage, CollectionsPage, CollectionDetailPage, RediscoverPage, HealthPage, AssistantPage, RestorePage, ImportPage, SettingsPage,
+  pageLoaders, LibraryPage, InboxPage, CollectionsPage, CollectionDetailPage, RediscoverPage, HealthPage, AssistantPage, RestorePage, ImportPage, SettingsPage,
   VaultPage, VaultUserPage, VaultAuditPage, VaultBookmarksPage,
 } from "@/lib/lazy-pages";
 import { LandingPage, WelcomePage, SharedGroupPage, AuthFrame } from "@/pages/public";
@@ -35,6 +36,12 @@ function Splash() {
 /** Content-area loading state while a page's script arrives. Not Splash: that fills the viewport and would make the content area scroll. */
 function PageFallback() {
   return <div className="flex min-h-[50vh] items-center justify-center"><CoveMark size={44} className="animate-pulse" /></div>;
+}
+
+/** Once the app has drawn and the browser is idle, fetch every page's script, so the service worker has them for offline. Signed-in app only. */
+function PrefetchPages() {
+  useEffect(() => { prefetchWhenIdle(pageLoaders); }, []);
+  return null;
 }
 
 /** A lazy page that is still loading shows the fallback; one whose script fails to load reaches the error boundary. */
@@ -65,6 +72,7 @@ function ProtectedApp() {
         <ActivatedGate>
           {(ok) => ok ? (
             <AppearanceProvider enabled>
+              <PrefetchPages />
               <AppShell>
                 <RoutedErrorBoundary>
                   <Switch>
