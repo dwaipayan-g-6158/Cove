@@ -5,10 +5,12 @@ import {
   dials as dialsRepo,
   groupsBasic,
   users as usersRepo,
+  workspaces as workspacesRepo,
   T,
   type User,
 } from "@workspace/datastore";
 import { serializeCollections, serializeDials, serializeGroups } from "../lib/library";
+import { serializeWorkspace } from "../lib/workspaces";
 import { isActivated, requireSuperadmin } from "../middlewares/auth";
 
 // Hidden superadmin area. Non-superadmins always get a plain 404.
@@ -103,9 +105,14 @@ router.get("/vault/users/:id", async (req, res) => {
     (a, b) => String(a.groupId ?? "").localeCompare(String(b.groupId ?? "")) || a.position - b.position,
   );
   const collections = await collectionsRepo.list(st, targetId);
+  // A plain read: listWorkspaceRows would create a "Personal" workspace and re-parent groups, which a view-only route must not do.
+  const groupsPerWorkspace = new Map<string, number>();
+  for (const g of groups) if (g.workspaceId) groupsPerWorkspace.set(g.workspaceId, (groupsPerWorkspace.get(g.workspaceId) ?? 0) + 1);
+  const workspaces = (await workspacesRepo.list(st, targetId)).map((w) => serializeWorkspace(w, groupsPerWorkspace.get(w.id) ?? 0));
   const [summary] = (await vaultUsers()).filter((u) => u.id === targetId);
   res.json({
     user: summary,
+    workspaces,
     groups: await serializeGroups(groups),
     dials: await serializeDials(dials),
     collections: await serializeCollections(collections),

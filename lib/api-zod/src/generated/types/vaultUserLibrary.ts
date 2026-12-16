@@ -9,9 +9,11 @@ import type { Collection } from './collection';
 import type { Dial } from './dial';
 import type { Group } from './group';
 import type { VaultUser } from './vaultUser';
+import type { Workspace } from './workspace';
 
 export interface VaultUserLibrary {
   user: VaultUser;
+  workspaces: Workspace[];
   groups: Group[];
   dials: Dial[];
   collections: Collection[];

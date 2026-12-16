@@ -2596,9 +2596,12 @@ components:
         createdAt: { type: string, format: date-time }
     VaultUserLibrary:
       type: object
-      required: [user, groups, dials, collections]
+      required: [user, workspaces, groups, dials, collections]
       properties:
         user: { $ref: "#/components/schemas/VaultUser" }
+        workspaces:
+          type: array
+          items: { $ref: "#/components/schemas/Workspace" }
         groups:
           type: array
           items: { $ref: "#/components/schemas/Group" }

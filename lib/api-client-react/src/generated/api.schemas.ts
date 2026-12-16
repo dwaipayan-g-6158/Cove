@@ -1460,6 +1460,7 @@ export interface VaultBookmark {
 
 export interface VaultUserLibrary {
   user: VaultUser;
+  workspaces: Workspace[];
   groups: Group[];
   dials: Dial[];
   collections: Collection[];
