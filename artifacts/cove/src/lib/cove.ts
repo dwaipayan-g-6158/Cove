@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { getGetDialQueryKey, useRecordDialVisit, useRefreshDial, type Dial } from "@workspace/api-client-react";
 import { formatDistanceToNowStrict } from "date-fns";
 import { openExternal } from "@/lib/desktop";
+import { isNetworkError } from "@/lib/offline-cache";
 
 export const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -11,6 +12,7 @@ export function errStatus(e: unknown): number | undefined {
   return (e as { status?: number } | null)?.status;
 }
 export function errMessage(e: unknown, fallback = "Something went wrong"): string {
+  if (isNetworkError(e)) return "You're offline. Changes can't be saved until you're back online.";
   const d = (e as { data?: { error?: string } } | null)?.data;
   if (d && typeof d.error === "string") return d.error;
   if (e instanceof Error && e.message) return e.message;

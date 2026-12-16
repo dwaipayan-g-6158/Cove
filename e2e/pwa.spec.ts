@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 // PWA checks: manifest, icons, service worker, offline shell.
 // Runs against the dev server like the other e2e specs (Chromium only: SW + CDP offline).
@@ -227,5 +227,128 @@ test.describe("PWA", () => {
       return urls;
     });
     expect(cached.some((p) => p.startsWith("/api/"))).toBe(false);
+  });
+
+  // Read-only offline: the page keeps a copy of what the signed-in user last loaded (IndexedDB "cove-offline", "snapshot"), restores it
+  // when the network is gone, and deletes it on sign-out or when the server says the session is over.
+  test.describe("offline, read-only", () => {
+    const title = "Offline probe link";
+
+    /** The saved copy as text ("" when there is none). Does not create the database if the app has not. */
+    const savedCopy = (page: Page) =>
+      page.evaluate(async () => {
+        if (!(await indexedDB.databases()).some((d) => d.name === "cove-offline")) return "";
+        return new Promise<string>((resolve) => {
+          const open = indexedDB.open("cove-offline");
+          open.onerror = () => resolve("");
+          open.onsuccess = () => {
+            const db = open.result;
+            if (!db.objectStoreNames.contains("snapshot")) { db.close(); return resolve(""); }
+            const req = db.transaction("snapshot").objectStore("snapshot").get("current");
+            req.onsuccess = () => { db.close(); resolve(req.result ? JSON.stringify(req.result) : ""); };
+            req.onerror = () => { db.close(); resolve(""); };
+          };
+        });
+      }).catch(() => "?"); // the page navigated while reading
+
+    /** One link to read, the worker in control with every built file cached, and the saved copy written. */
+    // `linkTitle`: the shared dev store keeps every test's links, so a test that looks for its own link in what was saved needs a title of its own.
+    async function warm(page: Page, linkTitle = title) {
+      test.skip(!process.env.COVE_PWA_PROD, "set COVE_PWA_PROD=1 and point COVE_URL at `vite preview`");
+      const dist = process.env.COVE_DIST ?? path.resolve("artifacts/cove/dist/public/assets");
+      const built = fs.existsSync(dist) ? fs.readdirSync(dist).filter((f) => /\.(js|css)$/.test(f)) : [];
+      expect(built.length, "no production build in " + dist).toBeGreaterThan(1);
+      const group = await (await page.request.post("/api/groups", { data: { name: "Offline probe group" } })).json();
+      await page.request.post("/api/dials", { data: { url: "https://offline-probe.example.test/", title: linkTitle, groupId: group.id } });
+      await page.goto("/library");
+      await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+      await page.reload();
+      await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+      await expect(page.getByText(linkTitle).first()).toBeVisible();
+      const missing = () => page.evaluate(async (files) => {
+        const cached = new Set<string>();
+        for (const k of await caches.keys()) for (const r of await (await caches.open(k)).keys()) cached.add(new URL(r.url).pathname.replace("/assets/", ""));
+        return files.filter((f) => !cached.has(f));
+      }, built);
+      await expect.poll(missing, { timeout: 20_000, message: "built files the worker has not cached" }).toEqual([]);
+      await expect.poll(() => savedCopy(page), { timeout: 10_000, message: "the saved copy" }).toContain(linkTitle);
+      return { group };
+    }
+
+    test("production build: offline, the app opens on what was last loaded; a change is refused and nothing is queued", async ({ page, context, browserName }) => {
+      test.skip(browserName !== "chromium", "Chromium-only");
+      await warm(page);
+      await context.setOffline(true);
+      const offline = await context.newPage();
+      await offline.goto("/library");
+      await expect(offline.getByText(title).first()).toBeVisible({ timeout: 15_000 });
+      await expect(offline.getByTestId("offline-banner")).toBeVisible();
+      expect(new URL(offline.url()).pathname, "stayed on the library, not the sign-in page").toBe("/library");
+
+      // A name of its own for this run, so a link left by an earlier run cannot fail (or fool) the check below.
+      const written = "offline-write-" + Date.now() + ".example.test";
+      await offline.goto("/home");
+      await offline.getByTestId("button-add-dial").click();
+      await offline.getByTestId("input-dial-url").fill(written);
+      await offline.getByTestId("button-save-dial").click();
+      await expect(offline.getByText(/you're offline/i).first()).toBeVisible();
+
+      await context.setOffline(false);
+      await expect(offline.getByTestId("offline-banner")).toBeHidden({ timeout: 15_000 });
+      await offline.waitForTimeout(1500);
+      expect(JSON.stringify(await (await page.request.get("/api/dials")).json()), "a change made offline was queued and sent later").not.toContain(written);
+    });
+
+    test("production build: online but the server cannot be reached: the same, and it recovers by itself", async ({ page, context, browserName }) => {
+      test.skip(browserName !== "chromium", "Chromium-only");
+      await warm(page);
+      const flaky = await context.newPage();
+      await flaky.route("**/api/**", (route) => route.abort());
+      await flaky.goto("/library");
+      await expect(flaky.getByText(title).first()).toBeVisible({ timeout: 15_000 });
+      await expect(flaky.getByTestId("offline-banner")).toBeVisible();
+      await flaky.unroute("**/api/**");
+      await expect(flaky.getByTestId("offline-banner")).toBeHidden({ timeout: 20_000 });
+      await expect(flaky.getByText(title).first()).toBeVisible();
+    });
+
+    test("production build: when the server says the session is over, the saved copy is deleted", async ({ page, context, browserName }) => {
+      test.skip(browserName !== "chromium", "Chromium-only");
+      await warm(page);
+      const expired = await context.newPage();
+      await expired.route("**/api/me", (route) => route.fulfill({ status: 401, json: { error: "Not signed in" } }));
+      await expired.goto("/library");
+      await expect.poll(() => savedCopy(expired), { timeout: 15_000, message: "the saved copy after a 401" }).toBe("");
+    });
+
+    test("production build: locking a group deletes what was saved about its links, and they are not saved again", async ({ page, browserName }) => {
+      test.skip(browserName !== "chromium", "Chromium-only");
+      const own = "Lock probe link " + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
+      const { group } = await warm(page, own);
+      await page.goto("/home");
+      await page.getByTestId(`tab-group-${group.id}`).click(); // its links are on screen (an active query) when it is locked
+      await expect(page.getByText(own).first()).toBeVisible();
+      await page.getByTestId(`tab-group-${group.id}`).click({ button: "right" });
+      await page.getByRole("menuitem", { name: "Lock with password" }).click();
+      await page.getByTestId("input-new-password").fill("probe-password");
+      await page.getByTestId("button-set-password").click();
+      await expect(page.getByText("Group locked with a password")).toBeVisible();
+      // Which saved queries still hold the locked group's link (their keys), so a failure says where it is.
+      const holding = async () => {
+        const copy = await savedCopy(page);
+        return copy ? (JSON.parse(copy).state.queries as { queryKey: unknown[]; state: { data: unknown } }[]).filter((q) => JSON.stringify(q.state.data).includes(own)).map((q) => JSON.stringify(q.queryKey)) : [];
+      };
+      await expect.poll(holding, { timeout: 10_000, message: "saved queries holding the link after locking" }).toEqual([]);
+      await page.waitForTimeout(3000); // the saves that follow (they wait 1 s) must not bring the links back
+      expect(await holding(), "saved queries holding the link three seconds later").toEqual([]);
+    });
+
+    test("production build: signing out deletes the saved copy", async ({ page, browserName }) => {
+      test.skip(browserName !== "chromium", "Chromium-only");
+      await warm(page);
+      await page.getByRole("button", { name: /dev@localhost/ }).click();
+      await page.getByTestId("menu-signout").click();
+      await expect.poll(() => savedCopy(page), { timeout: 15_000, message: "the saved copy after sign-out" }).toBe("");
+    });
   });
 });

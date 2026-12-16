@@ -18,6 +18,9 @@ import {
   signingOutAt,
 } from "@/lib/catalyst-bounce";
 import { clearSpotlightIndex } from "@/lib/spotlight-cache";
+import { isNetworkError } from "@/lib/offline-cache";
+import { forgetOfflineCopy } from "@/lib/query-client";
+import { useRestoreSettled } from "@/lib/use-offline";
 
 /**
  * Local dev login: when VITE_AUTH_MODE=dev in a dev server build, Catalyst is skipped and the API signs every
@@ -32,12 +35,19 @@ export interface Account {
   createdAt?: Date | null;
 }
 
-/** Signed-in means the Cove session cookie resolves to a user (GET /api/me answers 200). */
+/**
+ * Signed-in means the Cove session cookie resolves to a user (GET /api/me answers 200). Offline there is no answer at all: the
+ * copy of /api/me this device saved stands in for it (see lib/offline-cache.ts), and a 401 or any answer from the server still means signed out.
+ */
 function useSessionState(): "loading" | "signed-in" | "signed-out" {
-  const { isLoading, isError, data } = useGetMe({ query: { queryKey: getGetMeQueryKey(), retry: false } });
+  const { isLoading, isError, error, data } = useGetMe({ query: { queryKey: getGetMeQueryKey(), retry: false } });
+  const restoreSettled = useRestoreSettled();
   if (DEV_AUTH) return "signed-in";
   if (isLoading) return "loading";
-  return !isError && data ? "signed-in" : "signed-out";
+  const unreachable = isError && isNetworkError(error);
+  if (data && (!isError || unreachable)) return "signed-in";
+  if (unreachable && !restoreSettled) return "loading"; // the saved copy is being looked up
+  return "signed-out";
 }
 
 export function AuthShow({ when, children }: { when: "signed-in" | "signed-out"; children: ReactNode }) {
@@ -57,6 +67,7 @@ export function useSignOut() {
     if (DEV_AUTH) { window.location.assign(opts?.redirectUrl || "/"); return; }
     markSigningOut();
     clearBounceGuard("signout");
+    await forgetOfflineCopy();
     try { await fetch("/api/auth/logout", { method: "POST", credentials: "include" }); } catch { /* still end Zoho */ }
     qc.clear();
     clearSpotlightIndex();

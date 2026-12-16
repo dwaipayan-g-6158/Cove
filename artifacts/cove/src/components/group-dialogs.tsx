@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { BASE, GROUP_ICONS, SWATCHES, copyText, errMessage, errStatus, invalidateLibrary, unlockKey } from "@/lib/cove";
 import { cn } from "@/lib/utils";
+import { resetOfflineCopy } from "@/lib/query-client";
 
 export function IconColorPicker({ icon, color, onIcon, onColor }: { icon: string; color: string; onIcon: (s: string) => void; onColor: (s: string) => void }) {
   return (
@@ -74,6 +75,7 @@ export function PasswordDialog({ group, onOpenChange }: { group: Group | null; o
     onSuccess: () => {
       sessionStorage.removeItem(unlockKey(group.id));
       toast.success(password ? "Group locked with a password" : "Password removed");
+      void resetOfflineCopy();
       invalidateLibrary(qc); onOpenChange(false);
     },
     onError: (e) => toast.error(errStatus(e) === 403 || errStatus(e) === 401 ? "Current password is incorrect" : errMessage(e)),
