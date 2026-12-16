@@ -3,10 +3,11 @@ import assert from "node:assert/strict";
 import { GIVE_UP_MS, POLL_MS, pendingPoller } from "./pending-poll";
 
 type Data = { id: string; updatedAt: string; status: "pending" | "processing" | "done" };
-type Q = { queryHash: string; state: { data: Data | undefined; status: "pending" | "success" | "error" } };
+type Q = { queryHash: string; state: { data: Data | undefined; status: "pending" | "success" | "error"; error?: unknown } };
 
 const keyOf = (d: Data | undefined) => (d && d.status !== "done" ? `${d.id}:${d.updatedAt}:${d.status}` : null);
-const q = (data: Data | undefined, status: Q["state"]["status"] = "success", queryHash = "dial-1"): Q => ({ queryHash, state: { data, status } });
+const q = (data: Data | undefined, status: Q["state"]["status"] = "success", queryHash = "dial-1", error?: unknown): Q => ({ queryHash, state: { data, status, error } });
+const failed = (error: unknown) => q(stuck, "error", "dial-1", error);
 const stuck: Data = { id: "1", updatedAt: "2026-01-01T00:00:00Z", status: "processing" };
 
 function clock() {
@@ -23,11 +24,24 @@ describe("pendingPoller", () => {
     assert.equal(poll(q(undefined, "pending")), false);
   });
 
-  it("stops when the last read failed: a link deleted elsewhere answers 404 every time", () => {
+  it("stops when the link is gone: deleted elsewhere, it answers 404 (or 410) every time", () => {
     const c = clock();
     const poll = pendingPoller(keyOf, c.now);
     assert.equal(poll(q(stuck)), POLL_MS);
-    assert.equal(poll(q(stuck, "error")), false);
+    assert.equal(poll(failed({ status: 404 })), false);
+    assert.equal(poll(q(stuck)), POLL_MS, "a later good read polls again");
+    assert.equal(poll(failed({ status: 410 })), false);
+  });
+
+  it("keeps asking through a failed read that says nothing about the link: a 503, a dropped connection, a laptop waking up", () => {
+    const c = clock();
+    const poll = pendingPoller(keyOf, c.now);
+    assert.equal(poll(failed({ status: 503 })), POLL_MS);
+    assert.equal(poll(failed({ status: 401 })), POLL_MS);
+    assert.equal(poll(failed(new TypeError("Failed to fetch"))), POLL_MS);
+    assert.equal(poll(failed(null)), POLL_MS);
+    c.tick(GIVE_UP_MS + 1);
+    assert.equal(poll(failed({ status: 503 })), false, "still bounded by the allowance");
   });
 
   it("gives up when the same state has been seen for the whole allowance: the server's background work died", () => {
