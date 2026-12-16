@@ -20,6 +20,15 @@ describe("SPA routes", () => {
     }
   });
 
+  it("matches the way the app's router does: the case of a path does not matter", () => {
+    for (const p of ["/Home", "/LIBRARY/", "/Collections/12", "/Vault/Audit", "/S/Abc123"]) assert.equal(isSpaRoute(p), true, p);
+  });
+
+  it("reads every page from a string literal, so a route written another way cannot slip past the list above", () => {
+    assert.deepEqual([...appSource.matchAll(/<Route\b[^>]*?\bpath=\{/g)].map((m) => m[0]), [], 'a <Route path={…}> is not a literal; write path="…"');
+    assert.deepEqual([...appSource.matchAll(/<Route\b[^>]*?\bpath='/g)].map((m) => m[0]), [], "a <Route path='…'> is not read; use double quotes");
+  });
+
   it("does not match paths the app has no page for", () => {
     for (const p of ["/nope", "/home/extra", "/collections/1/2", "/library.php", "/vault/audit/1", "/s", "/s/a/b", "/vault/bookmarks/1/2", "/assets/missing.js", "/homepage"]) {
       assert.equal(isSpaRoute(p), false, p);
