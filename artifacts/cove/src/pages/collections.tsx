@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import {
   useListCollections, useCreateCollection, useListCollectionSuggestions, useGetCollection, getGetCollectionQueryKey,
   useUpdateCollection, useDeleteCollection, useAddCollectionItems, useRemoveCollectionItems, useListDials, getListDialsQueryKey,
-  type Collection,
+  ApiError, type Collection,
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -182,7 +182,7 @@ export function CollectionDetailPage() {
   const id = String(params.id ?? "");
   const qc = useQueryClient();
   const [, setLoc] = useLocation();
-  const { data, isLoading, isError, refetch } = useGetCollection(id, { query: { enabled: !!id, queryKey: getGetCollectionQueryKey(id) } });
+  const { data, isLoading, isError, error, refetch } = useGetCollection(id, { query: { enabled: !!id, queryKey: getGetCollectionQueryKey(id) } });
   const remove = useRemoveCollectionItems();
   const del = useDeleteCollection();
   const openDial = useOpenDial();
@@ -191,6 +191,16 @@ export function CollectionDetailPage() {
   const [confirm, setConfirm] = useState(false);
   const [drawer, setDrawer] = useState<string | null>(null);
 
+  if (isError && error instanceof ApiError && error.status === 404) {
+    return (
+      <EmptyState
+        icon="lucide:search-x"
+        title="Collection not found"
+        body="It may have been deleted, or the link is wrong."
+        action={<Button variant="outline" asChild><Link href="/collections" data-testid="button-back-collections">Back to collections</Link></Button>}
+      />
+    );
+  }
   if (isError) return <ErrorState onRetry={() => refetch()} message="This collection may have been deleted." />;
   const c = data?.collection;
   return (
