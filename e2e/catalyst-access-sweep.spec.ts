@@ -472,6 +472,7 @@ test.describe("welcome and not-found", () => {
         const p = await ctx.newPage();
         const resp = await p.goto("/definitely-not-a-page-" + TS);
         note("notFoundHttpStatus", resp?.status());
+        expect(resp?.status(), "an unknown page answers 404 (with the app shell)").toBe(404);
         await expect(p.getByText(/Nothing moored here/i)).toBeVisible({ timeout: 20_000 });
         await expect(p.getByTestId("link-404-home")).toBeVisible();
         const ov = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
