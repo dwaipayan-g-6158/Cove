@@ -56,7 +56,9 @@ async function seed(who: Who): Promise<Ids> {
   const c = await ds.collections.create(st, user, { name: `${tag} collection` });
   await ds.collections.addItems(st, user, c.id, [d.id]);
   // A stored picture on the dial, an API token and a job, so requests that touch any of them show up in the snapshot.
-  const thumbKey = await thumbs.storeImage(Buffer.from(`picture of ${tag}`), "image/png");
+  // Stored in the memory store's context, as a request would: outside one the picture goes to disk and the route never finds it.
+  const thumbKey = await ds.runWithStore(st, () => thumbs.storeImage(Buffer.from(`picture of ${tag}`), "image/png"));
+  assert.equal(await blobOf(thumbKey), `200:picture of ${tag}`, "the seeded picture is served, or the picture part of the snapshot checks nothing");
   await ds.dials.update(st, d.id, { thumbnailUrl: thumbs.thumbnailPublicUrl(thumbKey), thumbnailSource: "capture" });
   const token = await ds.apiTokens.create(st, { userKey: user, name: `${tag} token`, prefix: "cove_zzzz…", tokenHash: sha256(`cove_${tag}`) });
   // The columns createJob writes; createJob itself needs a request's store.
@@ -115,7 +117,8 @@ async function snapshot(who: Who, ids: Ids): Promise<string> {
         ],
       ),
     ),
-    picture: await blobOf(ids.thumbKey),
+    // The stored object itself, not GET /thumbnails/:key: that route keeps a copy in a cache that a delete does not clear.
+    picture: (await st.getObject(`thumbs/${ids.thumbKey}`))?.toString() ?? null,
   });
 }
 
@@ -195,6 +198,27 @@ describe("another user's rows", () => {
       assert.equal(own.status, op.owner, `A: ${m2} ${p2} answered ${own.status}`);
     });
   }
+});
+
+describe("the snapshot itself", () => {
+  // The cases above only prove something if the snapshot can see what a wrongly allowed request would change.
+  it("notices a change to the stored picture, a token and a job", async () => {
+    const a = await seed("A");
+    const before = await snapshot("A", a);
+    assert.equal(await snapshot("A", a), before, "the same state reads the same twice");
+
+    await ds.runWithStore(ds.sharedMemoryStore(), () => thumbs.deleteImage(a.thumbKey));
+    assert.match(changedParts(before, await snapshot("A", a)), /picture/);
+
+    const st = ds.sharedMemoryStore();
+    const afterPicture = await snapshot("A", a);
+    await ds.apiTokens.remove(st, USER.A, a.tokenId);
+    assert.match(changedParts(afterPicture, await snapshot("A", a)), /apiTokens|api_tokens|byUser/i);
+
+    const afterToken = await snapshot("A", a);
+    await st.update(ds.T.jobs, a.jobId, { status: "failed" });
+    assert.match(changedParts(afterToken, await snapshot("A", a)), /jobs|byUser/i);
+  });
 });
 
 describe("moving and bulk changes", () => {
