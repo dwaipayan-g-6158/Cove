@@ -1,4 +1,6 @@
 import { createRoot } from 'react-dom/client';
+import { addCollection } from '@iconify/react';
+import coveIcons from 'virtual:cove-icons';
 import { toast } from 'sonner';
 
 import App from './App';
@@ -6,6 +8,9 @@ import { ErrorBoundary } from '@/components/error-boundary';
 import { applyLastAppearance } from '@/lib/last-appearance';
 
 import './index.css';
+
+// The icons the app names are in the bundle, so they draw offline and without a request each.
+addCollection(coveIcons);
 
 // Before first paint: the last signed-in theme and dark mode (or the OS preference), so sign-in looks like your Cove.
 applyLastAppearance();
