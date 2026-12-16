@@ -8,7 +8,7 @@
  * Everything the page returns is untrusted: cleanLayout keeps only known kinds, numbers in range
  * and plain #rrggbb colours.
  */
-import type { SiteLayoutData, SiteBlockKind } from "@workspace/db";
+import type { SiteLayoutData, SiteBlockKind } from "@workspace/datastore";
 import { parseCssColor, toHex } from "./color";
 
 export type { SiteLayoutData };
