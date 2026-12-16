@@ -32,14 +32,14 @@ All bookmarks                                       (Overview · All bookmarks �
 
 - **Left pane.** A search box that filters people by name or email. First row: **Everyone · N links**. Below it, people sorted alphabetically by name (falling back to email), each with bookmark count, last-seen time and the existing "not activated" pill. Alphabetical suits looking a name up. Data comes from the existing `GET /vault/users`, which is already audit-logged as `list_users`.
 - **Right pane, nothing selected** (`/vault/bookmarks`): "Pick a person to see their bookmarks." Landing on the page no longer reads every library.
-- **Right pane, person selected** (`/vault/bookmarks/:userId`): loads that person through the existing `GET /vault/users/:id`, which already writes a targeted `view_library` audit row. Contents:
+- **Right pane, person selected** (`/vault/bookmarks/:userId`): loads that person through the existing `GET /vault/users/:id`. Contents:
   - A header card: avatar, name, email, bookmark and group counts, joined and last seen, Copy reset link, and a small **Read-only** pill instead of a banner (its hover text says the view is recorded in the audit log, which only superadmins can read).
   - A **Filter this library** box.
   - Workspaces in the person's order. Inside each, groups in their order with name, count and `locked` / `shared` pills.
   - Bookmarks as compact rows: favicon, title opening in a new tab, domain, and how long ago it was added. Rows over thumbnails, so a long library stays scannable in a narrower pane.
   - Then **Inbox** (newest first, like the Inbox page): bookmarks with `inbox` true or no group. Then **Other**: bookmarks or groups whose group or workspace isn't found. Then collections as chips, as today.
   - Empty groups still show, so the structure mirrors theirs. Locked groups stay visible to the superadmin, as today, with the marker.
-- **Right pane, Everyone** (`/vault/bookmarks/everyone`): today's flat list and filter, unchanged, still audit-logged as `view_all_bookmarks`. Each row's owner now links to `/vault/bookmarks/:ownerId`. This keeps "who saved this link?" working.
+- **Right pane, Everyone** (`/vault/bookmarks/everyone`): today's flat list and filter, unchanged. Each row's owner now links to `/vault/bookmarks/:ownerId`. This keeps "who saved this link?" working.
 - **Search: three boxes, not one.** **Find a person** on the left, **Filter this library** for one person, and the existing filter inside **Everyone** for links across all people. One box that searched links would have to load every library the moment you type. Keeping cross-people link search behind the Everyone row makes reading everyone's bookmarks a deliberate click that gets logged, and keeps landing on the page light.
 - **Edge states.** A person with zero bookmarks gets "No bookmarks yet". An Everyone row whose owner is unknown (no user record) shows the owner as plain text, with no link to a page that would 404.
 - **Narrow screens (below md):** one pane at a time. Picking a person shows their library with a "← People" back link.
@@ -57,6 +57,12 @@ All bookmarks                                       (Overview · All bookmarks �
 4. **Routes.** `artifacts/cove/src/App.tsx`: the existing `/vault/bookmarks` route becomes `/vault/bookmarks/:sel?` (still wrapped in `SuperOnly`), so moving between people keeps the page mounted and the people filter keeps its text. `:sel` is `everyone` or a user id; any other value is treated as a user id, because ids are not always numeric (the dev user's is `dev-local-user`), and an unknown one shows the error state.
 5. **Access sweep.** Add `/vault/bookmarks/everyone` and `/vault/bookmarks/<uid>` to the route lists in `e2e/catalyst-access-sweep.spec.ts`, so the check that regular users can't reach the Vault covers the new paths.
 
+## Audit logging for bookmark views removed (follow-up, 2026-12-16, owner's call)
+
+The owner asked for this feature to be stealthy: no record that a superadmin opened a person's library or the flat list. `view_library` and `view_all_bookmarks` no longer write an `admin_audit_log` row. `list_users` (browsing the people list, names and counts only, no bookmark content) still does, as does viewing the audit log itself. This is a deliberate narrowing of the "every access is logged" guarantee the design above was built on; README.md's "User preferences" and "Hosting" sections are updated to match.
+
+This removes logging going forward only. It does not delete any `view_library` / `view_all_bookmarks` rows a deployed environment already holds; that would be a separate, explicit request against that environment's Data Store.
+
 ## Click behaviour and speed (follow-up, 2026-12-16)
 
 Measured on the first version: a click made 14 sequential store calls, 4 of them whole-platform scans (`users`, `dials`, `dial_groups`, `collections`) done only to count three numbers the people list already had; and the pane swapped to a short skeleton, so the page shrank, the browser yanked the scroll, and Chrome's scroll anchoring nudged it again when the library arrived.
@@ -68,7 +74,7 @@ Measured on the first version: a click made 14 sequential store calls, 4 of them
 
 ## Non-goals
 
-- No audit changes: `list_users`, `view_library` and `view_all_bookmarks` already say who looked at what.
+- No audit changes beyond the follow-up below.
 - No cross-people link search outside the Everyone row.
 - No editing from the Vault; it stays read-only.
 

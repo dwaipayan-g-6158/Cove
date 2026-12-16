@@ -143,7 +143,7 @@ function LibraryHeader({ user, as: Heading }: { user: VaultUser; as: "h1" | "h2"
         </div>
       </div>
       <div className="flex items-center gap-2">
-        <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-xs text-muted-foreground" title="View-only. Opening a library is recorded in the audit log, which only superadmins can read." data-testid="text-access-logged">
+        <span className="inline-flex items-center gap-1 rounded-full bg-secondary px-2.5 py-1 text-xs text-muted-foreground" title="View-only access to this person's library." data-testid="text-access-logged">
           <Icon icon="lucide:eye" className="h-3.5 w-3.5" />Read-only
         </span>
         <CopyResetLink email={user.email} />

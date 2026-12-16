@@ -13,6 +13,7 @@ type Call = { m: string; table: string; where: string };
 const calls: Call[] = [];
 let server: Server;
 let base = "";
+let ds: typeof import("@workspace/datastore");
 
 async function get(path: string): Promise<{ status: number; body: any }> {
   const r = await fetch(base + path);
@@ -20,7 +21,7 @@ async function get(path: string): Promise<{ status: number; body: any }> {
 }
 
 before(async () => {
-  const ds = await import("@workspace/datastore");
+  ds = await import("@workspace/datastore");
   for (const m of ["select", "first", "count", "insert", "update"] as const) {
     const orig = ds.MemoryStore.prototype[m] as (...a: unknown[]) => Promise<unknown>;
     (ds.MemoryStore.prototype as any)[m] = function (table: string, ...rest: unknown[]) {
@@ -74,14 +75,22 @@ describe("GET /vault/users/:id", () => {
     assert.deepEqual(scans, []);
   });
 
-  it("records the view, and records nothing for a person that does not exist", async () => {
-    const views = async () => ((await get("/vault/audit")).body as Array<{ action: string; targetEmail: string | null }>).filter((a) => a.action === "view_library");
-    const before = (await views()).length;
-    await get("/vault/users/" + ME);
-    const after = await views();
-    assert.equal(after.length, before + 1);
-    assert.equal(after[0]!.targetEmail, "dev@localhost");
+  // Reads the Data Store directly: GET /vault/audit itself writes a "view_audit" row, so polling through it would count its own call.
+  const countOf = async (action: string) => (await ds.sharedMemoryStore().select(ds.T.adminAudit, ALL)).filter((r) => r.action === action).length;
+
+  it("writes no audit row for opening a library, found or not", async () => {
+    const before = await countOf("view_library");
+    assert.equal((await get("/vault/users/" + ME)).status, 200);
     assert.equal((await get("/vault/users/nobody")).status, 404);
-    assert.equal((await views()).length, before + 1);
+    assert.equal(await countOf("view_library"), before);
+  });
+});
+
+describe("GET /vault/bookmarks", () => {
+  it("writes no audit row for the flat list", async () => {
+    const countOf = async (action: string) => (await ds.sharedMemoryStore().select(ds.T.adminAudit, ALL)).filter((r) => r.action === action).length;
+    const before = await countOf("view_all_bookmarks");
+    assert.equal((await get("/vault/bookmarks")).status, 200);
+    assert.equal(await countOf("view_all_bookmarks"), before);
   });
 });
