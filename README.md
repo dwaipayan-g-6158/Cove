@@ -56,6 +56,7 @@ The hosted app runs on Zoho Catalyst instead (Native Auth, Data Store, Stratus);
 - Workspaces: each has its own groups and wallpaper; the active one is stored in prefs. Home, MoveDialog and the extension new tab show only the active workspace; Library, collections, search and the assistant stay global. Deleting a workspace drops its empty groups and moves the rest to the next workspace.
 - Inbox = `dials.inbox`. Archive = inbox false and no group (Library only). Filing into a group clears inbox.
 - Link deletes in the web app are deferred 8s with an Undo toast (`lib/undo.ts`); group deletes still confirm.
+- Pages load on demand. `artifacts/cove/src/lib/lazy-pages.ts` is the one list of them; Home, `/spotlight`, the public pages, Recover and Not found stay in the entry script (a test fails if a lazy page is imported statically in `App.tsx`). Once the signed-in app is idle it fetches every lazy page, so the service worker (which caches `/assets/*` only after a request passes through it) has them offline. Add a new page to that list, not as an import in `App.tsx`. A tab opened before a deploy that asks for a script the new build removed reloads once (`lib/chunk-recovery.ts`).
 
 ## Product
 
