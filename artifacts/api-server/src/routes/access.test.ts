@@ -175,3 +175,60 @@ describe("lists", () => {
     }
   });
 });
+
+describe("Origin check", () => {
+  const appOrigin = () => base.replace(/\/api$/, "");
+  const hasGroup = async (name: string) => JSON.stringify((await call("A", "GET", "/groups?all=true")).body).includes(name);
+
+  it("refuses a session write from a foreign Origin and creates nothing", async () => {
+    const name = "zz-origin-foreign";
+    const r = await call("A", "POST", "/groups", { name }, { origin: "https://evil.example.test" });
+    assert.deepEqual([r.status, r.body.error], [403, "Cross-origin request refused"]);
+    assert.equal(await hasGroup(name), false);
+  });
+
+  it("allows a session write from the app's own Origin, and from no Origin", async () => {
+    assert.equal((await call("A", "POST", "/groups", { name: "zz-origin-own" }, { origin: appOrigin() })).status, 201);
+    assert.equal((await call("A", "POST", "/groups", { name: "zz-origin-none" })).status, 201);
+  });
+
+  it("does not block reads from a foreign Origin (the extension reads cross-origin)", async () => {
+    assert.equal((await call("A", "GET", "/me", undefined, { origin: "https://evil.example.test" })).status, 200);
+  });
+
+  it("does not apply to token writes (the extension and desktop app send their own Origin)", async () => {
+    const r = await call("B", "POST", "/groups", { name: "zz-origin-token" }, { origin: "chrome-extension://abcdefgh" });
+    assert.equal(r.status, 201);
+  });
+});
+
+describe("bad tokens", () => {
+  it("an unknown cove_ token is 401 and never falls back to the dev user", async () => {
+    const r = await call("A", "GET", "/me", undefined, { authorization: "Bearer cove_" + "x".repeat(40) });
+    assert.deepEqual([r.status, r.body.email], [401, undefined]);
+  });
+});
+
+describe("the Vault", () => {
+  const PATHS = ["/vault/users", "/vault/bookmarks", "/vault/audit"];
+
+  it("is a plain 404 for users who are not superadmins", async () => {
+    for (const who of ["A", "B"] as const) {
+      for (const p of PATHS) {
+        const r = await call(who, "GET", p);
+        assert.deepEqual([r.status, r.body], [404, { error: "Not found" }], `${who} ${p}`);
+      }
+    }
+  });
+
+  it("opens for a listed superadmin and stays 404 for everyone else", async () => {
+    const was = process.env["COVE_SUPERADMIN_EMAILS"];
+    process.env["COVE_SUPERADMIN_EMAILS"] = "dev@localhost";
+    try {
+      for (const p of PATHS) assert.equal((await call("A", "GET", p)).status, 200, `A ${p}`);
+      for (const p of PATHS) assert.equal((await call("B", "GET", p)).status, 404, `B ${p}`);
+    } finally {
+      process.env["COVE_SUPERADMIN_EMAILS"] = was;
+    }
+  });
+});
