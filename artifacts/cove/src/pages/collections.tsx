@@ -157,7 +157,7 @@ function AddLinksDialog({ collectionId, existing, open, onOpenChange }: { collec
       <DialogContent className="glass-strong max-w-lg rounded-3xl">
         <DialogHeader><DialogTitle className="font-display">Add links</DialogTitle><DialogDescription>Pick from your library.</DialogDescription></DialogHeader>
         <Input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search your library" data-testid="input-add-links-search" />
-        <div className="scroll-thin max-h-80 space-y-1 overflow-y-auto">
+        <div className="scroll-thin max-h-80 space-y-1 overflow-y-auto pb-1">
           {isLoading && <div className="shimmer h-40 rounded-xl bg-muted" />}
           {data?.items.map((d) => {
             const already = existing.includes(d.id);

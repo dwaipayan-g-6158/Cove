@@ -419,6 +419,15 @@ async function capture(url: string): Promise<ScreenshotResult> {
   }
 }
 
+/**
+ * `screenshot` for a caller that stops waiting after `ms` (the manual "Capture page" route). When the time is up the capture is
+ * dropped if it is still queued for a slot, so it cannot run later with nobody listening. Rejects with a DeadlineError.
+ */
+export function captureWithin(url: string, ms: number): Promise<ScreenshotResult> {
+  const giveUp = new AbortController();
+  return withDeadline(screenshot(url, { signal: giveUp.signal }), ms, "capture", { onTimeout: () => giveUp.abort() });
+}
+
 /** Plain-language reason a capture didn't save, for the "Capture page" option. */
 export function captureFailureMessage(reason: CaptureFailure, status?: number): string {
   switch (reason) {

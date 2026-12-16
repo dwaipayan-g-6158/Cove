@@ -45,6 +45,29 @@ test("a library checkbox can be hit from 19 px around its centre, and still draw
   }
 });
 
+test("the bigger tap area does not make the Add links list scroll", async ({ page }) => {
+  // The tap area overhangs a 36 px row by a few px; in a scrolling list that overhang used to count as content below the last row.
+  const group = await (await page.request.post("/api/groups", { data: { name: "Hit area add links" } })).json();
+  const dial = await (await page.request.post("/api/dials", { data: { url: "https://example.com/zz-hit-area-add-links", groupId: group.id } })).json();
+  const collection = await (await page.request.post("/api/collections", { data: { name: "Hit area add links" } })).json();
+  try {
+    await page.goto(`/collections/${collection.id}`);
+    await page.getByTestId("button-add-to-collection").click();
+    await page.getByTestId("input-add-links-search").fill("zz-hit-area-add-links");
+    await expect(page.getByTestId(`check-add-${dial.id}`)).toBeVisible();
+    const overflow = await page.evaluate((id) => {
+      let el = document.querySelector(`[data-testid="check-add-${id}"]`)!.parentElement;
+      while (el && getComputedStyle(el).overflowY !== "auto") el = el.parentElement;
+      return el ? el.scrollHeight - el.clientHeight : -1;
+    }, dial.id);
+    expect(overflow, "the list gained a scrollbar").toBe(0);
+  } finally {
+    await page.request.delete(`/api/collections/${collection.id}`);
+    await page.request.delete(`/api/dials/${dial.id}`);
+    await page.request.delete(`/api/groups/${group.id}`);
+  }
+});
+
 test("a switch can be hit from 19 px around its centre, and still draws 36 x 20", async ({ page }) => {
   const group = await (await page.request.post("/api/groups", { data: { name: "Hit area switch" } })).json();
   try {
