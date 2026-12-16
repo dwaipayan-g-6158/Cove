@@ -37,7 +37,7 @@ All bookmarks                                       (Overview Â· All bookmarks Â
   - A **Filter this library** box.
   - Workspaces in the person's order. Inside each, groups in their order with name, count and `locked` / `shared` pills.
   - Bookmarks as compact rows: favicon, title opening in a new tab, domain, and how long ago it was added. Rows over thumbnails, so a long library stays scannable in a narrower pane.
-  - Then **Inbox**: bookmarks with `inbox` true or no group. Then **Other**: bookmarks or groups whose group or workspace isn't found. Then collections as chips, as today.
+  - Then **Inbox** (newest first, like the Inbox page): bookmarks with `inbox` true or no group. Then **Other**: bookmarks or groups whose group or workspace isn't found. Then collections as chips, as today.
   - Empty groups still show, so the structure mirrors theirs. Locked groups stay visible to the superadmin, as today, with the marker.
 - **Right pane, Everyone** (`/vault/bookmarks/everyone`): today's flat list and filter, unchanged, still audit-logged as `view_all_bookmarks`. Each row's owner now links to `/vault/bookmarks/:ownerId`. This keeps "who saved this link?" working.
 - **Search: three boxes, not one.** **Find a person** on the left, **Filter this library** for one person, and the existing filter inside **Everyone** for links across all people. One box that searched links would have to load every library the moment you type. Keeping cross-people link search behind the Everyone row makes reading everyone's bookmarks a deliberate click that gets logged, and keeps landing on the page light.

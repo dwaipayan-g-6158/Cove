@@ -235,7 +235,7 @@ function PeoplePane({ selected, q, setQ }: { selected?: string; q: string; setQ:
   );
   const totalLinks = (users.data ?? []).reduce((n, u) => n + u.dialCount, 0);
   return (
-    <aside className={cn("md:sticky md:top-4 md:self-start", selected && "hidden md:block")}>
+    <aside className={cn("md:sticky md:top-20 md:self-start lg:top-4", selected && "hidden md:block")}>
       <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a person" aria-label="Find a person" className="mb-3" data-testid="input-vault-people-filter" />
       {users.isError ? <ErrorState onRetry={() => users.refetch()} /> : users.isLoading ? <RowSkeletons n={5} /> : (
         <nav aria-label="People" className="glass rounded-2xl p-1.5 md:max-h-[calc(100dvh-14rem)] md:overflow-y-auto">
