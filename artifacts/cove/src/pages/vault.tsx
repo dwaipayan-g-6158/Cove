@@ -260,7 +260,7 @@ export function VaultBookmarksPage() {
       <div className="grid gap-6 md:grid-cols-[17rem_minmax(0,1fr)]">
         <PeoplePane selected={sel} q={q} setQ={setQ} />
         <section className={cn("min-w-0", !sel && "hidden md:block")}>
-          {sel && <Link href="/vault/bookmarks" className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground md:hidden" data-testid="link-vault-people-back"><Icon icon="lucide:arrow-left" className="h-4 w-4" />People</Link>}
+          {sel && <Link href="/vault/bookmarks" className="mb-2 inline-flex min-h-10 items-center gap-1 text-sm text-muted-foreground hover:text-foreground md:hidden" data-testid="link-vault-people-back"><Icon icon="lucide:arrow-left" className="h-4 w-4" />People</Link>}
           {!sel ? <p className="glass rounded-2xl p-6 text-sm text-muted-foreground" data-testid="text-vault-pick-person">Pick a person to see their bookmarks. Each library you open is recorded in the audit log.</p>
             : sel === "everyone" ? <VaultEveryonePanel />
             : <VaultLibraryPanel key={sel} userId={sel} />}

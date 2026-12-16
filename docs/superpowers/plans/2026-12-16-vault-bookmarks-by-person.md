@@ -96,7 +96,7 @@
 - [ ] **Step 2:** Move today's flat list into `VaultEveryonePanel`, keeping its test ids; owner cell links to `/vault/bookmarks/${ownerId}` when `ownerEmail` is non-empty, else plain "Unknown user".
 - [ ] **Step 3:** Rewrite `VaultBookmarksPage`: left pane (`input-vault-people-filter`, `row-vault-everyone` "Everyone · N links" where N sums `dialCount`, then people sorted by `(name ?? email).toLowerCase()` via `localeCompare`, each `row-vault-person-<id>` with count, `ago(lastSeenAt)` or "—", "not activated" pill; selected row highlighted). Right pane by `sel`: none → prompt text; `everyone` → `VaultEveryonePanel`; else `VaultLibraryPanel userId={sel}`. At `md` and up both panes show; below, show the people list when nothing is selected, else only the right pane with a "← People" link to `/vault/bookmarks`. Keep title "All bookmarks" and `VaultNav`.
 - [ ] **Step 4:** `VaultUserPage` renders `VaultLibraryPanel` with `link-back-vault` kept.
-- [ ] **Step 5:** In `App.tsx` add `<Route path="/vault/bookmarks/:sel"><SuperOnly><VaultBookmarksPage /></SuperOnly></Route>`.
+- [ ] **Step 5:** In `App.tsx` change the `/vault/bookmarks` route's path to `/vault/bookmarks/:sel?` (one route, so the page isn't remounted when `sel` changes). Treat any `sel` other than `everyone` as a user id.
 - [ ] **Step 6:** Run `pnpm run typecheck` and `pnpm test`. Expected: clean, all pass.
 - [ ] **Step 7:** Commit `artifacts/cove/src/pages/vault.tsx artifacts/cove/src/App.tsx`: "vault: All bookmarks lists people beside their library".
 
@@ -106,7 +106,7 @@
 - Modify: `e2e/catalyst-access-sweep.spec.ts` (route lists at ~202, ~218, `SA_ONLY` ~503)
 - Create (scratchpad, not committed): Playwright script with `page.route` mocks for the several-people check.
 
-- [ ] **Step 1:** Add `"/vault/bookmarks/everyone"` and `"/vault/bookmarks/" + uid` to the two route arrays; add `"/vault/bookmarks/everyone"` to `SA_ONLY`. Commit "e2e: access sweep covers the new Vault paths".
+- [ ] **Step 1:** Add `"/vault/bookmarks/everyone"` and `"/vault/bookmarks/" + uid` to the two route arrays; add `"/vault/bookmarks/everyone"` to `SA_ONLY`, and in the mobile test append `"/vault/bookmarks/" + <first user id from /api/vault/users>` for the superadmin. Commit "e2e: access sweep covers the new Vault paths".
 - [ ] **Step 2 (real API):** run `COVE_DATA=memory AUTH_MODE=dev VITE_AUTH_MODE=dev COVE_SUPERADMIN_EMAILS=dev@localhost pnpm dev`; as the dev user create two workspaces, groups (one locked) and Inbox items; open `/vault/bookmarks`, pick the dev user, compare with the home page; check Audit log for a `view_library` row naming the user, and that Everyone adds `view_all_bookmarks`.
 - [ ] **Step 3 (mocked people):** Playwright with mocks of `/api/vault/users` and `/api/vault/users/:id` (four people, one with zero bookmarks, one not activated) plus `/api/vault/bookmarks`. Check the people filter, URL on selection, Everyone's owner links, 390 px one-pane behavior with the back link, and light and dark screenshots.
 - [ ] **Step 4:** Report results. No live Dev-URL viewing (audit rows); deploy to Development only after the owner agrees.
