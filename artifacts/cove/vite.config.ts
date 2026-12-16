@@ -1,7 +1,8 @@
 import path from 'path';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
+import { stampServiceWorker } from './src/lib/sw-stamp';
 
 import fs from 'fs';
 
@@ -34,12 +35,30 @@ if (!basePath) {
   );
 }
 
+// public/sw.js is copied as it is; this gives its cache a name that changes with the build, so a new worker drops the old build's bundles.
+function stampSwCache(): Plugin {
+  let outDir = '';
+  return {
+    name: 'cove-stamp-sw-cache',
+    apply: 'build',
+    configResolved(config) {
+      outDir = path.resolve(config.root, config.build.outDir);
+    },
+    closeBundle() {
+      const sw = path.join(outDir, 'sw.js');
+      if (!fs.existsSync(sw)) return;
+      fs.writeFileSync(sw, stampServiceWorker(fs.readFileSync(sw, 'utf8'), fs.readdirSync(path.join(outDir, 'assets'))));
+    },
+  };
+}
+
 export default defineConfig({
   base: basePath,
   envDir: rootDir,
   plugins: [
     react(),
     tailwindcss({ optimize: false }),
+    stampSwCache(),
   ],
   resolve: {
     alias: {

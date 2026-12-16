@@ -188,6 +188,37 @@ test.describe("PWA", () => {
     expect(await page.evaluate(() => (window as unknown as { __fallbacks: number }).__fallbacks), "the loading state showed").toBe(0);
   });
 
+  test("production build: the worker's cache is named after the build, and a new worker clears the old build's", async ({ page, request, browserName }) => {
+    test.skip(browserName !== "chromium", "service worker update check is Chromium-only");
+    test.skip(!process.env.COVE_PWA_PROD, "set COVE_PWA_PROD=1 and point COVE_URL at `vite preview`");
+    // public/sw.js says "cove-v3"; the build adds a suffix that changes with the bundles, so a deploy does not keep the last one's files.
+    const name = /const VERSION = "(cove-v3-[0-9a-f]{8})";/.exec(await (await request.get("/sw.js")).text())?.[1];
+    expect(name, "the built sw.js was not stamped").toBeTruthy();
+
+    await page.goto("/");
+    await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+    await page.reload();
+    await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+    try {
+      // What an earlier deploy left behind.
+      await page.evaluate(async () => { await (await caches.open("cove-v3-00000000")).put("/assets/index-00000000.js", new Response("old build")); });
+      expect(await page.evaluate(() => caches.keys())).toContain("cove-v3-00000000");
+
+      await page.evaluate(async () => { await navigator.serviceWorker.register("/sw.js?e2e-prune", { scope: "/" }); });
+      const toast = page.locator("[data-sonner-toast]", { hasText: "New version available" });
+      await expect(toast).toBeVisible({ timeout: 15_000 });
+      await Promise.all([page.waitForEvent("load"), toast.getByRole("button", { name: "Reload" }).click()]);
+      await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller?.scriptURL ?? "")).toContain("e2e-prune");
+
+      await expect.poll(() => page.evaluate(() => caches.keys()), { message: "the old build's cache is still there" }).toEqual([name]);
+    } finally {
+      await page.evaluate(async () => {
+        for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+        for (const k of await caches.keys()) await caches.delete(k);
+      });
+    }
+  });
+
   test("a new service worker shows an update prompt and reloads onto it", async ({ page, context, browserName }) => {
     test.skip(browserName !== "chromium", "service worker update check is Chromium-only");
     await page.goto("/");
