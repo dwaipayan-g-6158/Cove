@@ -31,7 +31,7 @@ import { canonicalUrl, domainOf, normalizeInputUrl, titleFromUrl } from "../lib/
 import { fetchPage, parseMeta } from "../lib/fetchPage";
 import { enrichDial, faviconFallback, FULL_SINGLE, LAYOUT_ONLY, markPending, queueEnrichment, queueHealthChecks } from "../lib/enrich";
 import { createJob, runningJob, serializeJob } from "../lib/jobs";
-import { captureFailureMessage, downloadImage, screenshot, storeImage, thumbnailPublicUrl } from "../lib/thumbnails";
+import { captureFailureMessage, captureWithin, downloadImage, storeImage, thumbnailPublicUrl } from "../lib/thumbnails";
 import type { SiteLayoutData } from "../lib/layout";
 import { DeadlineError, withDeadline } from "../lib/deadline";
 import { deriveSiteStyle } from "../lib/color";
@@ -520,7 +520,8 @@ router.post("/dials/:id/thumbnail", async (req, res) => {
     case "capture": {
       let shot;
       try {
-        shot = await withDeadline(screenshot(d.finalUrl ?? d.url), ROUTE_DEADLINE_MS, "capture");
+        // At the deadline the capture is dropped if it is still waiting for a browser slot, so it cannot run after the 504.
+        shot = await captureWithin(d.finalUrl ?? d.url, ROUTE_DEADLINE_MS);
       } catch (err) {
         if (!(err instanceof DeadlineError)) throw err;
         res.status(504).json({ error: "Capturing the page took too long, so nothing was saved. Try again in a minute, or use an image link or upload." });

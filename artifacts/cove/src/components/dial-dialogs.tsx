@@ -301,7 +301,15 @@ export function CollectionPickDialog({ ids, open, onOpenChange, onDone, remove }
 
 export function DialDrawer({ id, onOpenChange }: { id: string | null; onOpenChange: (o: boolean) => void }) {
   const qc = useQueryClient();
-  const { data: dial, isLoading } = useGetDial(id ?? "", { query: { enabled: !!id, queryKey: getGetDialQueryKey(id ?? "") } });
+  const { data: dial, isLoading } = useGetDial(id ?? "", {
+    query: {
+      enabled: !!id,
+      queryKey: getGetDialQueryKey(id ?? ""),
+      // A link still being fetched (a Refresh that outlasted the request) finishes in the background: keep reading it until it is done,
+      // as Home's list does.
+      refetchInterval: (q) => (q.state.data?.enrichmentStatus === "pending" || q.state.data?.enrichmentStatus === "processing" ? 4000 : false),
+    },
+  });
   const { data: groups } = useListGroups();
   const update = useUpdateDial();
   const refresh = useRefreshPicture();

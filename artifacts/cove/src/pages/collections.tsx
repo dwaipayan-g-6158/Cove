@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import {
   useListCollections, useCreateCollection, useListCollectionSuggestions, useGetCollection, getGetCollectionQueryKey,
   useUpdateCollection, useDeleteCollection, useAddCollectionItems, useRemoveCollectionItems, useListDials, getListDialsQueryKey,
-  type Collection,
+  ApiError, type Collection,
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -157,7 +157,7 @@ function AddLinksDialog({ collectionId, existing, open, onOpenChange }: { collec
       <DialogContent className="glass-strong max-w-lg rounded-3xl">
         <DialogHeader><DialogTitle className="font-display">Add links</DialogTitle><DialogDescription>Pick from your library.</DialogDescription></DialogHeader>
         <Input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search your library" data-testid="input-add-links-search" />
-        <div className="scroll-thin max-h-80 space-y-1 overflow-y-auto">
+        <div className="scroll-thin max-h-80 space-y-1 overflow-y-auto pb-1">
           {isLoading && <div className="shimmer h-40 rounded-xl bg-muted" />}
           {data?.items.map((d) => {
             const already = existing.includes(d.id);
@@ -182,7 +182,7 @@ export function CollectionDetailPage() {
   const id = String(params.id ?? "");
   const qc = useQueryClient();
   const [, setLoc] = useLocation();
-  const { data, isLoading, isError, refetch } = useGetCollection(id, { query: { enabled: !!id, queryKey: getGetCollectionQueryKey(id) } });
+  const { data, isLoading, isError, error, refetch } = useGetCollection(id, { query: { enabled: !!id, queryKey: getGetCollectionQueryKey(id) } });
   const remove = useRemoveCollectionItems();
   const del = useDeleteCollection();
   const openDial = useOpenDial();
@@ -191,6 +191,16 @@ export function CollectionDetailPage() {
   const [confirm, setConfirm] = useState(false);
   const [drawer, setDrawer] = useState<string | null>(null);
 
+  if (isError && error instanceof ApiError && error.status === 404) {
+    return (
+      <EmptyState
+        icon="lucide:search-x"
+        title="Collection not found"
+        body="It may have been deleted, or the link is wrong."
+        action={<Button variant="outline" asChild><Link href="/collections" data-testid="button-back-collections">Back to collections</Link></Button>}
+      />
+    );
+  }
   if (isError) return <ErrorState onRetry={() => refetch()} message="This collection may have been deleted." />;
   const c = data?.collection;
   return (
@@ -219,7 +229,7 @@ export function CollectionDetailPage() {
               </button>
               <div className="absolute right-2 top-2 flex gap-1 opacity-0 transition group-hover:opacity-100">
                 <button onClick={() => setDrawer(d.id)} className="rounded-full bg-black/45 p-1.5 text-white backdrop-blur" data-testid={`button-detail-${d.id}`}><Icon icon="lucide:pencil" className="h-3.5 w-3.5" /></button>
-                <button onClick={() => remove.mutate({ id, data: { dialIds: [d.id] } }, { onSuccess: () => { toast.success("Removed from collection"); invalidateLibrary(qc); } })} className="rounded-full bg-black/45 p-1.5 text-white backdrop-blur" data-testid={`button-remove-${d.id}`}><Icon icon="lucide:minus" className="h-3.5 w-3.5" /></button>
+                <button onClick={() => remove.mutate({ id, data: { dialIds: [d.id] } }, { onSuccess: () => { toast.success("Removed from collection"); invalidateLibrary(qc); }, onError: (e) => toast.error(errMessage(e)) })} className="rounded-full bg-black/45 p-1.5 text-white backdrop-blur" data-testid={`button-remove-${d.id}`}><Icon icon="lucide:minus" className="h-3.5 w-3.5" /></button>
               </div>
               <div className="mt-2 flex items-center gap-1.5 px-1"><Favicon url={d.faviconUrl} domain={d.domain} className="h-3.5 w-3.5" /><span className="truncate text-[13px] font-medium">{d.title}</span></div>
             </motion.div>

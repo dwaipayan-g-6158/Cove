@@ -11,6 +11,7 @@ import type { PageStyleInput, ThemeColorEntry } from "./color";
 import { cleanLayout, PROBE_LAYOUT, type SiteLayoutData } from "./layout";
 import { logger } from "./logger";
 import { DeadlineError, withDeadline } from "./deadline";
+import { createSlots } from "./slots";
 
 // Thumbnails are stored as objects named thumbs/<uuid>.<ext> (Stratus on Catalyst, memory with the
 // in-memory store, <STORAGE_DIR> when no Data Store is active) and are served by GET /api/thumbnails/:key.
@@ -155,9 +156,8 @@ function findChromium(): string | null {
 }
 
 let browserPromise: Promise<Browser> | null = null;
-let activeShots = 0;
-const waiters: Array<() => void> = [];
 const MAX_CONCURRENT_SHOTS = 2;
+const shots = createSlots(MAX_CONCURRENT_SHOTS);
 
 // Every remote-browser step has a deadline, so a wedged SmartBrowz session can't hold a capture slot
 // (and with it the enrichment queue) for minutes. The whole capture stays well under AppSail's ~30 s
@@ -168,8 +168,22 @@ const CLOSE_DEADLINE_MS = 3_000;
 const PROTOCOL_TIMEOUT_MS = 15_000;
 export const CAPTURE_DEADLINE_MS = 18_000;
 
-function closeBrowser(b: Browser): void {
-  void (process.env.BROWSER_WS_ENDPOINT?.trim() ? b.disconnect() : b.close()).catch(() => undefined);
+/**
+ * Let go of a browser. A remote one (SmartBrowz) is only disconnected from, and that leaves its pages open on the far side, so the
+ * pages we know of are closed first, each within the close deadline. Best effort: a wedged connection must not hold anything up.
+ */
+export async function closeBrowser(b: Browser): Promise<void> {
+  try {
+    if (!process.env.BROWSER_WS_ENDPOINT?.trim()) {
+      await b.close();
+      return;
+    }
+    const pages = await withDeadline(b.pages(), CLOSE_DEADLINE_MS, "list pages").catch(() => []);
+    await Promise.allSettled(pages.map((p) => withDeadline(p.close(), CLOSE_DEADLINE_MS, "close page")));
+    await b.disconnect();
+  } catch {
+    /* already gone */
+  }
 }
 
 /** Forget a wedged browser so the next capture connects afresh. Only `b` itself: a newer connection another capture opened since is left alone. */
@@ -213,19 +227,6 @@ async function getBrowser(): Promise<Browser | null> {
     browserPromise = p;
   }
   return browserPromise;
-}
-
-async function acquire(): Promise<void> {
-  if (activeShots < MAX_CONCURRENT_SHOTS) {
-    activeShots++;
-    return;
-  }
-  await new Promise<void>((resolve) => waiters.push(resolve));
-  activeShots++;
-}
-function release(): void {
-  activeShots--;
-  waiters.shift()?.();
 }
 
 export type ScreenshotResult =
@@ -338,9 +339,11 @@ function cleanProbe(raw: unknown): PageProbe {
  * says about its colours. Refuses to save error pages, bot checks, blank pages and anything that
  * tries to reach a private address.
  */
-export async function screenshot(url: string): Promise<ScreenshotResult> {
+export async function screenshot(url: string, opts: { signal?: AbortSignal } = {}): Promise<ScreenshotResult> {
   if (!isPublicHttpUrl(url)) return { ok: false, reason: "not_public" };
-  await acquire();
+  // A caller that gives up while still queued for a slot (the manual "Capture page" route does, at its deadline) must not
+  // leave a capture behind that runs later with nobody listening.
+  if (!(await shots.acquire(opts.signal))) return { ok: false, reason: "timeout" };
   try {
     // A capture that runs past its deadline frees the slot. The shared connection stays: a slow site is not a wedged browser,
     // and the other capture may be using it. A connection that cannot even open a page is dropped (below), and the abandoned
@@ -350,7 +353,7 @@ export async function screenshot(url: string): Promise<ScreenshotResult> {
     logger.warn({ err: (err as Error).message, url }, "Screenshot failed");
     return { ok: false, reason: err instanceof DeadlineError ? "timeout" : "unreachable" };
   } finally {
-    release();
+    shots.release();
   }
 }
 
@@ -414,6 +417,15 @@ async function capture(url: string): Promise<ScreenshotResult> {
   } finally {
     await withDeadline(page.close(), CLOSE_DEADLINE_MS, "close page").catch(() => undefined);
   }
+}
+
+/**
+ * `screenshot` for a caller that stops waiting after `ms` (the manual "Capture page" route). When the time is up the capture is
+ * dropped if it is still queued for a slot, so it cannot run later with nobody listening. Rejects with a DeadlineError.
+ */
+export function captureWithin(url: string, ms: number): Promise<ScreenshotResult> {
+  const giveUp = new AbortController();
+  return withDeadline(screenshot(url, { signal: giveUp.signal }), ms, "capture", { onTimeout: () => giveUp.abort() });
 }
 
 /** Plain-language reason a capture didn't save, for the "Capture page" option. */

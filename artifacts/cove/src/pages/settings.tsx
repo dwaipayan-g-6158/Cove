@@ -346,7 +346,7 @@ function AiSection({ s }: { s: Settings }) {
           <Icon icon="lucide:key-round" className="h-5 w-5 text-kelp" />
           <div className="flex-1 text-sm"><div className="font-medium">Claude key connected</div><div className="font-mono text-xs text-muted-foreground">•••• {s.ai.keyHint}{s.ai.chatModel ? ` · ${s.ai.chatModel}` : ""}</div></div>
           <Button variant="outline" size="sm" onClick={() => test.mutate(undefined, { onSuccess: (r) => (r.ok ? toast.success(r.message) : toast.error(r.message)), onError: (e) => toast.error(errMessage(e)) })} disabled={test.isPending} data-testid="button-test-ai"><Icon icon={test.isPending ? "lucide:loader-circle" : "lucide:plug-zap"} className={test.isPending ? "animate-spin" : ""} />Test</Button>
-          <Button variant="ghost" size="sm" className="text-destructive" onClick={() => delK.mutate(undefined, { onSuccess: (ai) => { patchAi(ai); toast.success("Key removed"); } })} data-testid="button-remove-ai">Remove</Button>
+          <Button variant="ghost" size="sm" className="text-destructive" onClick={() => delK.mutate(undefined, { onSuccess: (ai) => { patchAi(ai); toast.success("Key removed"); }, onError: (e) => toast.error(errMessage(e)) })} data-testid="button-remove-ai">Remove</Button>
         </div>
       ) : null}
       <div className="space-y-3">
@@ -438,7 +438,7 @@ function TokensSection() {
           ))}
         </div>
       )}
-      <Confirm open={rev !== null} onOpenChange={(o) => !o && setRev(null)} title="Revoke this token?" body="Anything using it will stop syncing." confirmLabel="Revoke" onConfirm={() => rev && revoke.mutate({ id: rev }, { onSuccess: () => { toast.success("Token revoked"); qc.invalidateQueries({ queryKey: getListApiTokensQueryKey() }); } })} />
+      <Confirm open={rev !== null} onOpenChange={(o) => !o && setRev(null)} title="Revoke this token?" body="Anything using it will stop syncing." confirmLabel="Revoke" onConfirm={() => rev && revoke.mutate({ id: rev }, { onSuccess: () => { toast.success("Token revoked"); qc.invalidateQueries({ queryKey: getListApiTokensQueryKey() }); }, onError: (e) => toast.error(errMessage(e)) })} />
     </Section>
   );
 }
