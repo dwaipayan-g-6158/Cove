@@ -5,14 +5,17 @@ import {
   dials as dialsRepo,
   groupsBasic,
   users as usersRepo,
+  workspaces as workspacesRepo,
   T,
   type User,
 } from "@workspace/datastore";
 import { serializeCollections, serializeDials, serializeGroups } from "../lib/library";
+import { serializeWorkspace } from "../lib/workspaces";
 import { isActivated, requireSuperadmin } from "../middlewares/auth";
 
 // Hidden superadmin area. Non-superadmins always get a plain 404.
-// View-only, and every request is written to the audit log.
+// View-only. Browsing the people list, and viewing the audit log itself, are recorded; opening a
+// person's library or the flat list of every user's bookmarks is not (2026-12-16, owner's call).
 // These are the only cross-user reads in the app (no user_key filter), by design.
 const router: IRouter = Router();
 router.use("/vault", requireSuperadmin);
@@ -97,30 +100,50 @@ router.get("/vault/users/:id", async (req, res) => {
     res.status(404).json({ error: "User not found" });
     return;
   }
-  await audit(req, "view_library", target);
-  const groups = await groupsBasic.listForUser(st, targetId);
-  const dials = (await dialsRepo.listForUser(st, targetId)).sort(
-    (a, b) => String(a.groupId ?? "").localeCompare(String(b.groupId ?? "")) || a.position - b.position,
-  );
-  const collections = await collectionsRepo.list(st, targetId);
-  const [summary] = (await vaultUsers()).filter((u) => u.id === targetId);
+  // These reads don't depend on each other, so they run side by side.
+  // workspacesRepo.list is a plain read: listWorkspaceRows would create a "Personal" workspace and re-parent groups, which a view-only route must not do.
+  const [groups, dialRows, collections, workspaceRows] = await Promise.all([
+    groupsBasic.listForUser(st, targetId),
+    dialsRepo.listForUser(st, targetId),
+    collectionsRepo.list(st, targetId),
+    workspacesRepo.list(st, targetId),
+  ]);
+  const dials = dialRows.sort((a, b) => String(a.groupId ?? "").localeCompare(String(b.groupId ?? "")) || a.position - b.position);
+  const groupsPerWorkspace = new Map<string, number>();
+  for (const g of groups) if (g.workspaceId) groupsPerWorkspace.set(g.workspaceId, (groupsPerWorkspace.get(g.workspaceId) ?? 0) + 1);
+  const [serializedGroups, serializedDials, serializedCollections] = await Promise.all([
+    serializeGroups(groups),
+    serializeDials(dials),
+    serializeCollections(collections),
+  ]);
   res.json({
-    user: summary,
-    groups: await serializeGroups(groups),
-    dials: await serializeDials(dials),
-    collections: await serializeCollections(collections),
+    // Same shape as a row of GET /vault/users, counted from the rows just read (no scan of every user's data).
+    user: {
+      id: target.id,
+      email: target.email,
+      name: target.name,
+      activated: isActivated(target),
+      dialCount: dials.length,
+      groupCount: groups.length,
+      collectionCount: collections.length,
+      createdAt: target.createdAt,
+      lastSeenAt: target.lastSeenAt,
+    },
+    workspaces: workspaceRows.map((w) => serializeWorkspace(w, groupsPerWorkspace.get(w.id) ?? 0)),
+    groups: serializedGroups,
+    dials: serializedDials,
+    collections: serializedCollections,
   });
 });
 
-// Every user's bookmarks in one list. Read-only; the view itself is audit-logged.
-router.get("/vault/bookmarks", async (req, res) => {
+// Every user's bookmarks in one list, read-only.
+router.get("/vault/bookmarks", async (_req, res) => {
   const st = currentStore();
   const [dialRows, groupRows, userRows] = await Promise.all([
     st.select(T.dials, ALL),
     st.select(T.groups, ALL),
     st.select(T.users, ALL),
   ]);
-  await audit(req, "view_all_bookmarks", null, `${dialRows.length} bookmarks`);
   const groupNames = new Map(groupRows.map((g) => [String(g.id), String(g.group_name ?? "")]));
   const owners = new Map(
     userRows.map((u) => [String(u.user_key), { email: String(u.email ?? ""), name: u.display_name ? String(u.display_name) : null }]),

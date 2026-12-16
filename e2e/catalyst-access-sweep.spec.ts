@@ -199,7 +199,7 @@ test.describe("vault", () => {
     try {
       const p = await sa.newPage();
       const uid = ((await (await sa.request.get("/api/vault/users")).json()) as Array<{ id: string }>)[0]?.id;
-      for (const route of ["/vault", "/vault/bookmarks", "/vault/audit", "/vault/users/" + uid]) {
+      for (const route of ["/vault", "/vault/bookmarks", "/vault/bookmarks/everyone", "/vault/bookmarks/" + uid, "/vault/audit", "/vault/users/" + uid]) {
         await p.goto(route);
         await p.waitForLoadState("domcontentloaded");
         await p.waitForTimeout(2000);
@@ -215,7 +215,7 @@ test.describe("vault", () => {
 
       const q = await us.newPage();
       const finals: Record<string, string> = {};
-      for (const route of ["/vault", "/vault/bookmarks", "/vault/audit", "/vault/users/" + uid]) {
+      for (const route of ["/vault", "/vault/bookmarks", "/vault/bookmarks/everyone", "/vault/bookmarks/" + uid, "/vault/audit", "/vault/users/" + uid]) {
         await q.goto(route);
         await q.waitForLoadState("domcontentloaded");
         await q.waitForTimeout(2500);
@@ -500,7 +500,7 @@ test.describe("welcome and not-found", () => {
 
 // ---------------------------------------------------------------------------------------------- mobile
 const MOBILE_ROUTES = ["/home", "/inbox", "/library", "/collections", "/rediscover", "/health", "/assistant", "/import", "/restore", "/settings"];
-const SA_ONLY = ["/vault", "/vault/bookmarks", "/vault/audit"];
+const SA_ONLY = ["/vault", "/vault/bookmarks", "/vault/bookmarks/everyone", "/vault/audit"];
 
 async function overflowReport(p: import("@playwright/test").Page) {
   return p.evaluate(() => {
@@ -541,7 +541,8 @@ test.describe("mobile 390x844", () => {
       p.on("pageerror", (e) => errs.push("pageerror " + e.message.slice(0, 120)));
       const report: Record<string, unknown> = {};
       const fails: string[] = [];
-      for (const route of who === "superadmin" ? [...MOBILE_ROUTES, ...SA_ONLY] : MOBILE_ROUTES) {
+      const saUid = who === "superadmin" ? ((await (await ctx.request.get("/api/vault/users")).json()) as Array<{ id: string }>)[0]?.id : undefined;
+      for (const route of who === "superadmin" ? [...MOBILE_ROUTES, ...SA_ONLY, ...(saUid ? ["/vault/bookmarks/" + saUid] : [])] : MOBILE_ROUTES) {
         await p.goto(route);
         await p.waitForLoadState("domcontentloaded");
         await p.waitForLoadState("networkidle", { timeout: 12_000 }).catch(() => undefined);

@@ -3051,6 +3051,7 @@ export const GetVaultUserLibraryParams = zod.object({
   "id": zod.coerce.string()
 })
 
+export const getVaultUserLibraryResponseWorkspacesItemIdRegExp = new RegExp('^[0-9]{1,20}$');
 export const getVaultUserLibraryResponseGroupsItemIdRegExp = new RegExp('^[0-9]{1,20}$');
 export const getVaultUserLibraryResponseDialsItemIdRegExp = new RegExp('^[0-9]{1,20}$');
 export const getVaultUserLibraryResponseDialsItemSiteColorRegExp = new RegExp('^#[0-9a-f]{6}$');
@@ -3071,6 +3072,21 @@ export const GetVaultUserLibraryResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "lastSeenAt": zod.coerce.date().nullable()
 }),
+  "workspaces": zod.array(zod.object({
+  "id": zod.string().regex(getVaultUserLibraryResponseWorkspacesItemIdRegExp),
+  "name": zod.string(),
+  "icon": zod.string().nullable(),
+  "color": zod.string().nullable(),
+  "themeId": zod.string().nullable().describe('Theme used while this workspace is active; null follows the main theme'),
+  "position": zod.int(),
+  "backgroundLight": zod.string().nullable().describe('Wallpaper for light mode (overrides the global one)'),
+  "backgroundDark": zod.string().nullable(),
+  "autoStart": zod.string().nullable().describe('HH:MM; switch to this workspace automatically from this time'),
+  "autoEnd": zod.string().nullable(),
+  "autoDays": zod.array(zod.int()).describe('Weekdays (0 = Sunday) for the automatic switch'),
+  "groupCount": zod.int(),
+  "createdAt": zod.coerce.date()
+})),
   "groups": zod.array(zod.object({
   "id": zod.string().regex(getVaultUserLibraryResponseGroupsItemIdRegExp),
   "workspaceId": zod.string().nullable(),

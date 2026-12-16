@@ -80,7 +80,7 @@ function ProtectedApp() {
                     <Route path="/import" component={ImportPage} />
                     <Route path="/settings" component={SettingsPage} />
                     <Route path="/vault"><SuperOnly><VaultPage /></SuperOnly></Route>
-                    <Route path="/vault/bookmarks"><SuperOnly><VaultBookmarksPage /></SuperOnly></Route>
+                    <Route path="/vault/bookmarks/:sel?"><SuperOnly><VaultBookmarksPage /></SuperOnly></Route>
                     <Route path="/vault/audit"><SuperOnly><VaultAuditPage /></SuperOnly></Route>
                     <Route path="/vault/users/:id"><SuperOnly><VaultUserPage /></SuperOnly></Route>
                     <Route component={NotFound} />
