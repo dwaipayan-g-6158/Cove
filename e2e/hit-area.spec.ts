@@ -55,12 +55,12 @@ test("the bigger tap area does not make the Add links list scroll", async ({ pag
     await page.getByTestId("button-add-to-collection").click();
     await page.getByTestId("input-add-links-search").fill("zz-hit-area-add-links");
     await expect(page.getByTestId(`check-add-${dial.id}`)).toBeVisible();
-    const overflow = await page.evaluate((id) => {
-      let el = document.querySelector(`[data-testid="check-add-${id}"]`)!.parentElement;
+    // The list re-renders while the search settles, so read it until it holds still (-1: the row is not there at this instant).
+    await expect.poll(() => page.evaluate((id) => {
+      let el = document.querySelector(`[data-testid="check-add-${id}"]`)?.parentElement ?? null;
       while (el && getComputedStyle(el).overflowY !== "auto") el = el.parentElement;
       return el ? el.scrollHeight - el.clientHeight : -1;
-    }, dial.id);
-    expect(overflow, "the list gained a scrollbar").toBe(0);
+    }, dial.id), { message: "the list gained a scrollbar" }).toBe(0);
   } finally {
     await page.request.delete(`/api/collections/${collection.id}`);
     await page.request.delete(`/api/dials/${dial.id}`);
