@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import router from "./routes";
 import { logger } from "./lib/logger";
+import { isSpaRoute } from "./lib/spa-routes";
 
 const app: Express = express();
 app.disable("x-powered-by");
@@ -56,7 +57,8 @@ if (fs.existsSync(path.join(publicDir, "index.html"))) {
     // Gateway-owned and API paths never get the SPA shell.
     if (req.path.startsWith("/api/") || req.path.startsWith("/__catalyst/") || req.path.startsWith("/accounts/")) return next();
     res.setHeader("Cache-Control", "no-cache");
-    res.sendFile(path.join(publicDir, "index.html"));
+    // A path the app has no page for still gets the shell, so the app draws its own "not found" page, but the status says so.
+    res.status(isSpaRoute(req.path) ? 200 : 404).sendFile(path.join(publicDir, "index.html"));
   });
 }
 
