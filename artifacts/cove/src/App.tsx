@@ -1,4 +1,4 @@
-import { type ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AuthShow, CatalystSignIn, SessionBridge } from "@/lib/auth";
 import { CatalystBounceRoute } from "@/components/catalyst-bounce";
@@ -13,17 +13,11 @@ import { AppearanceProvider } from "@/lib/appearance";
 import RecoverPage from "@/pages/recover";
 import NotFound from "@/pages/not-found";
 import HomePage from "@/pages/home";
-import LibraryPage from "@/pages/library";
-import InboxPage from "@/pages/inbox";
-import { CollectionsPage, CollectionDetailPage } from "@/pages/collections";
-import RediscoverPage from "@/pages/rediscover";
-import HealthPage from "@/pages/health";
-import AssistantPage from "@/pages/assistant";
-import RestorePage from "@/pages/restore";
-import ImportPage from "@/pages/import";
-import SettingsPage from "@/pages/settings";
 import SpotlightPage from "@/pages/spotlight-page";
-import { VaultPage, VaultUserPage, VaultAuditPage, VaultBookmarksPage } from "@/pages/vault";
+import {
+  LibraryPage, InboxPage, CollectionsPage, CollectionDetailPage, RediscoverPage, HealthPage, AssistantPage, RestorePage, ImportPage, SettingsPage,
+  VaultPage, VaultUserPage, VaultAuditPage, VaultBookmarksPage,
+} from "@/lib/lazy-pages";
 import { LandingPage, WelcomePage, SharedGroupPage, AuthFrame } from "@/pages/public";
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } });
@@ -38,9 +32,15 @@ function Splash() {
   return <div className="flex min-h-[100dvh] items-center justify-center"><CoveMark size={44} className="animate-pulse" /></div>;
 }
 
+/** Content-area loading state while a page's script arrives. Not Splash: that fills the viewport and would make the content area scroll. */
+function PageFallback() {
+  return <div className="flex min-h-[50vh] items-center justify-center"><CoveMark size={44} className="animate-pulse" /></div>;
+}
+
+/** A lazy page that is still loading shows the fallback; one whose script fails to load reaches the error boundary. */
 function RoutedErrorBoundary({ children }: { children: ReactNode }) {
   const [location] = useLocation();
-  return <ErrorBoundary resetKey={location}>{children}</ErrorBoundary>;
+  return <ErrorBoundary resetKey={location}><Suspense fallback={<PageFallback />}>{children}</Suspense></ErrorBoundary>;
 }
 
 function SuperOnly({ children }: { children: ReactNode }) {
