@@ -51,6 +51,8 @@ test("Health and Assistant render on client-side navigation (no blank page)", as
     await expect(page).toHaveURL(new RegExp(`/${name}$`));
     // The sheet closes with a slide-out animation; its links stay "visible" until it's gone.
     if (isMobile) await expect(page.getByRole("dialog")).toHaveCount(0);
+    // The page's script has arrived: the loading state is gone, so what the opacity check reads below is the page.
+    await expect(page.getByTestId("page-fallback"), "the page never finished loading").toHaveCount(0);
     await expect
       .poll(() => page.evaluate(() => getComputedStyle(document.querySelector("main > div")!).opacity), { timeout: 3_000 })
       .toBe("1");

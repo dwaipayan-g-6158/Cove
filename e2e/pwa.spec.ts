@@ -89,7 +89,7 @@ test.describe("PWA", () => {
   });
 
   // The app requests every page's script once it is idle, and the worker caches what passes through it: a page never opened online still opens offline.
-  test("production build: every script and stylesheet is cached, so a page never opened online opens offline", async ({ page, context, browserName }) => {
+  test("production build: every script and stylesheet is cached, and a page's script loads from the cache offline", async ({ page, context, browserName }) => {
     test.skip(browserName !== "chromium", "Chromium-only");
     test.skip(!process.env.COVE_PWA_PROD, "set COVE_PWA_PROD=1 and point COVE_URL at `vite preview`");
     const dist = process.env.COVE_DIST ?? path.resolve("artifacts/cove/dist/public/assets");
@@ -110,12 +110,14 @@ test.describe("PWA", () => {
 
     await context.setOffline(true);
     try {
-      // The page chunk comes from the worker's cache, not the network.
+      // A fresh page has not run the app, so the Settings script is not in memory: it can only come from the worker's cache.
+      const offline = await context.newPage();
+      await offline.goto("/");
+      await expect(offline.locator("#root > *").first()).toBeAttached({ timeout: 10_000 });
       const settings = built.find((f) => f.startsWith("settings-"));
       expect(settings, "the build has a Settings chunk").toBeTruthy();
-      await expect(page.evaluate((f) => import(/* @vite-ignore */ "/assets/" + f).then(() => "loaded"), settings!)).resolves.toBe("loaded");
-      await page.goto("/settings");
-      await expect(page.locator("#root > *").first()).toBeAttached({ timeout: 10_000 });
+      await expect(offline.evaluate((f) => import(/* @vite-ignore */ "/assets/" + f).then(() => "loaded"), settings!)).resolves.toBe("loaded");
+      await offline.close();
     } finally {
       await context.setOffline(false);
     }
@@ -138,6 +140,50 @@ test.describe("PWA", () => {
       await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible({ timeout: 15_000 });
       expect(asked, "the script was asked for again after the reload").toBeGreaterThan(1);
     });
+
+    // A failed page stays failed in React, so "Try again" has to reload the tab. A reload was just tried here, so none is made on its own.
+    test("production build: Try again loads the page once its script is back", async ({ page, browserName }) => {
+      test.skip(browserName !== "chromium", "Chromium-only");
+      test.skip(!process.env.COVE_PWA_PROD, "set COVE_PWA_PROD=1 and point COVE_URL at `vite preview`");
+      await page.addInitScript(() => {
+        (window as unknown as { requestIdleCallback: () => number }).requestIdleCallback = () => 0;
+        sessionStorage.setItem("cove:chunk-reload", String(Date.now())); // the key lib/chunk-recovery.ts remembers its last reload under
+      });
+      let scriptBack = false;
+      await page.route("**/assets/settings-*.js", (route) => (scriptBack ? route.continue() : route.abort()));
+      await page.goto("/home");
+      await expect(page.getByTestId("link-nav-home")).toBeVisible();
+      await page.evaluate(() => history.pushState(null, "", "/settings"));
+      const tryAgain = page.getByRole("button", { name: "Try again" });
+      await expect(tryAgain).toBeVisible();
+      scriptBack = true;
+      await tryAgain.click();
+      await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+    });
+  });
+
+  // Opening a page whose script was already fetched (the idle prefetch) must not flash the loading state: React would keep it up for ~300 ms.
+  test("production build: a prefetched page opens without the loading state", async ({ page, browserName }) => {
+    test.skip(browserName !== "chromium", "Chromium-only");
+    test.skip(!process.env.COVE_PWA_PROD, "set COVE_PWA_PROD=1 and point COVE_URL at `vite preview`");
+    await page.goto("/home");
+    await expect(page.getByTestId("link-nav-home")).toBeVisible();
+    const fetched = () => page.evaluate(() => performance.getEntriesByType("resource").some((r) => /\/assets\/settings-[^/]*\.js/.test(r.name) && (r as PerformanceResourceTiming).responseEnd > 0));
+    await expect.poll(fetched, { timeout: 20_000, message: "the idle prefetch fetched the Settings script" }).toBe(true);
+    // Let the module run and be remembered.
+    await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(0)))));
+    await page.evaluate(() => {
+      const w = window as unknown as { __fallbacks: number };
+      w.__fallbacks = 0;
+      new MutationObserver((records) => {
+        for (const rec of records) for (const n of rec.addedNodes) {
+          if (n instanceof Element && (n.matches('[data-testid="page-fallback"]') || n.querySelector('[data-testid="page-fallback"]'))) w.__fallbacks++;
+        }
+      }).observe(document.body, { childList: true, subtree: true });
+      history.pushState(null, "", "/settings");
+    });
+    await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
+    expect(await page.evaluate(() => (window as unknown as { __fallbacks: number }).__fallbacks), "the loading state showed").toBe(0);
   });
 
   test("a new service worker shows an update prompt and reloads onto it", async ({ page, context, browserName }) => {

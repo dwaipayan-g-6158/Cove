@@ -4,7 +4,8 @@ import { AuthShow, CatalystSignIn, SessionBridge } from "@/lib/auth";
 import { CatalystBounceRoute } from "@/components/catalyst-bounce";
 import { Route, Switch, Redirect, useLocation, Router as WouterRouter } from "wouter";
 import { useGetMe, getGetMeQueryKey } from "@workspace/api-client-react";
-import { ErrorBoundary } from "@/components/error-boundary";
+import { DefaultFallback, ErrorBoundary, type ErrorFallbackProps } from "@/components/error-boundary";
+import { ChunkLoadError } from "@/lib/chunk-recovery";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AppShell } from "@/components/shell";
@@ -35,7 +36,7 @@ function Splash() {
 
 /** Content-area loading state while a page's script arrives. Not Splash: that fills the viewport and would make the content area scroll. */
 function PageFallback() {
-  return <div className="flex min-h-[50vh] items-center justify-center"><CoveMark size={44} className="animate-pulse" /></div>;
+  return <div data-testid="page-fallback" className="flex min-h-[50vh] items-center justify-center"><CoveMark size={44} className="animate-pulse" /></div>;
 }
 
 /** Once the app has drawn and the browser is idle, fetch every page's script, so the service worker has them for offline. Signed-in app only. */
@@ -44,10 +45,15 @@ function PrefetchPages() {
   return null;
 }
 
+/** A page whose script failed to load stays failed (React keeps the rejection), so "Try again" for it reloads the tab. */
+function PageError({ error, resetError }: ErrorFallbackProps) {
+  return <DefaultFallback error={error} resetError={error instanceof ChunkLoadError ? () => window.location.reload() : resetError} />;
+}
+
 /** A lazy page that is still loading shows the fallback; one whose script fails to load reaches the error boundary. */
 function RoutedErrorBoundary({ children }: { children: ReactNode }) {
   const [location] = useLocation();
-  return <ErrorBoundary resetKey={location}><Suspense fallback={<PageFallback />}>{children}</Suspense></ErrorBoundary>;
+  return <ErrorBoundary resetKey={location} FallbackComponent={PageError}><Suspense fallback={<PageFallback />}>{children}</Suspense></ErrorBoundary>;
 }
 
 function SuperOnly({ children }: { children: ReactNode }) {

@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { recoverChunkLoad, reloadOnce } from "./chunk-recovery";
+import { ChunkLoadError, recoverChunkLoad, reloadOnce } from "./chunk-recovery";
 
 const store = () => {
   const m = new Map<string, string>();
@@ -21,6 +21,18 @@ describe("reloadOnce", () => {
     t += 2_000;
     assert.equal(reloadOnce(win, s, () => t), true);
     assert.equal(reloads, 2);
+  });
+
+  it("does not reload while the browser is offline, and that does not use up the minute", () => {
+    let reloads = 0;
+    const win = { location: { reload: () => { reloads++; } } };
+    const s = store();
+    let online = false;
+    assert.equal(reloadOnce(win, s, () => 1_000_000, () => online), false);
+    assert.equal(reloads, 0);
+    online = true;
+    assert.equal(reloadOnce(win, s, () => 1_000_001, () => online), true);
+    assert.equal(reloads, 1);
   });
 
   it("does not reload when it cannot remember that it did (blocked storage), so it cannot loop", () => {
@@ -48,8 +60,8 @@ describe("recoverChunkLoad", () => {
     assert.equal(reloads, 1);
   });
 
-  it("fails with the original error when a reload was already tried", async () => {
+  it("fails with a ChunkLoadError that carries the original error when a reload was already tried", async () => {
     const err = new Error("gone");
-    await assert.rejects(recoverChunkLoad(() => Promise.reject(err), () => false)(), (e) => e === err);
+    await assert.rejects(recoverChunkLoad(() => Promise.reject(err), () => false)(), (e) => e instanceof ChunkLoadError && e.cause === err);
   });
 });
