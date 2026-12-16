@@ -168,8 +168,22 @@ const CLOSE_DEADLINE_MS = 3_000;
 const PROTOCOL_TIMEOUT_MS = 15_000;
 export const CAPTURE_DEADLINE_MS = 18_000;
 
-function closeBrowser(b: Browser): void {
-  void (process.env.BROWSER_WS_ENDPOINT?.trim() ? b.disconnect() : b.close()).catch(() => undefined);
+/**
+ * Let go of a browser. A remote one (SmartBrowz) is only disconnected from, and that leaves its pages open on the far side, so the
+ * pages we know of are closed first, each within the close deadline. Best effort: a wedged connection must not hold anything up.
+ */
+export async function closeBrowser(b: Browser): Promise<void> {
+  try {
+    if (!process.env.BROWSER_WS_ENDPOINT?.trim()) {
+      await b.close();
+      return;
+    }
+    const pages = await withDeadline(b.pages(), CLOSE_DEADLINE_MS, "list pages").catch(() => []);
+    await Promise.allSettled(pages.map((p) => withDeadline(p.close(), CLOSE_DEADLINE_MS, "close page")));
+    await b.disconnect();
+  } catch {
+    /* already gone */
+  }
 }
 
 /** Forget a wedged browser so the next capture connects afresh. Only `b` itself: a newer connection another capture opened since is left alone. */
