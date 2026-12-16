@@ -33,7 +33,7 @@ describe("locked groups", () => {
 
 describe("isOfflineQuery", () => {
   it("keeps the user's own data", () => {
-    for (const key of [["/api/me"], ["/api/dials", { q: "x" }], ["/api/dials/abc"], ["/api/groups"], ["/api/collections/suggestions"], ["/api/library/summary"], ["/api/settings"]]) {
+    for (const key of [["/api/me"], ["/api/dials", { groupId: "g1", sort: "manual", limit: 500 }], ["/api/dials", { q: "" }], ["/api/dials/duplicates"], ["/api/groups"], ["/api/collections/suggestions"], ["/api/library/summary"], ["/api/settings"]]) {
       assert.equal(isOfflineQuery(key), true, JSON.stringify(key));
     }
   });
@@ -41,6 +41,15 @@ describe("isOfflineQuery", () => {
     for (const key of [["/api/vault/overview"], ["/api/vault/users/1"], ["/api/tokens"], ["/api/ai/conversations"], ["/api/search/history"], ["/api/search/index"], ["/api/export"], ["/api/dialsX"], ["/api/mebibyte"], [], [42]]) {
       assert.equal(isOfflineQuery(key), false, JSON.stringify(key));
     }
+  });
+});
+
+describe("isOfflineQuery, what is not kept", () => {
+  it("leaves out one link's own record: it is the edit drawer's data, it can hold a locked group's link under a key with no token, and it outlives the link", () => {
+    for (const key of [["/api/dials/abc"], ["/api/dials/10000000000000169"]]) assert.equal(isOfflineQuery(key), false, JSON.stringify(key));
+  });
+  it("leaves out what was typed into a search box: it is search history", () => {
+    assert.equal(isOfflineQuery(["/api/dials", { q: "bank statement" }]), false);
   });
 });
 
@@ -106,6 +115,32 @@ describe("saveSnapshot keeps what earlier sessions saved", () => {
     assert.ok(!keysOf(store)?.includes('["/api/dials"]'));
   });
 
+  it("drops the links of a group that is locked now, even ones an earlier session saved while it was not", async () => {
+    const store = memoryStore();
+    await saved((set) => { set(["/api/dials", { groupId: "g1" }], [{ id: "was-open" }]); set(["/api/groups"], [{ id: "g1", isLocked: false }]); }, store, 1000);
+    await saved((set) => set(["/api/groups"], [{ id: "g1", isLocked: true }]), store, 2000);
+    assert.doesNotMatch(JSON.stringify(store.value), /was-open/);
+    assert.match(JSON.stringify(store.value), /isLocked/, "the groups themselves are still kept");
+  });
+
+  it("keeps the links of a group that is not locked", async () => {
+    const store = memoryStore();
+    await saved((set) => { set(["/api/dials", { groupId: "g1" }], [{ id: "open-link" }]); set(["/api/groups"], [{ id: "g1", isLocked: false }]); }, store, 1000);
+    await saved((set) => set(["/api/groups"], [{ id: "g1", isLocked: false }]), store, 2000);
+    assert.match(JSON.stringify(store.value), /open-link/);
+  });
+
+  it("saves nothing while who you are is in error: a 401 has just ended the session, and its wipe must stay", async () => {
+    const store = memoryStore();
+    const qc = new QueryClient();
+    qc.setQueryData(["/api/me"], me);
+    qc.setQueryData(["/api/dials"], [{ id: "1" }]);
+    await qc.fetchQuery({ queryKey: ["/api/me"], queryFn: () => Promise.reject(new Error("HTTP 401")), retry: false, staleTime: 0 }).catch(() => undefined);
+    assert.equal(qc.getQueryState(["/api/me"])?.status, "error");
+    assert.equal(await saveSnapshot(qc, store, () => 5), false);
+    assert.equal(store.value, undefined);
+  });
+
   it("restores only the entries that are still inside the limit", async () => {
     const store = memoryStore();
     await saved((set) => set(["/api/dials"], [{ id: "1" }]), store, 1000);
@@ -133,6 +168,46 @@ describe("stopping", () => {
     release();
     await wait(30);
     assert.equal(store.sets, 0, "the save that was under way wrote after it was stopped");
+  });
+});
+
+describe("a copy belongs to one person", () => {
+  async function copyOf(email: string) {
+    const store = memoryStore();
+    const qc = new QueryClient();
+    qc.setQueryData(["/api/me"], { ...me, email });
+    qc.setQueryData(["/api/dials"], [{ id: "link-of-" + email }]);
+    await saveSnapshot(qc, store, () => 1000);
+    return store;
+  }
+
+  it("is not restored into a client that already knows it is somebody else, and is deleted", async () => {
+    const store = await copyOf("a@acme.test");
+    const qc = new QueryClient();
+    qc.setQueryData(["/api/me"], { ...me, email: "c@acme.test" });
+    assert.equal(await restoreSnapshot(qc, store, () => 2000), false);
+    assert.equal(qc.getQueryData(["/api/dials"]), undefined);
+    assert.equal(store.value, undefined);
+  });
+
+  it("is not saved under the next person's name: what it put in the client is reset, and the copy is deleted", async () => {
+    const store = await copyOf("a@acme.test");
+    const qc = new QueryClient();
+    assert.equal(await restoreSnapshot(qc, store, () => 2000), true);
+    assert.ok(qc.getQueryData(["/api/dials"]), "restored for the first person");
+    qc.setQueryData(["/api/me"], { ...me, email: "c@acme.test" }); // a different person's session answered
+    assert.equal(await saveSnapshot(qc, store, () => 3000), false);
+    assert.equal(qc.getQueryData(["/api/dials"]), undefined);
+    assert.equal(store.value, undefined);
+  });
+
+  it("is saved as usual when the same person is back", async () => {
+    const store = await copyOf("a@acme.test");
+    const qc = new QueryClient();
+    await restoreSnapshot(qc, store, () => 2000);
+    qc.setQueryData(["/api/me"], { ...me, email: "a@acme.test" });
+    assert.equal(await saveSnapshot(qc, store, () => 3000), true);
+    assert.match(JSON.stringify(store.value), /link-of-a@acme.test/);
   });
 });
 

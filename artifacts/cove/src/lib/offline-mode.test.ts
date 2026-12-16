@@ -29,6 +29,20 @@ function setup(opts: { probes?: boolean[]; snapshot?: Snapshot } = {}) {
 const netErr = () => new TypeError("Failed to fetch");
 const httpErr = (status: number) => Object.assign(new Error("HTTP " + status), { status });
 
+describe("offline mode, set offline by the browser's own flag", () => {
+  it("is checked against the server on a timer too: a browser that says offline while the network works must not lock the app out", async () => {
+    const s = setup({ probes: [false, true] });
+    s.online.value = false; // prepareOffline: navigator.onLine was false at start, so no request is sent and none can fail
+    s.mode.probeSoon();
+    assert.equal(s.timers.length, 1);
+    await s.tick();
+    assert.equal(s.online.value, false, "the first check got no answer");
+    await s.tick();
+    assert.equal(s.online.value, true, "the second one did");
+    assert.equal(s.timers.length, 0, "and it stops there");
+  });
+});
+
 describe("offline mode", () => {
   it("a network error marks the client offline and restores the snapshot once, however many queries fail", async () => {
     const s = setup();

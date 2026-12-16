@@ -30,6 +30,7 @@ let stopSaving = startPersisting(queryClient, idbSnapshotStore);
 export async function prepareOffline(maxWaitMs = 2000): Promise<void> {
   if (navigator.onLine !== false) return;
   onlineManager.setOnline(false); // TanStack assumes it is online until an event says otherwise
+  offlineMode.probeSoon(); // no request will fail to start this: the flag may be wrong, so ask the server
   await Promise.race([offlineMode.restore(), new Promise((resolve) => setTimeout(resolve, maxWaitMs))]);
 }
 

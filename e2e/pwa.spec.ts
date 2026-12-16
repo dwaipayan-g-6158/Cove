@@ -291,12 +291,15 @@ test.describe("PWA", () => {
       await offline.getByTestId("button-add-dial").click();
       await offline.getByTestId("input-dial-url").fill(written);
       await offline.getByTestId("button-save-dial").click();
-      await expect(offline.getByText(/you're offline/i).first()).toBeVisible();
+      // The refusal itself (a toast), not the banner, which is already on screen and says "offline" too.
+      await expect(offline.getByText("You're offline. Changes can't be saved until you're back online.", { exact: true })).toBeVisible();
 
       await context.setOffline(false);
       await expect(offline.getByTestId("offline-banner")).toBeHidden({ timeout: 15_000 });
       await offline.waitForTimeout(1500);
-      expect(JSON.stringify(await (await page.request.get("/api/dials")).json()), "a change made offline was queued and sent later").not.toContain(written);
+      // By the link's own domain (an equality filter), so a long list cannot push it out of view.
+      const sent = await (await page.request.get("/api/dials?domain=" + encodeURIComponent(written))).json();
+      expect(sent.total, "a change made offline was queued and sent later").toBe(0);
     });
 
     test("production build: online but the server cannot be reached: the same, and it recovers by itself", async ({ page, context, browserName }) => {
@@ -312,6 +315,17 @@ test.describe("PWA", () => {
       await expect(flaky.getByText(title).first()).toBeVisible();
     });
 
+    test("production build: a browser that wrongly says it is offline still reaches the server, and the app comes back by itself", async ({ page, browserName }) => {
+      test.skip(browserName !== "chromium", "Chromium-only");
+      await warm(page);
+      // The flag is read when the page starts; the network itself works.
+      await page.addInitScript(() => Object.defineProperty(navigator, "onLine", { get: () => false }));
+      await page.goto("/home");
+      await expect(page.getByTestId("offline-banner")).toBeVisible();
+      await expect(page.getByTestId("offline-banner")).toBeHidden({ timeout: 20_000 }); // the first check is 5 s after start
+      await expect(page.getByTestId("button-add-dial")).toBeVisible();
+    });
+
     test("production build: when the server says the session is over, the saved copy is deleted", async ({ page, context, browserName }) => {
       test.skip(browserName !== "chromium", "Chromium-only");
       await warm(page);
@@ -319,6 +333,8 @@ test.describe("PWA", () => {
       await expired.route("**/api/me", (route) => route.fulfill({ status: 401, json: { error: "Not signed in" } }));
       await expired.goto("/library");
       await expect.poll(() => savedCopy(expired), { timeout: 15_000, message: "the saved copy after a 401" }).toBe("");
+      await expired.waitForTimeout(3000); // a save that was already waiting must not bring it back
+      expect(await savedCopy(expired), "the saved copy three seconds after the 401").toBe("");
     });
 
     test("production build: locking a group deletes what was saved about its links, and they are not saved again", async ({ page, browserName }) => {
@@ -339,7 +355,9 @@ test.describe("PWA", () => {
         return copy ? (JSON.parse(copy).state.queries as { queryKey: unknown[]; state: { data: unknown } }[]).filter((q) => JSON.stringify(q.state.data).includes(own)).map((q) => JSON.stringify(q.queryKey)) : [];
       };
       await expect.poll(holding, { timeout: 10_000, message: "saved queries holding the link after locking" }).toEqual([]);
+      await expect.poll(() => savedCopy(page), { timeout: 10_000, message: "saving starts again after the lock (an empty copy would pass the check above)" }).not.toBe("");
       await page.waitForTimeout(3000); // the saves that follow (they wait 1 s) must not bring the links back
+      expect(await savedCopy(page), "a copy still exists three seconds later").not.toBe("");
       expect(await holding(), "saved queries holding the link three seconds later").toEqual([]);
     });
 

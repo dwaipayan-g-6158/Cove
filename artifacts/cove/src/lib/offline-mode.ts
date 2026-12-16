@@ -47,6 +47,8 @@ export function createOfflineMode({ qc, store, online, probe, every = 5000, time
 
   return {
     restore,
+    /** Start checking the server. A failed request does this itself; the app calls it when the browser's own flag said offline before any request. */
+    probeSoon,
     restoreSettled: () => settled,
     subscribe(listener: () => void) {
       listeners.add(listener);
