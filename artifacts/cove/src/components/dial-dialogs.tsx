@@ -18,6 +18,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Confirm, Favicon, HealthBadge, Pill, Thumb } from "@/components/common";
 import { ago, errMessage, invalidateLibrary, useDebounced, useOpenDial, useRefreshPicture } from "@/lib/cove";
 import { hiddenBy } from "@/lib/hidden-sites";
+import { pendingPoller } from "@/lib/pending-poll";
+import { adoptServerChanges, formOf, type DialForm } from "@/lib/dial-form";
 import { useHiddenSites } from "@/lib/use-hidden-sites";
 import { deleteWithUndo } from "@/lib/undo";
 import { cn } from "@/lib/utils";
@@ -299,6 +301,10 @@ export function CollectionPickDialog({ ids, open, onOpenChange, onDone, remove }
   );
 }
 
+type Pending = { id: string; updatedAt: string; enrichmentStatus: string };
+const pendingState = (d: Pending) => (d.enrichmentStatus === "pending" || d.enrichmentStatus === "processing" ? `${d.id}:${d.updatedAt}:${d.enrichmentStatus}` : null);
+const pollOpenDial = pendingPoller<Pending>((d) => (d ? pendingState(d) : null));
+
 export function DialDrawer({ id, onOpenChange }: { id: string | null; onOpenChange: (o: boolean) => void }) {
   const qc = useQueryClient();
   const { data: dial, isLoading } = useGetDial(id ?? "", {
@@ -307,25 +313,37 @@ export function DialDrawer({ id, onOpenChange }: { id: string | null; onOpenChan
       queryKey: getGetDialQueryKey(id ?? ""),
       // A link still being fetched (a Refresh that outlasted the request) finishes in the background: keep reading it until it is done,
       // as Home's list does.
-      refetchInterval: (q) => (q.state.data?.enrichmentStatus === "pending" || q.state.data?.enrichmentStatus === "processing" ? 4000 : false),
+      // It stops when the link is deleted elsewhere (404), and after a few minutes on one unchanged pending state.
+      refetchInterval: pollOpenDial,
     },
   });
   const { data: groups } = useListGroups();
   const update = useUpdateDial();
   const refresh = useRefreshPicture();
   const openDial = useOpenDial();
-  const [form, setForm] = useState({ title: "", url: "", description: "", notes: "", tags: "", category: "", contentType: "", groupId: "none" });
+  const [form, setForm] = useState<DialForm>({ title: "", url: "", description: "", notes: "", tags: "", category: "", contentType: "", groupId: "none" });
   const initFor = useRef<string | null>(null);
+  // The form as it was last filled from the link: a field still equal to it is one the person has not touched.
+  const filledFrom = useRef<DialForm | null>(null);
 
   useEffect(() => {
-    if (dial && initFor.current !== dial.id) {
-      initFor.current = dial.id;
-      setForm({
-        title: dial.title, url: dial.url, description: dial.description ?? "", notes: dial.notes ?? "", tags: dial.tags.join(", "),
-        category: dial.category ?? "", contentType: dial.contentType ?? "", groupId: dial.groupId ? String(dial.groupId) : "none",
-      });
+    if (!id) {
+      initFor.current = null;
+      filledFrom.current = null;
+      return;
     }
-    if (!id) initFor.current = null;
+    if (!dial) return;
+    const next = formOf(dial);
+    if (initFor.current !== dial.id) {
+      initFor.current = dial.id;
+      filledFrom.current = next;
+      setForm(next);
+      return;
+    }
+    // The link changed while the drawer was open (a Refresh finished): untouched fields follow it, typed ones stay.
+    const was = filledFrom.current ?? next;
+    filledFrom.current = next;
+    setForm((f) => adoptServerChanges(f, was, next));
   }, [dial, id]);
 
   const save = () => {
@@ -340,7 +358,7 @@ export function DialDrawer({ id, onOpenChange }: { id: string | null; onOpenChan
         ...(form.groupId !== (dial.groupId ? String(dial.groupId) : "none") ? { groupId: form.groupId === "none" ? null : form.groupId } : {}),
       },
     }, {
-      onSuccess: (d) => { qc.setQueryData(getGetDialQueryKey(d.id), d); invalidateLibrary(qc); toast.success("Saved"); },
+      onSuccess: (d) => { filledFrom.current = formOf(d); qc.setQueryData(getGetDialQueryKey(d.id), d); invalidateLibrary(qc); toast.success("Saved"); },
       onError: (e) => toast.error(errMessage(e)),
     });
   };
