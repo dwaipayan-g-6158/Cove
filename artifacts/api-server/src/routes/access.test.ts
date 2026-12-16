@@ -14,10 +14,13 @@ Object.assign(process.env, {
   DEV_USER_EMAIL: "dev@localhost",
   SESSION_SECRET: "access-test-not-a-secret-0123456789",
   LOG_LEVEL: "silent",
+  // The Origin check compares against these when set; pin them so a developer's shell cannot change the result.
+  APP_HOST: "",
+  APP_ALT_HOSTS: "",
 });
 
 type Who = "A" | "B";
-type Ids = { tag: string; workspaceId: string; groupId: string; dialId: string; collectionId: string };
+type Ids = { tag: string; workspaceId: string; groupId: string; dialId: string; collectionId: string; restorePointId: string; conversationId: string };
 const USER: Record<Who, string> = { A: "dev-local-user", B: "user-b" };
 const TOKEN_B = "cove_" + "b".repeat(40);
 let server: Server;
@@ -33,7 +36,7 @@ async function call(as: Who, method: string, path: string, body?: unknown, heade
 }
 
 let seeded = 0;
-/** One workspace (plus a second so it can be deleted), a group in it, a dial in the group and a collection holding the dial. */
+/** One workspace (plus a second so it can be deleted), a group in it, a dial in the group, a collection holding the dial, a restore point and an AI conversation. */
 async function seed(who: Who): Promise<Ids> {
   const st = ds.sharedMemoryStore();
   const user = USER[who];
@@ -51,7 +54,12 @@ async function seed(who: Who): Promise<Ids> {
   });
   const c = await ds.collections.create(st, user, { name: `${tag} collection` });
   await ds.collections.addItems(st, user, c.id, [d.id]);
-  return { tag, workspaceId: ws.id, groupId: g.id, dialId: d.id, collectionId: c.id };
+  // Restore points and conversations are created through the API, as the owner, because their rows are built by the routes.
+  const rp = await call(who, "POST", "/restore-points", { name: `${tag} restore point` });
+  const conv = await call(who, "POST", "/ai/conversations", { title: `${tag} chat` });
+  assert.equal(rp.status, 201);
+  assert.equal(conv.status, 201);
+  return { tag, workspaceId: ws.id, groupId: g.id, dialId: d.id, collectionId: c.id, restorePointId: rp.body.id, conversationId: conv.body.id };
 }
 
 /** Everything of one user's seeded set that a request could change, read straight from the Data Store. */
@@ -64,6 +72,8 @@ async function snapshot(who: Who, ids: Ids): Promise<string> {
     workspaces: await ds.workspaces.list(st, user),
     collection: await ds.collections.owned(st, user, ids.collectionId),
     items: await ds.collections.items(st, user, { collectionIds: [ids.collectionId] }),
+    restorePoint: await st.first(ds.T.restorePoints, `ROWID = ${ds.id(ids.restorePointId)}`),
+    conversation: await st.first(ds.T.aiConversations, `ROWID = ${ds.id(ids.conversationId)}`),
   });
 }
 
@@ -112,6 +122,12 @@ const OPS: Array<{ name: string; owner: number; req: (v: Ids, mine: Ids) => Req 
   { name: "DELETE /collections/:id", owner: 204, req: (v) => ["DELETE", `/collections/${v.collectionId}`] },
   { name: "POST /collections/:id/items (add one of the caller's dials)", owner: 200, req: (v, mine) => ["POST", `/collections/${v.collectionId}/items`, { dialIds: [mine.dialId] }] },
   { name: "POST /collections/:id/items/remove", owner: 200, req: (v) => ["POST", `/collections/${v.collectionId}/items/remove`, { dialIds: [v.dialId] }] },
+  // A restore point holds a whole library: reading one leaks it, restoring one overwrites the caller's library with it.
+  { name: "GET /restore-points/:id", owner: 200, req: (v) => ["GET", `/restore-points/${v.restorePointId}`] },
+  { name: "DELETE /restore-points/:id", owner: 204, req: (v) => ["DELETE", `/restore-points/${v.restorePointId}`] },
+  { name: "POST /restore-points/:id/restore", owner: 200, req: (v) => ["POST", `/restore-points/${v.restorePointId}/restore`] },
+  { name: "GET /ai/conversations/:id", owner: 200, req: (v) => ["GET", `/ai/conversations/${v.conversationId}`] },
+  { name: "DELETE /ai/conversations/:id", owner: 204, req: (v) => ["DELETE", `/ai/conversations/${v.conversationId}`] },
 ];
 
 describe("another user's rows", () => {
@@ -143,6 +159,51 @@ describe("moving and bulk changes", () => {
     assert.equal(mine!.groupId, b.groupId);
     // The owner can file into their own group.
     assert.equal((await call("B", "PATCH", `/dials/${b.dialId}`, { groupId: b.groupId })).status, 200);
+  });
+
+  it("B cannot rehome their own group into A's workspace", async () => {
+    const a = await seed("A");
+    const b = await seed("B");
+    assert.equal((await call("B", "PATCH", `/groups/${b.groupId}`, { workspaceId: a.workspaceId })).status, 404);
+    const mine = await ds.groups.owned(ds.sharedMemoryStore(), USER.B, b.groupId);
+    assert.equal(mine!.workspaceId, b.workspaceId);
+  });
+
+  it("B cannot put their own dial into A's collection, or take one out", async () => {
+    const a = await seed("A");
+    const b = await seed("B");
+    const before = await snapshot("A", a);
+    for (const action of ["add_to_collection", "remove_from_collection"] as const) {
+      const r = await call("B", "POST", "/dials/bulk-action", { ids: [b.dialId], action, collectionId: a.collectionId });
+      assert.equal(r.status, 404, action);
+    }
+    assert.equal(await snapshot("A", a), before);
+    // Their own collection works.
+    assert.equal((await call("B", "POST", "/dials/bulk-action", { ids: [b.dialId], action: "remove_from_collection", collectionId: b.collectionId })).status, 200);
+  });
+
+  it("B cannot reorder A's groups (the call is a no-op for ids that are not B's)", async () => {
+    const a = await seed("A");
+    const b = await seed("B");
+    const b2 = await seed("B");
+    const before = await snapshot("A", a);
+    // A's group would get position 1 if the id were accepted (A's seeded position is 0).
+    assert.equal((await call("B", "POST", "/groups/reorder", { ids: [b.groupId, a.groupId] })).status, 200);
+    assert.equal(await snapshot("A", a), before);
+    // The same call with B's own groups does reorder them.
+    assert.equal((await call("B", "POST", "/groups/reorder", { ids: [b2.groupId, b.groupId] })).status, 200);
+    assert.equal((await ds.groups.owned(ds.sharedMemoryStore(), USER.B, b.groupId))!.position, 1);
+  });
+
+  it("B's failed activate leaves B's active workspace one of B's own", async () => {
+    const a = await seed("A");
+    const b = await seed("B");
+    assert.equal((await call("B", "POST", `/workspaces/${a.workspaceId}/activate`)).status, 404);
+    const list = (await call("B", "GET", "/workspaces")).body;
+    assert.ok(list.items.some((w: { id: string }) => w.id === list.activeId), "B's active workspace is not one of B's");
+    assert.notEqual(list.activeId, a.workspaceId);
+    assert.equal((await call("B", "POST", `/workspaces/${b.workspaceId}/activate`)).status, 200);
+    assert.equal((await call("B", "GET", "/workspaces")).body.activeId, b.workspaceId);
   });
 
   for (const action of ["move", "delete", "pin", "add_to_collection"] as const) {
@@ -180,20 +241,34 @@ describe("Origin check", () => {
   const appOrigin = () => base.replace(/\/api$/, "");
   const hasGroup = async (name: string) => JSON.stringify((await call("A", "GET", "/groups?all=true")).body).includes(name);
 
-  it("refuses a session write from a foreign Origin and creates nothing", async () => {
+  it("refuses a non-Bearer write from a foreign Origin and creates nothing", async () => {
     const name = "zz-origin-foreign";
     const r = await call("A", "POST", "/groups", { name }, { origin: "https://evil.example.test" });
     assert.deepEqual([r.status, r.body.error], [403, "Cross-origin request refused"]);
     assert.equal(await hasGroup(name), false);
   });
 
-  it("allows a session write from the app's own Origin, and from no Origin", async () => {
+  it("allows a non-Bearer write from the app's own Origin, and from no Origin", async () => {
     assert.equal((await call("A", "POST", "/groups", { name: "zz-origin-own" }, { origin: appOrigin() })).status, 201);
     assert.equal((await call("A", "POST", "/groups", { name: "zz-origin-none" })).status, 201);
   });
 
   it("does not block reads from a foreign Origin (the extension reads cross-origin)", async () => {
     assert.equal((await call("A", "GET", "/me", undefined, { origin: "https://evil.example.test" })).status, 200);
+  });
+
+  it("when APP_HOST is set, only the configured hosts count as the app's own", async () => {
+    const was = process.env["APP_HOST"];
+    process.env["APP_HOST"] = "cove.example.test:443";
+    try {
+      const own = await call("A", "POST", "/groups", { name: "zz-origin-configured" }, { origin: "https://cove.example.test" });
+      assert.equal(own.status, 201);
+      // The request's own Host no longer matters once a host is configured.
+      assert.equal((await call("A", "POST", "/groups", { name: "zz-origin-host" }, { origin: appOrigin() })).status, 403);
+      assert.equal((await call("A", "POST", "/groups", { name: "zz-origin-evil" }, { origin: "https://evil.example.test" })).status, 403);
+    } finally {
+      process.env["APP_HOST"] = was;
+    }
   });
 
   it("does not apply to token writes (the extension and desktop app send their own Origin)", async () => {
