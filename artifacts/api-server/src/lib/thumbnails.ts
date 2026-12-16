@@ -11,6 +11,7 @@ import type { PageStyleInput, ThemeColorEntry } from "./color";
 import { cleanLayout, PROBE_LAYOUT, type SiteLayoutData } from "./layout";
 import { logger } from "./logger";
 import { DeadlineError, withDeadline } from "./deadline";
+import { createSlots } from "./slots";
 
 // Thumbnails are stored as objects named thumbs/<uuid>.<ext> (Stratus on Catalyst, memory with the
 // in-memory store, <STORAGE_DIR> when no Data Store is active) and are served by GET /api/thumbnails/:key.
@@ -155,9 +156,8 @@ function findChromium(): string | null {
 }
 
 let browserPromise: Promise<Browser> | null = null;
-let activeShots = 0;
-const waiters: Array<() => void> = [];
 const MAX_CONCURRENT_SHOTS = 2;
+const shots = createSlots(MAX_CONCURRENT_SHOTS);
 
 // Every remote-browser step has a deadline, so a wedged SmartBrowz session can't hold a capture slot
 // (and with it the enrichment queue) for minutes. The whole capture stays well under AppSail's ~30 s
@@ -213,19 +213,6 @@ async function getBrowser(): Promise<Browser | null> {
     browserPromise = p;
   }
   return browserPromise;
-}
-
-async function acquire(): Promise<void> {
-  if (activeShots < MAX_CONCURRENT_SHOTS) {
-    activeShots++;
-    return;
-  }
-  await new Promise<void>((resolve) => waiters.push(resolve));
-  activeShots++;
-}
-function release(): void {
-  activeShots--;
-  waiters.shift()?.();
 }
 
 export type ScreenshotResult =
@@ -338,9 +325,11 @@ function cleanProbe(raw: unknown): PageProbe {
  * says about its colours. Refuses to save error pages, bot checks, blank pages and anything that
  * tries to reach a private address.
  */
-export async function screenshot(url: string): Promise<ScreenshotResult> {
+export async function screenshot(url: string, opts: { signal?: AbortSignal } = {}): Promise<ScreenshotResult> {
   if (!isPublicHttpUrl(url)) return { ok: false, reason: "not_public" };
-  await acquire();
+  // A caller that gives up while still queued for a slot (the manual "Capture page" route does, at its deadline) must not
+  // leave a capture behind that runs later with nobody listening.
+  if (!(await shots.acquire(opts.signal))) return { ok: false, reason: "timeout" };
   try {
     // A capture that runs past its deadline frees the slot. The shared connection stays: a slow site is not a wedged browser,
     // and the other capture may be using it. A connection that cannot even open a page is dropped (below), and the abandoned
@@ -350,7 +339,7 @@ export async function screenshot(url: string): Promise<ScreenshotResult> {
     logger.warn({ err: (err as Error).message, url }, "Screenshot failed");
     return { ok: false, reason: err instanceof DeadlineError ? "timeout" : "unreachable" };
   } finally {
-    release();
+    shots.release();
   }
 }
 

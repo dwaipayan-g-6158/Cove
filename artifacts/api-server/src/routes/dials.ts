@@ -519,8 +519,10 @@ router.post("/dials/:id/thumbnail", async (req, res) => {
       break;
     case "capture": {
       let shot;
+      const giveUp = new AbortController();
       try {
-        shot = await withDeadline(screenshot(d.finalUrl ?? d.url), ROUTE_DEADLINE_MS, "capture");
+        // At the deadline the capture is dropped if it is still waiting for a browser slot, so it cannot run after the 504.
+        shot = await withDeadline(screenshot(d.finalUrl ?? d.url, { signal: giveUp.signal }), ROUTE_DEADLINE_MS, "capture", { onTimeout: () => giveUp.abort() });
       } catch (err) {
         if (!(err instanceof DeadlineError)) throw err;
         res.status(504).json({ error: "Capturing the page took too long, so nothing was saved. Try again in a minute, or use an image link or upload." });
