@@ -53,7 +53,7 @@ jobs:
             sleep 2
           done
           cat dev.log; exit 1
-      - run: pnpm exec playwright test e2e/layout.spec.ts e2e/pills.spec.ts e2e/refresh-toast.spec.ts e2e/search-settings.spec.ts
+      - run: pnpm exec playwright test e2e/layout.spec.ts e2e/pills.spec.ts e2e/refresh-toast.spec.ts e2e/search-settings.spec.ts e2e/silent-failures.spec.ts
       # Browser extension (new tab, popup, options) loaded unpacked, against the API on :8080.
       - run: pnpm exec playwright test e2e/extension.spec.ts --project=chromium
         if: success() || failure()

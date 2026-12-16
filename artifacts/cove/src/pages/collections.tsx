@@ -219,7 +219,7 @@ export function CollectionDetailPage() {
               </button>
               <div className="absolute right-2 top-2 flex gap-1 opacity-0 transition group-hover:opacity-100">
                 <button onClick={() => setDrawer(d.id)} className="rounded-full bg-black/45 p-1.5 text-white backdrop-blur" data-testid={`button-detail-${d.id}`}><Icon icon="lucide:pencil" className="h-3.5 w-3.5" /></button>
-                <button onClick={() => remove.mutate({ id, data: { dialIds: [d.id] } }, { onSuccess: () => { toast.success("Removed from collection"); invalidateLibrary(qc); } })} className="rounded-full bg-black/45 p-1.5 text-white backdrop-blur" data-testid={`button-remove-${d.id}`}><Icon icon="lucide:minus" className="h-3.5 w-3.5" /></button>
+                <button onClick={() => remove.mutate({ id, data: { dialIds: [d.id] } }, { onSuccess: () => { toast.success("Removed from collection"); invalidateLibrary(qc); }, onError: (e) => toast.error(errMessage(e)) })} className="rounded-full bg-black/45 p-1.5 text-white backdrop-blur" data-testid={`button-remove-${d.id}`}><Icon icon="lucide:minus" className="h-3.5 w-3.5" /></button>
               </div>
               <div className="mt-2 flex items-center gap-1.5 px-1"><Favicon url={d.faviconUrl} domain={d.domain} className="h-3.5 w-3.5" /><span className="truncate text-[13px] font-medium">{d.title}</span></div>
             </motion.div>
