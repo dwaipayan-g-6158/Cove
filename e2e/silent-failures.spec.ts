@@ -12,13 +12,17 @@ test.beforeEach(async ({ page, baseURL }) => {
 
 const fail = (message: string) => ({ status: 500, json: { error: message } });
 
-/** Make Settings show a connected Claude key, so its Remove button exists. */
+/**
+ * Make Settings show a connected Claude key, so its Remove button exists. On a fresh store the page saves twice at load (the onboarding
+ * dialog's Skip, and the device's timezone) and each save's answer replaces what was mocked here, so the mocked read says both are done.
+ */
 async function withConnectedKey(page: Page) {
+  const timezone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
   await page.route("**/api/settings", async (route) => {
     if (route.request().method() !== "GET") return route.fallback();
     const res = await route.fetch();
     const body = await res.json();
-    await route.fulfill({ response: res, json: { ...body, ai: { ...body.ai, hasChatKey: true, keyHint: "abcd", chatProvider: "anthropic" } } });
+    await route.fulfill({ response: res, json: { ...body, onboarded: true, timezone, ai: { ...body.ai, hasChatKey: true, keyHint: "abcd", chatProvider: "anthropic" } } });
   });
 }
 
