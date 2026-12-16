@@ -235,7 +235,7 @@ export function VaultUserPage() {
   );
 }
 
-/** Today's flat list: every user's bookmarks, newest first. Loading it is audit-logged as view_all_bookmarks. */
+/** Today's flat list: every user's bookmarks, newest first. */
 function VaultEveryonePanel() {
   const { data, isLoading, isError, refetch } = useListVaultBookmarks();
   const [q, setQ] = useState("");
