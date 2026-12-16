@@ -1,0 +1,40 @@
+# Compiles the desktop app's Rust code and runs clippy and its unit tests when a pull request touches desktop/.
+# desktop.yml builds installers only on a desktop-v* tag or by hand, so without this check a clippy warning
+# or a failing bridge.rs test (the loopback server's Origin/Host checks) would first show up at release time.
+# macOS-only code (objc2-app-kit, activation policy) is not compiled here; the macOS job in desktop.yml does that.
+name: Desktop check
+
+on:
+  pull_request:
+    paths:
+      - "desktop/**"
+      - ".github/workflows/desktop-check.yml"
+
+concurrency:
+  group: desktop-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    name: Clippy and unit tests (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: desktop/src-tauri
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: ./desktop/src-tauri -> target
+
+      - name: Clippy
+        run: cargo clippy -- -D warnings
+
+      - name: Unit tests
+        run: cargo test --lib
