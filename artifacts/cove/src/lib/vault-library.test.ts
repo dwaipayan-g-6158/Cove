@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import type { Dial, Group, Workspace } from "@workspace/api-client-react";
-import { arrangeLibrary } from "./vault-library";
+import { arrangeLibrary, initialsOf } from "./vault-library";
 
 const ws = (id: string, position: number, over: Partial<Workspace> = {}): Workspace =>
   ({ id, name: "ws" + id, icon: null, color: null, themeId: null, position, backgroundLight: null, backgroundDark: null, autoStart: null, autoEnd: null, autoDays: [], groupCount: 0, createdAt: "2026-01-01T00:00:00.000Z", ...over });
@@ -122,5 +122,22 @@ describe("arrangeLibrary: a person's library laid out the way they see it", () =
     assert.deepEqual(lib.inbox, []);
     assert.deepEqual(lib.other, { groups: [], dials: [] });
     assert.equal(lib.matchCount, 0);
+  });
+});
+
+describe("initialsOf: the letters on a person's avatar", () => {
+  it("uses the first letter of the first two words of the name", () => {
+    assert.equal(initialsOf("Asha R.", "asha@acme.test"), "AR");
+    assert.equal(initialsOf("chitra", "c@acme.test"), "C");
+    assert.equal(initialsOf("Mary Jane Watson", "mj@acme.test"), "MJ");
+  });
+  it("falls back to the email's local part, split on dots, dashes and underscores", () => {
+    assert.equal(initialsOf(null, "bala@acme.test"), "B");
+    assert.equal(initialsOf(null, "dinesh.p@acme.test"), "DP");
+    assert.equal(initialsOf("  ", "ravi_k-s@acme.test"), "RK");
+  });
+  it("is a question mark when there is nothing to use", () => {
+    assert.equal(initialsOf(null, ""), "?");
+    assert.equal(initialsOf("", "@acme.test"), "?");
   });
 });

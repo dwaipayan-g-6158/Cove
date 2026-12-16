@@ -31,9 +31,9 @@ All bookmarks                                       (Overview Â· All bookmarks Â
 ```
 
 - **Left pane.** A search box that filters people by name or email. First row: **Everyone Â· N links**. Below it, people sorted alphabetically by name (falling back to email), each with bookmark count, last-seen time and the existing "not activated" pill. Alphabetical suits looking a name up. Data comes from the existing `GET /vault/users`, which is already audit-logged as `list_users`.
-- **Right pane, nothing selected** (`/vault/bookmarks`): "Pick a person to see their bookmarks. Each library you open is recorded in the audit log." Landing on the page no longer reads every library.
+- **Right pane, nothing selected** (`/vault/bookmarks`): "Pick a person to see their bookmarks." Landing on the page no longer reads every library.
 - **Right pane, person selected** (`/vault/bookmarks/:userId`): loads that person through the existing `GET /vault/users/:id`, which already writes a targeted `view_library` audit row. Contents:
-  - The header from today's person page: name, email, joined and last seen, Copy reset link, read-only notice.
+  - A header card: avatar, name, email, bookmark and group counts, joined and last seen, Copy reset link, and a small **Read-only** pill instead of a banner (its hover text says the view is recorded in the audit log, which only superadmins can read).
   - A **Filter this library** box.
   - Workspaces in the person's order. Inside each, groups in their order with name, count and `locked` / `shared` pills.
   - Bookmarks as compact rows: favicon, title opening in a new tab, domain, and how long ago it was added. Rows over thumbnails, so a long library stays scannable in a narrower pane.
@@ -56,6 +56,15 @@ All bookmarks                                       (Overview Â· All bookmarks Â
 3. **UI**, in `artifacts/cove/src/pages/vault.tsx`: a `VaultLibraryPanel({ userId })` extracted from today's person page; `VaultBookmarksPage` becomes the two-pane layout; today's flat list moves into `VaultEveryonePanel` with its test ids; `VaultUserPage` renders the panel and keeps `link-back-vault` and `text-access-logged`. New test ids: `input-vault-people-filter`, `row-vault-person-<id>`, `row-vault-everyone`, `vault-library-section-<workspaceId>`, `vault-library-group-<groupId>`, `vault-library-inbox`.
 4. **Routes.** `artifacts/cove/src/App.tsx`: the existing `/vault/bookmarks` route becomes `/vault/bookmarks/:sel?` (still wrapped in `SuperOnly`), so moving between people keeps the page mounted and the people filter keeps its text. `:sel` is `everyone` or a user id; any other value is treated as a user id, because ids are not always numeric (the dev user's is `dev-local-user`), and an unknown one shows the error state.
 5. **Access sweep.** Add `/vault/bookmarks/everyone` and `/vault/bookmarks/<uid>` to the route lists in `e2e/catalyst-access-sweep.spec.ts`, so the check that regular users can't reach the Vault covers the new paths.
+
+## Click behaviour and speed (follow-up, 2026-12-16)
+
+Measured on the first version: a click made 14 sequential store calls, 4 of them whole-platform scans (`users`, `dials`, `dial_groups`, `collections`) done only to count three numbers the people list already had; and the pane swapped to a short skeleton, so the page shrank, the browser yanked the scroll, and Chrome's scroll anchoring nudged it again when the library arrived.
+
+- **API:** `GET /vault/users/:id` counts the person's bookmarks, groups and collections from the rows it already loaded, reads them side by side, and sends nothing until the `view_library` row is written. 10 store calls in about 4 stages, no scans. A test pins "no whole-platform scan", "same summary as the people list", and "records the view; records nothing for an unknown id".
+- **Header first:** the header card renders at once from the person's row in the people list; only the library body loads, behind a skeleton shaped like it with a minimum height, then fades in.
+- **Scroll:** if the right pane's top is scrolled off-screen when a person is picked, it is scrolled back into view (the people pane is sticky, so it stays put). Scroll anchoring is switched off on the root scroller only while this page is open.
+- **Audit wording:** the page subtitle and the empty-state text no longer mention the audit log. Logging itself is unchanged.
 
 ## Non-goals
 

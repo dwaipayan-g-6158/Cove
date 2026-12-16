@@ -58,3 +58,10 @@ export function arrangeLibrary(lib: { workspaces: Workspace[]; groups: Group[]; 
     matchCount,
   };
 }
+
+/** The letters on a person's avatar: first letters of the first two words of their name, else of their email's local part. */
+export function initialsOf(name: string | null, email: string): string {
+  const words = (name?.trim() ? name.trim().split(/\s+/) : (email.split("@")[0] ?? "").split(/[._-]+/)).filter(Boolean);
+  const letters = words.slice(0, 2).map((w) => Array.from(w)[0]).join("");
+  return letters ? letters.toUpperCase() : "?";
+}
