@@ -8,6 +8,22 @@ const d = (v: unknown): Date | null => (v ? new Date(String(v)) : null);
 const s = (v: unknown): string | null => (v == null || v === "" ? null : String(v));
 const n = (v: unknown): number | null => (v == null || v === "" ? null : Number(v));
 
+export type SiteBlockKind = "nav" | "side" | "hero" | "img" | "btn" | "head" | "text";
+/** One part of a page's first screen. x/y/w/h are percentages of the viewport (0-100). */
+export interface SiteBlock {
+  k: SiteBlockKind;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  c: string | null;
+}
+export interface SiteLayoutData {
+  v: 1;
+  bg: string | null;
+  blocks: SiteBlock[];
+}
+
 export type DialRow = {
   id: string;
   userId: string;

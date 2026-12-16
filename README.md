@@ -8,31 +8,31 @@ Privacy: the browser extension's privacy policy is in [PRIVACY.md](PRIVACY.md).
 
 ## Run locally (Windows / macOS / Linux)
 
-1. Node 24 + pnpm, and a Postgres database.
-2. `copy .env.example .env` and fill it in (Postgres URL, Clerk keys, `SESSION_SECRET`).
+1. Node 24 and pnpm 12.
+2. `copy .env.example .env` (`cp` on macOS/Linux). The defaults sign you in as a local dev user (`AUTH_MODE=dev`) and keep all data in memory (`COVE_DATA=memory`), so nothing needs provisioning and everything is lost when the API stops. Both are refused when `NODE_ENV=production`.
 3. `pnpm install`
-4. `pnpm run db:push` (creates tables)
-5. `pnpm run dev` → UI on http://localhost:5173, API on http://localhost:8080 (`/api` is proxied by Vite).
+4. `pnpm run dev` → UI on http://localhost:5173, API on http://localhost:8080 (`/api` is proxied by Vite).
+
+The hosted app runs on Zoho Catalyst instead (Native Auth, Data Store, Stratus); see Hosting URLs.
 
 ## Commands
 
 - `pnpm run typecheck` — full typecheck; `pnpm --filter @workspace/cove exec tsc --noEmit -p .` for the UI only.
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate React Query hooks + Zod from `lib/api-spec/openapi.yaml` (run after every contract change).
-- `pnpm --filter @workspace/db run push` — push Drizzle schema (dev only).
-- Env/secrets: `DATABASE_URL`, `CLERK_SECRET_KEY`, `CLERK_PUBLISHABLE_KEY`, `VITE_CLERK_PUBLISHABLE_KEY`, `SESSION_SECRET`, `API_PORT`, `WEB_PORT`, optional `STORAGE_DIR` (local thumbnail folder, default `.data/storage`).
+- Env: `API_PORT`, `WEB_PORT`, `SESSION_SECRET`, `AUTH_MODE`, `VITE_AUTH_MODE`, `DEV_USER_EMAIL`, `COVE_DATA`; `.env.example` lists the variables you may set locally. A Catalyst deploy replaces all runtime env vars with `artifacts/api-server/app-config.json`, which `scripts/write-app-config.mjs` writes from `.secrets/app.json` and `.secrets/self-client.json` (both gitignored).
   - `COVE_SUPERADMIN_EMAILS` — comma-separated verified emails that get the hidden, view-only `/vault`. Browsing the people list and viewing the audit log are recorded there; opening a person's library or the flat list of every user's bookmarks is not (2026-12-16, owner's call).
   - `CHROMIUM_PATH` — optional; otherwise Chrome/Edge (Windows) or `chromium` on PATH is used for page screenshots.
 
 ## Stack
 
 - pnpm workspaces, Node 24, TypeScript 5.9. UI: React + Vite, shadcn/ui, Tailwind, Iconify, Google Fonts, framer-motion, wouter.
-- API: Express 5, Drizzle + Postgres, Zod (`zod/v4`), Orval codegen, esbuild bundle. Auth: Clerk.
-- Thumbnails: puppeteer-core screenshots → local disk storage (served via `/api/thumbnails/:key` with an in-memory LRU).
+- API: Express 5, Zod (`zod/v4`), Orval codegen, esbuild bundle. Zoho Catalyst services: Native Auth (sign-in), Data Store (all tables, behind `lib/datastore`), Stratus (object storage), SmartBrowz (remote browser for page capture), QuickML (built-in assistant).
+- Thumbnails: puppeteer-core screenshots (local Chrome, or SmartBrowz when `BROWSER_WS_ENDPOINT` is set) → Stratus (in memory with the in-memory store), served via `/api/thumbnails/:key` with an in-memory LRU.
 - Desktop: Tauri v2 (Rust) in `desktop/`. Extension: plain MV3 (no build step) in `extension/`.
 
 ## Where things live
 
-- API contract: `lib/api-spec/openapi.yaml` (source of truth). DB schema: `lib/db/src/schema/`.
+- API contract: `lib/api-spec/openapi.yaml` (source of truth). Data Store tables and repos: `lib/datastore/src/` (`tables.ts`, `repo/*`; `memory.ts` is the in-memory backend).
 - Server: `artifacts/api-server/src/routes/*` and `src/lib/*` (enrich, tagging, thumbnails, search, importers, snapshot/restore, ai).
 - UI: `artifacts/cove/src/pages/*`, shared bits in `src/components/` and `src/lib/cove.ts` (accents, backgrounds, fonts).
 - Desktop shell: `desktop/src-tauri/src/lib.rs` (tray, global shortcut, windows), `src/browser.rs` (detects the focused browser), `src/bridge.rs` (local link for "Connect to tray app"), launcher/offline page `desktop/ui/index.html`, shortcut recorder `desktop/ui/shortcut.html`, connect approval `desktop/ui/connect.html`, icon source `desktop/app-icon.png`.
@@ -41,7 +41,7 @@ Privacy: the browser extension's privacy policy is in [PRIVACY.md](PRIVACY.md).
 
 ## Architecture decisions
 
-- Web UI uses Clerk cookies only (never `setAuthTokenGetter`). Extension and desktop integrations use personal `cove_…` Bearer tokens (stored hashed) created in Settings → Extension & tokens.
+- Web UI uses Cove's own session cookie (`__Host-cove_session`, issued after a verified Catalyst sign-in) only (never `setAuthTokenGetter`). Extension and desktop integrations use personal `cove_…` Bearer tokens (stored hashed) created in Settings → Extension & tokens.
 - The desktop app does not bundle the UI: its windows load the hosted Cove (`COVE_APP_URL` baked in at build, or entered on first launch and saved to `cove.json`). Desktop commands are granted to that origin at runtime, so the server can move without rebuilding.
 - The desktop app always starts in the tray (menu bar on macOS; the Dock icon only appears while the main window is open). Only first run, with no server configured, shows the window. Spotlight is preloaded hidden so the shortcut opens it instantly.
 - Search and Jump opens links in the browser that was in front when the shortcut was pressed (Windows: foreground window's exe; macOS: frontmost bundle id), as a new tab in that window. Non-browser apps fall back to the default browser. Links clicked in the main window always use the default browser.
@@ -51,7 +51,7 @@ Privacy: the browser extension's privacy policy is in [PRIVACY.md](PRIVACY.md).
 - **Spotlight** (`artifacts/cove/src/components/spotlight/`): one panel used by Ctrl/Cmd+K in the app and by the tray window (`/spotlight`). Rows are one line with a preview pane for the selected link; `Ctrl+.` (or Shift+Enter) opens actions (copy link/Markdown, edit, pin, hide site); `Ctrl+Enter` copies the link; Alt+1–9 (Ctrl+1–9 in the desktop app) opens the nth result; `>` commands, `#tag`, `@group`, Tab completes `site:`/`tag:`/`group:`/`year:`; Esc clears, then closes. The tray window resizes to fit the panel (`resize_spotlight`) and resets each time it's shown.
 - The global shortcut is recorded by pressing keys (tray → Change shortcut…, or Settings → Spotlight & desktop). It is unregistered while a recorder has focus so the current combo can be re-recorded; it must include Ctrl/Alt/Cmd (or be an F-key).
 - CORS reflects the request origin (needed for the extension, which has no host permissions).
-- Data access stays behind route/lib functions so the API can later move to Zoho Catalyst AppSail (external Postgres or Catalyst Data Store).
+- Data access stays behind `lib/datastore`'s `Store` interface: `CatalystStore` in production, `MemoryStore` for local runs and CI (`COVE_DATA=memory`).
 - Thumbnails are never deleted (restore points reference them).
 - Workspaces: each has its own groups and wallpaper; the active one is stored in prefs. Home, MoveDialog and the extension new tab show only the active workspace; Library, collections, search and the assistant stay global. Deleting a workspace drops its empty groups and moves the rest to the next workspace.
 - Inbox = `dials.inbox`. Archive = inbox false and no group (Library only). Filing into a group clears inbox.
@@ -62,14 +62,14 @@ Privacy: the browser extension's privacy policy is in [PRIVACY.md](PRIVACY.md).
 - Speed dial with groups (password-locked groups, public share links), Library with smart filters/pills/tags/views, Spotlight (Ctrl/Cmd+K in app, global shortcut in desktop), Rediscover, Library Health (link checks), Collections, restore points.
 - Inbox (read later), notes on links (hover, Spotlight, assistant), workspaces with time-of-day auto switch, duplicate finder with merge (Health page), thumbnail editor (site icon, page capture, image URL, upload), density presets, keyboard shortcuts (`?` lists them), paste or drop a link to save, drag tiles onto group tabs, open a group in tabs, first-run welcome.
 - Speed Dial 2 `.json` and browser `bookmarks.html` import with link validation and auto tags/category/screenshots (tags and categories come from rules only; no external AI service). Saving a link asks only for URL + title.
-- AI chat uses the user's own Claude (Anthropic) key; it is the only AI feature. Focus Mode is enforced by the extension.
+- AI chat over your links: the built-in Catalyst QuickML assistant answers with a per-user daily limit (50 by default; `QUICKML_DAILY_LIMIT` changes it where the API is started with that variable, and the deploy script does not set it); a Claude (Anthropic) key added in Settings → AI replaces it, with no limit. Optional embeddings search (`EMBEDDINGS_API_KEY`) adds meaning-based matching. Focus Mode is enforced by the extension.
 
 ## User preferences
 
 - Owner: Giri (Principal Enterprise Architect). Look: calm, minimal, Raycast/Arc feel. Use shadcn, Iconify, Google Fonts.
 - Requesty was removed on request (2026-11-28): no Requesty tagging or chat provider. Don't re-add it.
 - Open to @zohocorp.com addresses (plus the dwaipayan.g@zohotest.com test account), no invites; libraries are private. Superadmin is view-only; browsing the people list is logged, but opening a library or the flat bookmark list is not.
-- Final hosting: Zoho Catalyst (AppSail for the Node API); build and validate locally first. Mobile is phase 2; widgets deferred.
+- Hosting: Zoho Catalyst (AppSail serves the API and the built UI); verify on Development before Production. Mobile is phase 2; widgets deferred.
 
 ## Hosting URLs
 
