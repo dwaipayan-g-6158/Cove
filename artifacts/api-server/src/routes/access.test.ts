@@ -1,0 +1,177 @@
+import { after, before, describe, it } from "node:test";
+import assert from "node:assert/strict";
+import { once } from "node:events";
+import type { Server } from "node:http";
+import { sha256 } from "../lib/crypto";
+
+// Who can read or change whose rows, against the real app and the in-memory Data Store.
+// User A is the dev user (every cookie-less request in dev auth). User B is a second user who calls with a
+// personal "cove_…" token. Env is set before the app is imported (auth reads AUTH_MODE at load).
+Object.assign(process.env, {
+  COVE_DATA: "memory",
+  AUTH_MODE: "dev",
+  COVE_SUPERADMIN_EMAILS: "nobody@acme.test",
+  DEV_USER_EMAIL: "dev@localhost",
+  SESSION_SECRET: "access-test-not-a-secret-0123456789",
+  LOG_LEVEL: "silent",
+});
+
+type Who = "A" | "B";
+type Ids = { tag: string; workspaceId: string; groupId: string; dialId: string; collectionId: string };
+const USER: Record<Who, string> = { A: "dev-local-user", B: "user-b" };
+const TOKEN_B = "cove_" + "b".repeat(40);
+let server: Server;
+let base = "";
+let ds: typeof import("@workspace/datastore");
+
+async function call(as: Who, method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<{ status: number; body: any }> {
+  const h: Record<string, string> = { ...headers };
+  if (as === "B") h["authorization"] = "Bearer " + TOKEN_B;
+  if (body !== undefined) h["content-type"] = "application/json";
+  const r = await fetch(base + path, { method, headers: h, body: body === undefined ? undefined : JSON.stringify(body) });
+  return { status: r.status, body: await r.json().catch(() => null) };
+}
+
+let seeded = 0;
+/** One workspace (plus a second so it can be deleted), a group in it, a dial in the group and a collection holding the dial. */
+async function seed(who: Who): Promise<Ids> {
+  const st = ds.sharedMemoryStore();
+  const user = USER[who];
+  const tag = `zz-${who.toLowerCase()}-private-${++seeded}`;
+  const ws = await ds.workspaces.create(st, user, { name: `${tag} workspace`, position: seeded });
+  await ds.workspaces.create(st, user, { name: `${tag} keeper`, position: seeded + 1000 });
+  const g = await ds.groups.create(st, user, { workspaceId: ws.id, name: `${tag} group`, position: 0 });
+  const d = await ds.dials.create(st, user, {
+    url: `https://${tag}.example.test/`,
+    normalizedUrl: `${tag}.example.test/`,
+    title: `${tag} link`,
+    domain: `${tag}.example.test`,
+    position: 0,
+    groupId: g.id,
+  });
+  const c = await ds.collections.create(st, user, { name: `${tag} collection` });
+  await ds.collections.addItems(st, user, c.id, [d.id]);
+  return { tag, workspaceId: ws.id, groupId: g.id, dialId: d.id, collectionId: c.id };
+}
+
+/** Everything of one user's seeded set that a request could change, read straight from the Data Store. */
+async function snapshot(who: Who, ids: Ids): Promise<string> {
+  const st = ds.sharedMemoryStore();
+  const user = USER[who];
+  return JSON.stringify({
+    dial: await ds.dials.byIds(st, user, [ids.dialId]),
+    group: await ds.groups.owned(st, user, ids.groupId),
+    workspaces: await ds.workspaces.list(st, user),
+    collection: await ds.collections.owned(st, user, ids.collectionId),
+    items: await ds.collections.items(st, user, { collectionIds: [ids.collectionId] }),
+  });
+}
+
+before(async () => {
+  ds = await import("@workspace/datastore");
+  const app = (await import("../app")).default;
+  server = app.listen(0);
+  await once(server, "listening");
+  base = "http://localhost:" + (server.address() as { port: number }).port + "/api";
+
+  await call("A", "GET", "/me"); // creates the dev user
+  const st = ds.sharedMemoryStore();
+  await ds.users.create(st, USER.B, { email: "b@acme.test", emailVerified: true, name: "User B", activatedAt: new Date() });
+  await ds.apiTokens.create(st, { userKey: USER.B, name: "access test", prefix: TOKEN_B.slice(0, 9), tokenHash: sha256(TOKEN_B) });
+});
+
+after(() => {
+  server?.close();
+});
+
+describe("tokens", () => {
+  it("user B's token reaches user B, and the dev user stays A", async () => {
+    assert.equal((await call("B", "GET", "/me")).body.email, "b@acme.test");
+    assert.equal((await call("A", "GET", "/me")).body.email, "dev@localhost");
+  });
+});
+
+// [method, path, body] for one request on the victim's rows (v). "mine" is the caller's own set, for requests that carry one of the caller's ids.
+type Req = [method: string, path: string, body?: unknown];
+const OPS: Array<{ name: string; owner: number; req: (v: Ids, mine: Ids) => Req }> = [
+  { name: "GET /dials/:id", owner: 200, req: (v) => ["GET", `/dials/${v.dialId}`] },
+  { name: "PATCH /dials/:id", owner: 200, req: (v) => ["PATCH", `/dials/${v.dialId}`, { title: "hijacked" }] },
+  { name: "DELETE /dials/:id", owner: 204, req: (v) => ["DELETE", `/dials/${v.dialId}`] },
+  { name: "POST /dials/:id/visit", owner: 200, req: (v) => ["POST", `/dials/${v.dialId}/visit`] },
+  { name: "PATCH /groups/:id", owner: 200, req: (v) => ["PATCH", `/groups/${v.groupId}`, { name: "hijacked" }] },
+  { name: "DELETE /groups/:id", owner: 204, req: (v) => ["DELETE", `/groups/${v.groupId}`] },
+  { name: "PUT /groups/:id/password", owner: 200, req: (v) => ["PUT", `/groups/${v.groupId}/password`, { password: "abcd" }] },
+  { name: "PUT /groups/:id/share", owner: 200, req: (v) => ["PUT", `/groups/${v.groupId}/share`, { enabled: true }] },
+  // The owner's group has no password, so the owner gets 400 ("isn't locked"); a stranger must get 404, not 400.
+  { name: "POST /groups/:id/unlock", owner: 400, req: (v) => ["POST", `/groups/${v.groupId}/unlock`, { password: "abcd" }] },
+  { name: "PATCH /workspaces/:id", owner: 200, req: (v) => ["PATCH", `/workspaces/${v.workspaceId}`, { name: "hijacked" }] },
+  { name: "DELETE /workspaces/:id", owner: 200, req: (v) => ["DELETE", `/workspaces/${v.workspaceId}`] },
+  { name: "POST /workspaces/:id/activate", owner: 200, req: (v) => ["POST", `/workspaces/${v.workspaceId}/activate`] },
+  { name: "GET /collections/:id", owner: 200, req: (v) => ["GET", `/collections/${v.collectionId}`] },
+  { name: "PATCH /collections/:id", owner: 200, req: (v) => ["PATCH", `/collections/${v.collectionId}`, { name: "hijacked" }] },
+  { name: "DELETE /collections/:id", owner: 204, req: (v) => ["DELETE", `/collections/${v.collectionId}`] },
+  { name: "POST /collections/:id/items (add one of the caller's dials)", owner: 200, req: (v, mine) => ["POST", `/collections/${v.collectionId}/items`, { dialIds: [mine.dialId] }] },
+  { name: "POST /collections/:id/items/remove", owner: 200, req: (v) => ["POST", `/collections/${v.collectionId}/items/remove`, { dialIds: [v.dialId] }] },
+];
+
+describe("another user's rows", () => {
+  for (const op of OPS) {
+    it(`${op.name}: 404 for B and nothing changes, while the owner succeeds`, async () => {
+      const a = await seed("A");
+      const b = await seed("B");
+      const before = await snapshot("A", a);
+
+      const [method, path, body] = op.req(a, b);
+      const foreign = await call("B", method, path, body);
+      assert.equal(foreign.status, 404, `B: ${method} ${path} answered ${foreign.status}`);
+      assert.equal(await snapshot("A", a), before, "B's attempt changed A's rows");
+
+      const [m2, p2, b2] = op.req(a, a);
+      const own = await call("A", m2, p2, b2);
+      assert.equal(own.status, op.owner, `A: ${m2} ${p2} answered ${own.status}`);
+    });
+  }
+});
+
+describe("moving and bulk changes", () => {
+  it("B cannot file their own dial into A's group", async () => {
+    const a = await seed("A");
+    const b = await seed("B");
+    assert.equal((await call("B", "PATCH", `/dials/${b.dialId}`, { groupId: a.groupId })).status, 404);
+    assert.equal((await call("B", "POST", "/dials/bulk-action", { ids: [b.dialId], action: "move", groupId: a.groupId })).status, 404);
+    const [mine] = await ds.dials.byIds(ds.sharedMemoryStore(), USER.B, [b.dialId]);
+    assert.equal(mine!.groupId, b.groupId);
+    // The owner can file into their own group.
+    assert.equal((await call("B", "PATCH", `/dials/${b.dialId}`, { groupId: b.groupId })).status, 200);
+  });
+
+  for (const action of ["move", "delete", "pin", "add_to_collection"] as const) {
+    it(`bulk ${action} with A's dial ids changes nothing for B (affected 0)`, async () => {
+      const a = await seed("A");
+      const b = await seed("B");
+      const before = await snapshot("A", a);
+      const r = await call("B", "POST", "/dials/bulk-action", { ids: [a.dialId], action, groupId: b.groupId, collectionId: b.collectionId });
+      assert.deepEqual([r.status, r.body.affected], [200, 0]);
+      assert.equal(await snapshot("A", a), before);
+      // Same call on B's own dial does apply.
+      const own = await call("B", "POST", "/dials/bulk-action", { ids: [b.dialId], action, groupId: b.groupId, collectionId: b.collectionId });
+      assert.deepEqual([own.status, own.body.affected], [200, 1]);
+    });
+  }
+});
+
+describe("lists", () => {
+  it("never mix the two users' rows", async () => {
+    const a = await seed("A");
+    const b = await seed("B");
+    const LISTS = ["/dials", "/groups?all=true", "/workspaces", "/collections"];
+    for (const path of LISTS) {
+      const forA = JSON.stringify((await call("A", "GET", path)).body);
+      const forB = JSON.stringify((await call("B", "GET", path)).body);
+      assert.ok(forA.includes(a.tag), `A's ${path} lacks A's own rows`);
+      assert.ok(forB.includes(b.tag), `B's ${path} lacks B's own rows`);
+      assert.ok(!forA.includes("zz-b-private"), `A's ${path} shows B's rows`);
+      assert.ok(!forB.includes("zz-a-private"), `B's ${path} shows A's rows`);
+    }
+  });
+});
