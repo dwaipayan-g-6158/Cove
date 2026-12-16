@@ -29,7 +29,10 @@ const PATHS = [
 
 export function isOfflineQuery(key: readonly unknown[]): boolean {
   const head = key[0];
-  return typeof head === "string" && PATHS.some((p) => head === p || head.startsWith(p + "/"));
+  if (typeof head !== "string" || !PATHS.some((p) => head === p || head.startsWith(p + "/"))) return false;
+  // A query made with a group's unlock token holds that group's links, and its key holds the token: it must not outlive the session.
+  const params = key[1];
+  return !(params && typeof params === "object" && "unlockToken" in params);
 }
 
 /** fetch() failed before any answer: no network, or the server cannot be reached. Not a 401 or a 500. */

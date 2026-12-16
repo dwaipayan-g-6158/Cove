@@ -16,6 +16,21 @@ function memoryStore(initial?: Snapshot): SnapshotStore & { value?: Snapshot; se
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const me = { email: "dev@localhost", name: "Dev" };
 
+describe("locked groups", () => {
+  it("never stores a query made with an unlock token: it holds an unlocked group's links, and the key holds the token", async () => {
+    assert.equal(isOfflineQuery(["/api/dials", { groupId: "g1", unlockToken: "secret" }]), false);
+    assert.equal(isOfflineQuery(["/api/dials", { groupId: "g1" }]), true);
+    const qc = new QueryClient();
+    qc.setQueryData(["/api/me"], me);
+    qc.setQueryData(["/api/dials", { groupId: "g1" }], [{ id: "open" }]);
+    qc.setQueryData(["/api/dials", { groupId: "g2", unlockToken: "secret" }], [{ id: "private" }]);
+    const store = memoryStore();
+    await saveSnapshot(qc, store, () => 1);
+    assert.doesNotMatch(JSON.stringify(store.value), /private|secret/);
+    assert.match(JSON.stringify(store.value), /open/);
+  });
+});
+
 describe("isOfflineQuery", () => {
   it("keeps the user's own data", () => {
     for (const key of [["/api/me"], ["/api/dials", { q: "x" }], ["/api/dials/abc"], ["/api/groups"], ["/api/collections/suggestions"], ["/api/library/summary"], ["/api/settings"]]) {
