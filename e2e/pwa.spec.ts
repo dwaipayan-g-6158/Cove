@@ -121,6 +121,25 @@ test.describe("PWA", () => {
     }
   });
 
+  // A tab opened before a deploy asks for a page script the new build no longer serves. It reloads once onto the new build instead of breaking.
+  test.describe("a page script that is gone", () => {
+    test.use({ serviceWorkers: "block" });
+
+    test("production build: the tab reloads once and shows the page", async ({ page, browserName }) => {
+      test.skip(browserName !== "chromium", "Chromium-only");
+      test.skip(!process.env.COVE_PWA_PROD, "set COVE_PWA_PROD=1 and point COVE_URL at `vite preview`");
+      // The idle prefetch must not be the first to ask for the script, so it never runs; the first request for it then fails, as after a deploy.
+      await page.addInitScript(() => { (window as unknown as { requestIdleCallback: () => number }).requestIdleCallback = () => 0; });
+      let asked = 0;
+      await page.route("**/assets/settings-*.js", (route) => (asked++ === 0 ? route.abort() : route.continue()));
+      await page.goto("/home");
+      await expect(page.getByTestId("link-nav-home")).toBeVisible();
+      await page.evaluate(() => history.pushState(null, "", "/settings"));
+      await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible({ timeout: 15_000 });
+      expect(asked, "the script was asked for again after the reload").toBeGreaterThan(1);
+    });
+  });
+
   test("a new service worker shows an update prompt and reloads onto it", async ({ page, context, browserName }) => {
     test.skip(browserName !== "chromium", "service worker update check is Chromium-only");
     await page.goto("/");

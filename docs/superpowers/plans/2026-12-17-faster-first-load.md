@@ -49,10 +49,11 @@
 
 ### Task 3: An open tab recovers after a deploy
 
-**Files:** Create `artifacts/cove/src/lib/preload-recover.ts`, `artifacts/cove/src/lib/preload-recover.test.ts`; modify `artifacts/cove/src/main.tsx`.
+**Files:** Create `artifacts/cove/src/lib/chunk-recovery.ts`, `artifacts/cove/src/lib/chunk-recovery.test.ts`; modify `artifacts/cove/src/lib/lazy-pages.ts`, `e2e/pwa.spec.ts`.
 
-- [ ] **Step 1:** Test with a fake window and storage: the first `vite:preloadError` reloads and calls `preventDefault`; a second one in the same session does not reload. Expected: fails (module missing).
-- [ ] **Step 2:** Implement `installPreloadRecovery(win, storage)`; call it from `main.tsx`. Expected: passes. Commit.
+- [ ] **Step 1:** `chunk-recovery.test.ts` with a fake window, storage and clock: `reloadOnce` reloads the first time, not again within a minute, and again after; with unusable storage it does not reload. `recoverChunkLoad(loader, reload)`: a loaded page passes through; a failed load stays pending while the reload happens; when no reload is allowed it rejects with the original error. Expected: fails (module missing).
+- [ ] **Step 2:** In `e2e/pwa.spec.ts` (production block, service worker blocked, idle callback disabled so the prefetch does not take the request): abort the first request for the Settings chunk, open Settings by client-side navigation, expect the tab to reload and Settings to show. Run on `vite preview`. Expected: fails (error boundary instead).
+- [ ] **Step 3:** Implement `chunk-recovery.ts` and wrap each lazy loader in `lazy-pages.ts` (not `pageLoaders`: the prefetch must never reload). Expected: unit and e2e pass. Commit.
 
 ### Task 4: Docs and closing checks
 
