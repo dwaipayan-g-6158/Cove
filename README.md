@@ -19,7 +19,7 @@ The hosted app runs on Zoho Catalyst instead (Native Auth, Data Store, Stratus);
 
 - `pnpm run typecheck` — full typecheck; `pnpm --filter @workspace/cove exec tsc --noEmit -p .` for the UI only.
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate React Query hooks + Zod from `lib/api-spec/openapi.yaml` (run after every contract change).
-- Env: `API_PORT`, `WEB_PORT`, `SESSION_SECRET`, `AUTH_MODE`, `VITE_AUTH_MODE`, `DEV_USER_EMAIL`, `COVE_DATA`; `.env.example` lists every variable the code reads locally. A Catalyst deploy gets its `APP_*`, `QUICKML_*` and other settings from `scripts/write-app-config.mjs` (values in `.secrets/app.json`, gitignored).
+- Env: `API_PORT`, `WEB_PORT`, `SESSION_SECRET`, `AUTH_MODE`, `VITE_AUTH_MODE`, `DEV_USER_EMAIL`, `COVE_DATA`; `.env.example` lists the variables you may set locally. A Catalyst deploy replaces all runtime env vars with `artifacts/api-server/app-config.json`, which `scripts/write-app-config.mjs` writes from `.secrets/app.json` and `.secrets/self-client.json` (both gitignored).
   - `COVE_SUPERADMIN_EMAILS` — comma-separated verified emails that get the hidden, view-only `/vault`. Browsing the people list and viewing the audit log are recorded there; opening a person's library or the flat list of every user's bookmarks is not (2026-12-16, owner's call).
   - `CHROMIUM_PATH` — optional; otherwise Chrome/Edge (Windows) or `chromium` on PATH is used for page screenshots.
 
@@ -41,7 +41,7 @@ The hosted app runs on Zoho Catalyst instead (Native Auth, Data Store, Stratus);
 
 ## Architecture decisions
 
-- Web UI uses the Catalyst session cookie only (never `setAuthTokenGetter`). Extension and desktop integrations use personal `cove_…` Bearer tokens (stored hashed) created in Settings → Extension & tokens.
+- Web UI uses Cove's own session cookie (`__Host-cove_session`, issued after a verified Catalyst sign-in) only (never `setAuthTokenGetter`). Extension and desktop integrations use personal `cove_…` Bearer tokens (stored hashed) created in Settings → Extension & tokens.
 - The desktop app does not bundle the UI: its windows load the hosted Cove (`COVE_APP_URL` baked in at build, or entered on first launch and saved to `cove.json`). Desktop commands are granted to that origin at runtime, so the server can move without rebuilding.
 - The desktop app always starts in the tray (menu bar on macOS; the Dock icon only appears while the main window is open). Only first run, with no server configured, shows the window. Spotlight is preloaded hidden so the shortcut opens it instantly.
 - Search and Jump opens links in the browser that was in front when the shortcut was pressed (Windows: foreground window's exe; macOS: frontmost bundle id), as a new tab in that window. Non-browser apps fall back to the default browser. Links clicked in the main window always use the default browser.
@@ -62,7 +62,7 @@ The hosted app runs on Zoho Catalyst instead (Native Auth, Data Store, Stratus);
 - Speed dial with groups (password-locked groups, public share links), Library with smart filters/pills/tags/views, Spotlight (Ctrl/Cmd+K in app, global shortcut in desktop), Rediscover, Library Health (link checks), Collections, restore points.
 - Inbox (read later), notes on links (hover, Spotlight, assistant), workspaces with time-of-day auto switch, duplicate finder with merge (Health page), thumbnail editor (site icon, page capture, image URL, upload), density presets, keyboard shortcuts (`?` lists them), paste or drop a link to save, drag tiles onto group tabs, open a group in tabs, first-run welcome.
 - Speed Dial 2 `.json` and browser `bookmarks.html` import with link validation and auto tags/category/screenshots (tags and categories come from rules only; no external AI service). Saving a link asks only for URL + title.
-- AI chat over your links: the built-in Catalyst QuickML assistant answers with a per-user daily limit (50 by default, `QUICKML_DAILY_LIMIT`); a Claude (Anthropic) key added in Settings → AI replaces it, with no limit. Optional embeddings search (`EMBEDDINGS_API_KEY`) adds meaning-based matching. Focus Mode is enforced by the extension.
+- AI chat over your links: the built-in Catalyst QuickML assistant answers with a per-user daily limit (50 by default; `QUICKML_DAILY_LIMIT` changes it where the API is started with that variable, and the deploy script does not set it); a Claude (Anthropic) key added in Settings → AI replaces it, with no limit. Optional embeddings search (`EMBEDDINGS_API_KEY`) adds meaning-based matching. Focus Mode is enforced by the extension.
 
 ## User preferences
 

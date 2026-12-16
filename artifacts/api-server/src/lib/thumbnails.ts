@@ -12,8 +12,9 @@ import { cleanLayout, PROBE_LAYOUT, type SiteLayoutData } from "./layout";
 import { logger } from "./logger";
 import { DeadlineError, withDeadline } from "./deadline";
 
-// Thumbnails live in local storage under <STORAGE_DIR>/thumbs/<uuid>.<ext>
-// and are served by GET /api/thumbnails/:key. Keys are unguessable UUIDs.
+// Thumbnails are stored as objects named thumbs/<uuid>.<ext> (Stratus on Catalyst, memory with the
+// in-memory store, <STORAGE_DIR> when no Data Store is active) and are served by GET /api/thumbnails/:key.
+// Keys are unguessable UUIDs.
 
 const MAX_IMAGE_BYTES = 6_000_000;
 

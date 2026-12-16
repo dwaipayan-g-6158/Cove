@@ -99,7 +99,7 @@ export async function endSession(req: Request, res: Response): Promise<void> {
 
 /**
  * Local dev login (AUTH_MODE=dev): every non-token request is signed in as DEV_USER_EMAIL.
- * Refused when NODE_ENV=production. Requires Catalyst credentials for Data Store access.
+ * Refused when NODE_ENV=production. Needs a Data Store: COVE_DATA=memory, or Catalyst credentials.
  */
 export const DEV_AUTH = process.env.AUTH_MODE === "dev";
 if (DEV_AUTH && process.env.NODE_ENV === "production") {
