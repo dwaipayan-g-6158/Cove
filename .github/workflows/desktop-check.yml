@@ -1,4 +1,5 @@
-# Compiles the desktop app's Rust code and runs clippy and its unit tests when a pull request touches desktop/.
+# Compiles the desktop app's Rust code and runs clippy and its unit tests when a pull request touches desktop/ (and when such a change lands on main,
+# which fills the Rust cache that later pull requests start from: a pull request can read main's cache but not another pull request's).
 # desktop.yml builds installers only on a desktop-v* tag or by hand, so without this check a clippy warning
 # or a failing bridge.rs test (the loopback server's Origin/Host checks) would first show up at release time.
 # macOS-only code (objc2-app-kit, activation policy) is not compiled here; the macOS job in desktop.yml does that.
@@ -6,6 +7,11 @@ name: Desktop check
 
 on:
   pull_request:
+    paths:
+      - "desktop/**"
+      - ".github/workflows/desktop-check.yml"
+  push:
+    branches: [main]
     paths:
       - "desktop/**"
       - ".github/workflows/desktop-check.yml"
