@@ -1,8 +1,33 @@
 import { afterEach, describe, it, mock } from "node:test";
 import assert from "node:assert/strict";
-import { prefetchWhenIdle, whenIdle } from "./idle-prefetch";
+import { browserSavesData, prefetchWhenIdle, whenIdle } from "./idle-prefetch";
 
 const g = globalThis as { requestIdleCallback?: unknown };
+
+describe("when the person asked their browser to save data", () => {
+  it("prefetchWhenIdle asks for nothing and does not even wait for idle: pages load when they are opened", () => {
+    const calls: string[] = [];
+    let scheduled = 0;
+    prefetchWhenIdle([() => { calls.push("a"); return Promise.resolve(); }], (run) => { scheduled++; run(); }, () => true);
+    assert.equal(scheduled, 0);
+    assert.deepEqual(calls, []);
+    prefetchWhenIdle([() => { calls.push("a"); return Promise.resolve(); }], (run) => { scheduled++; run(); }, () => false);
+    assert.deepEqual(calls, ["a"]);
+  });
+
+  it("browserSavesData reads navigator.connection.saveData, and is false where the browser has none (Firefox, Safari)", () => {
+    const nav = globalThis.navigator as unknown as { connection?: unknown };
+    assert.equal(browserSavesData(), false);
+    Object.defineProperty(nav, "connection", { value: { saveData: true }, configurable: true });
+    try {
+      assert.equal(browserSavesData(), true);
+      Object.defineProperty(nav, "connection", { value: { saveData: false }, configurable: true });
+      assert.equal(browserSavesData(), false);
+    } finally {
+      delete nav.connection;
+    }
+  });
+});
 
 describe("prefetchWhenIdle", () => {
   it("asks for nothing until the browser is idle, then for every page", () => {
