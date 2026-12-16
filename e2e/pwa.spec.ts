@@ -89,6 +89,23 @@ test.describe("PWA", () => {
   });
 
   // The app requests every page's script once it is idle, and the worker caches what passes through it: a page never opened online still opens offline.
+  test("production build: a first visit, with no reload, ends with every script and stylesheet cached", async ({ page, browserName }) => {
+    test.skip(browserName !== "chromium", "Chromium-only");
+    test.skip(!process.env.COVE_PWA_PROD, "set COVE_PWA_PROD=1 and point COVE_URL at `vite preview`");
+    const dist = process.env.COVE_DIST ?? path.resolve("artifacts/cove/dist/public/assets");
+    const built = fs.existsSync(dist) ? fs.readdirSync(dist).filter((f) => /\.(js|css)$/.test(f)) : [];
+    expect(built.length, "no production build in " + dist).toBeGreaterThan(1);
+
+    // A fresh context: the worker is installed by this very visit. The page's own script and styles load before it takes over.
+    await page.goto("/");
+    await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+    await expect.poll(() => page.evaluate(async (files) => {
+      const cached = new Set<string>();
+      for (const k of await caches.keys()) for (const r of await (await caches.open(k)).keys()) cached.add(new URL(r.url).pathname.replace("/assets/", ""));
+      return files.filter((f) => !cached.has(f));
+    }, built), { timeout: 20_000, message: "built files still not cached after a first visit" }).toEqual([]);
+  });
+
   test("production build: every script and stylesheet is cached, and a page's script loads from the cache offline", async ({ page, context, browserName }) => {
     test.skip(browserName !== "chromium", "Chromium-only");
     test.skip(!process.env.COVE_PWA_PROD, "set COVE_PWA_PROD=1 and point COVE_URL at `vite preview`");

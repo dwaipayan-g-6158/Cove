@@ -1,17 +1,19 @@
 import { afterEach, describe, it, mock } from "node:test";
 import assert from "node:assert/strict";
-import { browserSavesData, prefetchWhenIdle, whenIdle } from "./idle-prefetch";
+import { assetUrls, browserSavesData, prefetchWhenIdle, whenIdle } from "./idle-prefetch";
 
 const g = globalThis as { requestIdleCallback?: unknown };
+const none = { saveData: () => false, loadedAssets: () => [] as string[] };
 
 describe("when the person asked their browser to save data", () => {
   it("prefetchWhenIdle asks for nothing and does not even wait for idle: pages load when they are opened", () => {
     const calls: string[] = [];
     let scheduled = 0;
-    prefetchWhenIdle([() => { calls.push("a"); return Promise.resolve(); }], (run) => { scheduled++; run(); }, () => true);
+    const loader = () => { calls.push("a"); return Promise.resolve(); };
+    prefetchWhenIdle([loader], { ...none, schedule: (run) => { scheduled++; run(); }, saveData: () => true });
     assert.equal(scheduled, 0);
     assert.deepEqual(calls, []);
-    prefetchWhenIdle([() => { calls.push("a"); return Promise.resolve(); }], (run) => { scheduled++; run(); }, () => false);
+    prefetchWhenIdle([loader], { ...none, schedule: (run) => { scheduled++; run(); }, saveData: () => false });
     assert.deepEqual(calls, ["a"]);
   });
 
@@ -34,7 +36,7 @@ describe("prefetchWhenIdle", () => {
     const calls: string[] = [];
     const loaders = ["a", "b", "c"].map((n) => () => { calls.push(n); return Promise.resolve(n); });
     let fire = () => {};
-    prefetchWhenIdle(loaders, (run) => { fire = run; });
+    prefetchWhenIdle(loaders, { ...none, schedule: (run) => { fire = run; } });
     assert.deepEqual(calls, []);
     fire();
     assert.deepEqual(calls, ["a", "b", "c"]);
@@ -50,7 +52,7 @@ describe("prefetchWhenIdle", () => {
     const on = (e: unknown) => { unhandled.push(e); };
     process.on("unhandledRejection", on);
     try {
-      prefetchWhenIdle(loaders, (run) => run());
+      prefetchWhenIdle(loaders, { ...none, schedule: (run) => run() });
       await new Promise((r) => setImmediate(r));
       await new Promise((r) => setImmediate(r));
     } finally {
@@ -58,6 +60,24 @@ describe("prefetchWhenIdle", () => {
     }
     assert.deepEqual(calls, ["a", "b"]);
     assert.deepEqual(unhandled, []);
+  });
+
+  it("asks again for the scripts and styles this page already loaded, so the service worker, which did not control the page yet on a first visit, caches them", async () => {
+    const got: string[] = [];
+    const urls = ["https://cove.example.test/assets/index-1.js", "https://cove.example.test/assets/index-1.css"];
+    prefetchWhenIdle([], { ...none, schedule: (run) => run(), loadedAssets: () => urls, get: (u) => { got.push(u); return u.endsWith(".css") ? Promise.reject(new Error("offline")) : Promise.resolve(); } });
+    await new Promise((r) => setImmediate(r));
+    assert.deepEqual(got, urls, "every one is asked for, and a failure is ignored");
+  });
+});
+
+describe("assetUrls", () => {
+  it("keeps this site's built files, once each, and drops everything else", () => {
+    const names = [
+      "https://cove.example.test/assets/index-1.js", "https://cove.example.test/assets/index-1.js", "https://cove.example.test/assets/index-1.css",
+      "https://cove.example.test/api/dials", "https://cove.example.test/", "https://other.example.test/assets/x.js", "https://fonts.example.test/css2", "not a url",
+    ];
+    assert.deepEqual(assetUrls(names, "https://cove.example.test"), ["https://cove.example.test/assets/index-1.js", "https://cove.example.test/assets/index-1.css"]);
   });
 });
 
