@@ -27,3 +27,15 @@ Splitting vendor libraries (`manualChunks`), preloading on hover, bumping the se
 - `e2e/pwa.spec.ts` on a production build (`vite preview`): after a load and a reload, every script and stylesheet the build produced is in the service worker's cache. Written first, it fails on the lazy build without the prefetch.
 - The existing browser specs on the dev server (layout, pills, refresh-toast, search-settings, silent-failures, not-found, hit-area, drawer-refresh).
 - Spotlight timing on Development before and after, same method as the baseline above.
+
+## Result
+
+| | before | after |
+| --- | --- | --- |
+| entry script (`index-*.js`) | 1,198.13 kB (368.23 kB gzip) | 915.74 kB (287.94 kB gzip): −282 kB, −23.6% (−80.3 kB gzip) |
+| `/spotlight` cold load on Development, script downloaded | 1,170 kB | 894 kB (−24%) |
+| `/spotlight` cold load on Development, time until the search box shows (median of 7) | 966 and 964 ms | 971 and 964 ms |
+
+- The time did not improve: on a fast link the page waits for requests, not for the 276 kB. The saving shows on slow links and on metered data, and a signed-out visitor on the landing page no longer downloads the app at all. The two timings per column are an interleaved A/B on Development (eager build, then lazy build, two runs each); a first baseline of 944 ms was a lucky run.
+- New chunks: assistant 128.75 kB, settings 62.28, library 25.19, vault 19.24, collections 13.09, health 10.14, import 7.75, restore 6.95, rediscover 5.63, inbox 5.13, plus two small shared ones. The entry script still has Home, Spotlight, the public pages and all vendor code; splitting vendor code is a separate change.
+- `e2e/pwa.spec.ts` on a production build: every script and stylesheet is in the service worker's cache after load and reload, and the Settings script loads offline. Without the prefetch that test lists the 12 lazy chunks as missing.
