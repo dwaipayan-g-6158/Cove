@@ -59,8 +59,8 @@ test("removing a link from a collection says so when the server refuses", async 
     expect((await page.request.post(`/api/collections/${collection.id}/items`, { data: { dialIds: [dial.id] } })).ok()).toBeTruthy();
     await page.route("**/api/collections/*/items/remove", (route) => route.fulfill(fail("The collection is read-only")));
     await page.goto(`/collections/${collection.id}`);
-    // The remove button only fades in on hover; it is in the page either way.
-    await page.getByTestId(`button-remove-${dial.id}`).click({ force: true });
+    // The remove button only fades in on hover, but it counts as visible. A forced click would not wait for the card to finish sliding in and could miss.
+    await page.getByTestId(`button-remove-${dial.id}`).click();
     await expect(page.getByText("The collection is read-only"), "no toast after a failed remove").toBeVisible();
     await expect(page.getByText("Removed from collection")).toHaveCount(0);
   } finally {
