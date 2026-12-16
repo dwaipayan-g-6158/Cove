@@ -57,7 +57,8 @@ describe("Content-Security-Policy-Report-Only", () => {
     assert.ok(d["style-src"]!.includes("'unsafe-inline'"), "Tailwind and Radix set style attributes");
     assert.ok(d["style-src"]!.includes("https://fonts.googleapis.com"));
     assert.ok(d["font-src"]!.includes("https://fonts.gstatic.com"));
-    for (const src of ["'self'", "data:", "blob:", "https://www.google.com", "https://*.gstatic.com"]) assert.ok(d["img-src"]!.includes(src), "img-src " + src);
+    // A link's favicon is Google's service or the site's own icon, from any host, so images may come from any https host.
+    for (const src of ["'self'", "data:", "blob:", "https:"]) assert.ok(d["img-src"]!.includes(src), "img-src " + src);
     for (const host of ["https://api.iconify.design", "https://api.simplesvg.com", "https://api.unisvg.com"]) assert.ok(d["connect-src"]!.includes(host), "connect-src " + host);
     for (const port of [47615, 47616, 47617]) assert.ok(d["connect-src"]!.includes("http://127.0.0.1:" + port), "the desktop tray app on " + port);
     assert.ok(d["script-src"]!.includes("https://static.zohocdn.com"), "the Catalyst Web SDK");

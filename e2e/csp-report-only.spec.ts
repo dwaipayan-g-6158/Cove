@@ -5,9 +5,11 @@ import { test, expect } from "@playwright/test";
 //   COVE_URL=http://localhost:8090 pnpm exec playwright test e2e/csp-report-only.spec.ts --project=chromium
 // Against a signed-in deployment, add COVE_STORAGE_STATE=<a saved sign-in file>. Violations are read from the console (every frame).
 
-const PAGES = ["/home", "/inbox", "/library", "/collections", "/rediscover", "/health", "/assistant", "/restore", "/import", "/settings", "/spotlight"];
+const PAGES = ["/home", "/inbox", "/library", "/collections", "/rediscover", "/health", "/assistant", "/restore", "/import", "/settings", "/spotlight", "/vault", "/vault/bookmarks", "/vault/audit"];
 
 if (process.env.COVE_STORAGE_STATE) test.use({ storageState: process.env.COVE_STORAGE_STATE });
+
+test.setTimeout(120_000);
 
 test.beforeEach(async ({ page, request }) => {
   const res = await request.get("/home");
@@ -18,9 +20,9 @@ test.beforeEach(async ({ page, request }) => {
 });
 
 test("no page or dialog breaks the Content-Security-Policy", async ({ page, baseURL }) => {
-  const violations: string[] = [];
+  const seen = new Set<string>();
   page.on("console", (m) => {
-    if (/Content[ -]Security[ -]Policy/i.test(m.text())) violations.push(m.text().slice(0, 300));
+    if (/Content[ -]Security[ -]Policy/i.test(m.text())) seen.add(m.text().slice(0, 300));
   });
   const local = /^https?:\/\/(localhost|127\.0\.0\.1)[:/]/.test(baseURL ?? "");
   const made: { group?: string; dial?: string } = {};
@@ -47,5 +49,19 @@ test("no page or dialog breaks the Content-Security-Policy", async ({ page, base
     if (made.dial) await page.request.delete(`/api/dials/${made.dial}`);
     if (made.group) await page.request.delete(`/api/groups/${made.group}`);
   }
-  expect(violations, "the browser would have blocked these").toEqual([]);
+  expect([...seen], "the browser would have blocked these").toEqual([]);
+});
+
+test.describe("signed out", () => {
+  test.use({ storageState: { cookies: [], origins: [] } });
+  test("the sign-in page and its frame do not break the Content-Security-Policy", async ({ page }) => {
+    const seen = new Set<string>();
+    page.on("console", (m) => {
+      if (/Content[ -]Security[ -]Policy/i.test(m.text())) seen.add(m.text().slice(0, 300));
+    });
+    await page.goto("/sign-in");
+    await page.waitForLoadState("networkidle").catch(() => undefined);
+    await page.waitForTimeout(6_000); // the Catalyst Web SDK loads its frame after the page
+    expect([...seen], "the browser would have blocked these").toEqual([]);
+  });
 });
