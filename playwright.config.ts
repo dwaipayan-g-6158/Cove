@@ -5,6 +5,8 @@ import { defineConfig, devices } from "@playwright/test";
 export default defineConfig({
   testDir: "./e2e",
   timeout: 30_000,
+  // A page's script is compiled by the dev server the first time it is opened, which can take seconds with several workers on a fresh server.
+  expect: { timeout: 10_000 },
   retries: 0,
   reporter: "list",
   use: {

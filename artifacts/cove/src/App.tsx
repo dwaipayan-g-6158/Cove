@@ -1,10 +1,11 @@
-import { type ReactNode } from "react";
+import { Suspense, useEffect, type ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AuthShow, CatalystSignIn, SessionBridge } from "@/lib/auth";
 import { CatalystBounceRoute } from "@/components/catalyst-bounce";
 import { Route, Switch, Redirect, useLocation, Router as WouterRouter } from "wouter";
 import { useGetMe, getGetMeQueryKey } from "@workspace/api-client-react";
-import { ErrorBoundary } from "@/components/error-boundary";
+import { DefaultFallback, ErrorBoundary, type ErrorFallbackProps } from "@/components/error-boundary";
+import { ChunkLoadError } from "@/lib/chunk-recovery";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AppShell } from "@/components/shell";
@@ -13,17 +14,12 @@ import { AppearanceProvider } from "@/lib/appearance";
 import RecoverPage from "@/pages/recover";
 import NotFound from "@/pages/not-found";
 import HomePage from "@/pages/home";
-import LibraryPage from "@/pages/library";
-import InboxPage from "@/pages/inbox";
-import { CollectionsPage, CollectionDetailPage } from "@/pages/collections";
-import RediscoverPage from "@/pages/rediscover";
-import HealthPage from "@/pages/health";
-import AssistantPage from "@/pages/assistant";
-import RestorePage from "@/pages/restore";
-import ImportPage from "@/pages/import";
-import SettingsPage from "@/pages/settings";
 import SpotlightPage from "@/pages/spotlight-page";
-import { VaultPage, VaultUserPage, VaultAuditPage, VaultBookmarksPage } from "@/pages/vault";
+import { prefetchWhenIdle } from "@/lib/idle-prefetch";
+import {
+  pageLoaders, LibraryPage, InboxPage, CollectionsPage, CollectionDetailPage, RediscoverPage, HealthPage, AssistantPage, RestorePage, ImportPage, SettingsPage,
+  VaultPage, VaultUserPage, VaultAuditPage, VaultBookmarksPage,
+} from "@/lib/lazy-pages";
 import { LandingPage, WelcomePage, SharedGroupPage, AuthFrame } from "@/pages/public";
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } });
@@ -38,9 +34,26 @@ function Splash() {
   return <div className="flex min-h-[100dvh] items-center justify-center"><CoveMark size={44} className="animate-pulse" /></div>;
 }
 
+/** Content-area loading state while a page's script arrives. Not Splash: that fills the viewport and would make the content area scroll. */
+function PageFallback() {
+  return <div data-testid="page-fallback" className="flex min-h-[50vh] items-center justify-center"><CoveMark size={44} className="animate-pulse" /></div>;
+}
+
+/** Once the app has drawn and the browser is idle, fetch every page's script, so the service worker has them for offline. Signed-in app only. */
+function PrefetchPages() {
+  useEffect(() => { prefetchWhenIdle(pageLoaders); }, []);
+  return null;
+}
+
+/** A page whose script failed to load stays failed (React keeps the rejection), so "Try again" for it reloads the tab. */
+function PageError({ error, resetError }: ErrorFallbackProps) {
+  return <DefaultFallback error={error} resetError={error instanceof ChunkLoadError ? () => window.location.reload() : resetError} />;
+}
+
+/** A lazy page that is still loading shows the fallback; one whose script fails to load reaches the error boundary. */
 function RoutedErrorBoundary({ children }: { children: ReactNode }) {
   const [location] = useLocation();
-  return <ErrorBoundary resetKey={location}>{children}</ErrorBoundary>;
+  return <ErrorBoundary resetKey={location} FallbackComponent={PageError}><Suspense fallback={<PageFallback />}>{children}</Suspense></ErrorBoundary>;
 }
 
 function SuperOnly({ children }: { children: ReactNode }) {
@@ -65,6 +78,7 @@ function ProtectedApp() {
         <ActivatedGate>
           {(ok) => ok ? (
             <AppearanceProvider enabled>
+              <PrefetchPages />
               <AppShell>
                 <RoutedErrorBoundary>
                   <Switch>
