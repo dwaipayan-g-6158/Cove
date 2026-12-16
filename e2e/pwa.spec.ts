@@ -170,7 +170,9 @@ test.describe("PWA", () => {
     await expect(page.getByTestId("link-nav-home")).toBeVisible();
     const fetched = () => page.evaluate(() => performance.getEntriesByType("resource").some((r) => /\/assets\/settings-[^/]*\.js/.test(r.name) && (r as PerformanceResourceTiming).responseEnd > 0));
     await expect.poll(fetched, { timeout: 20_000, message: "the idle prefetch fetched the Settings script" }).toBe(true);
-    // Let the module run and be remembered.
+    // The script has arrived; wait for it to have run (importing a loaded module resolves when it has), then a couple of frames for the app to remember it.
+    const settingsUrl = await page.evaluate(() => performance.getEntriesByType("resource").map((r) => r.name).find((n) => /\/assets\/settings-[^/]*\.js/.test(n))!);
+    await page.evaluate((u) => import(/* @vite-ignore */ u).then(() => 0), settingsUrl);
     await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(0)))));
     await page.evaluate(() => {
       const w = window as unknown as { __fallbacks: number };
