@@ -31,11 +31,12 @@ app.use(
   }),
 );
 
-app.use((_req, res, next) => {
+app.use((req, res, next) => {
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
-  // Report-Only: browsers list what the policy would block, nothing is blocked. Pages only; API answers are not documents.
-  if (!_req.path.startsWith("/api/")) res.setHeader("Content-Security-Policy-Report-Only", CSP_REPORT_ONLY);
+  // Report-Only: browsers list what the policy would block, nothing is blocked. Pages only: API answers, built scripts and styles
+  // (/assets/*) and the service worker are not documents.
+  if (!/^\/(?:api\/|assets\/|sw\.js$)/.test(req.path)) res.setHeader("Content-Security-Policy-Report-Only", CSP_REPORT_ONLY);
   next();
 });
 
