@@ -154,6 +154,21 @@ test("not connected: new tab and popup ask to connect", async () => {
   await nt.close();
 });
 
+test("Focus Mode blocked page loads nothing from outside the extension", async () => {
+  const page = await ctx.newPage();
+  const outside: string[] = [];
+  page.on("request", (r) => {
+    if (/^https?:/.test(r.url())) outside.push(r.url());
+  });
+  page.on("pageerror", (e) => pageErrors.push(`blocked.html: ${e.message}`));
+  await page.goto(`${base}/blocked.html?site=example.com`);
+  await expect(page.locator("h1")).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  expect(outside, "no request leaves the extension").toEqual([]);
+  await expect.poll(() => page.evaluate(() => document.fonts.check('16px "Geist"')), "the bundled font renders the page").toBe(true);
+  await page.close();
+});
+
 test.describe("connected", () => {
   let nt: Page;
 

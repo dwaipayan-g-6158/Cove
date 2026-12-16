@@ -2,6 +2,8 @@
 
 Cove is a private bookmark home for Zoho (free for @zohocorp.com addresses) in the spirit of Speed Dial 2: a visual speed dial, a searchable Library, a Spotlight launcher, AI chat over your own links, plus a Windows/macOS desktop app and a Chrome extension.
 
+Privacy: the browser extension's privacy policy is in [PRIVACY.md](PRIVACY.md).
+
 ## Run & Operate
 
 ## Run locally (Windows / macOS / Linux)
