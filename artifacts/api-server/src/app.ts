@@ -6,6 +6,7 @@ import path from "node:path";
 import router from "./routes";
 import { logger } from "./lib/logger";
 import { isSpaRoute } from "./lib/spa-routes";
+import { CSP_REPORT_ONLY } from "./lib/csp";
 
 const app: Express = express();
 app.disable("x-powered-by");
@@ -33,6 +34,8 @@ app.use(
 app.use((_req, res, next) => {
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   res.setHeader("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  // Report-Only: browsers list what the policy would block, nothing is blocked. Pages only; API answers are not documents.
+  if (!_req.path.startsWith("/api/")) res.setHeader("Content-Security-Policy-Report-Only", CSP_REPORT_ONLY);
   next();
 });
 
