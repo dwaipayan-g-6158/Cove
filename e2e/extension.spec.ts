@@ -264,6 +264,12 @@ test.describe("connected", () => {
         await nt.mouse.wheel(0, 200);
         await expect.poll(scrollLeft).toBeGreaterThan(0);
         expect(await nt.evaluate(() => window.scrollY)).toBe(0);
+        // 6b. Ctrl+wheel is the browser's zoom gesture: the strip leaves it alone, while a plain wheel is still taken
+        const wheelTaken = (ctrl: boolean) => strip.evaluate((e, c) => !e.dispatchEvent(new WheelEvent("wheel", { deltaY: 200, ctrlKey: c, bubbles: true, cancelable: true })), ctrl);
+        const before6b = await scrollLeft();
+        expect(await wheelTaken(true), "Ctrl+wheel is left to browser zoom").toBe(false);
+        expect(await scrollLeft()).toBe(before6b);
+        expect(await wheelTaken(false), "a plain wheel still scrolls the strip").toBe(true);
         // 7. clicking a fully visible tab does not make the strip jump
         const mid = await strip.evaluate((el) => {
           const s = el.getBoundingClientRect();
@@ -342,6 +348,80 @@ test.describe("connected", () => {
       expect(w.tabs).toBeLessThan(w.grid);
     } finally {
       await nt.setViewportSize({ width: 1440, height: 900 });
+    }
+  });
+
+  test("new tab: a group name wider than the strip is cut with an ellipsis, and its whole tab scrolls into view", async () => {
+    const name = `${RUN} a group name that is far wider than a narrow strip, so it has to be cut`.slice(0, 80);
+    const g = await api<{ id: number }>("/groups", { method: "POST", body: JSON.stringify({ name }) });
+    try {
+      await nt.setViewportSize({ width: 480, height: 800 });
+      await nt.reload();
+      const tab = nt.locator("#tabs-scroll [role=tab]").filter({ hasText: name });
+      await expect(tab).toHaveCount(1);
+      await tab.dispatchEvent("click"); // a DOM click, so Playwright does not scroll it first
+      await expect(tab).toHaveAttribute("aria-selected", "true");
+      const measure = () =>
+        nt.evaluate(() => {
+          const s = document.querySelector("#tabs-scroll")!.getBoundingClientRect();
+          const t = document.querySelector('#tabs-scroll [aria-selected="true"]')!;
+          const b = t.getBoundingClientRect();
+          const label = t.querySelector("span:not(.count)") as HTMLElement;
+          return { stripW: s.width, tabW: b.width, inside: b.left >= s.left - 1 && b.right <= s.right + 1, cut: label.scrollWidth > label.clientWidth, overflow: getComputedStyle(label).textOverflow, text: label.textContent };
+        });
+      await expect.poll(async () => (await measure()).stripW).toBeGreaterThan(0);
+      const m = await measure();
+      expect(m.tabW, "the tab is no wider than the strip").toBeLessThanOrEqual(m.stripW);
+      expect(m.cut, "the name is cut to fit").toBe(true);
+      expect(m.overflow).toBe("ellipsis");
+      await expect.poll(async () => (await measure()).inside, "the whole tab is in view").toBe(true);
+      expect(m.text, "the full name is still in the page").toBe(name);
+      expect(await tab.getAttribute("title"), "hover title carries the full name").toContain(name);
+    } finally {
+      await api(`/groups/${g.id}`, { method: "DELETE" }).catch(() => {});
+      await store(nt, { activeGroupId: groupId });
+      await nt.setViewportSize({ width: 1440, height: 900 });
+      await nt.reload();
+      await expect(tiles(nt)).toHaveCount(SEED.length, { timeout: 15_000 });
+    }
+  });
+
+  test("new tab: with no groups cached the pill stays hidden while they load, and when they never arrive", async () => {
+    const keep = await nt.evaluate(async () => (await chrome.storage.local.get("groups")).groups);
+    expect(keep, "the earlier tests cached the groups").toBeTruthy();
+    const groupsReq = /\/api\/groups(\?|$)/;
+    const fresh = async () => {
+      const p = await ctx.newPage();
+      p.on("pageerror", (e) => pageErrors.push(`newtab: ${e.message}`));
+      return p;
+    };
+    try {
+      await nt.evaluate(() => chrome.storage.local.remove("groups"));
+      // loading: the answer is held back, the page has got as far as its placeholders
+      const slow = await fresh();
+      let release!: () => void;
+      const gate = new Promise<void>((r) => (release = r));
+      await slow.route(groupsReq, async (route) => {
+        await gate;
+        await route.continue();
+      });
+      await slow.goto(`${base}/newtab.html`);
+      await expect(slow.locator("#grid .skeleton").first()).toBeVisible();
+      await expect(slow.locator("#tabs"), "no Manage-only pill while loading").toBeHidden();
+      release();
+      await expect(slow.locator("#tabs")).toBeVisible();
+      await expect(slow.locator("#tabs-scroll [role=tab]").first()).toBeVisible();
+      await slow.close();
+      // failed: the groups never arrive
+      await nt.evaluate(() => chrome.storage.local.remove("groups"));
+      const down = await fresh();
+      await down.route(groupsReq, (route) => route.abort());
+      await down.goto(`${base}/newtab.html`);
+      await expect(down.locator("#toast")).toContainText(/Offline/i, { timeout: 10_000 });
+      await expect(down.locator("#tabs"), "no Manage-only pill after a failed load").toBeHidden();
+      await down.close();
+    } finally {
+      await nt.evaluate((g) => chrome.storage.local.set({ groups: g }), keep);
     }
   });
 

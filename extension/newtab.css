@@ -117,6 +117,10 @@
 .tabs-scroll.fade-l { --fl: 28px; }
 .tabs-scroll.fade-r { --fr: 28px; }
 .tabs-scroll .tab:focus-visible { outline-offset: -2px; }
+/* A name longer than the strip is cut with an ellipsis (the hover title has all of it). The tab never grows past the strip less its two 32px
+   edge margins, so any group can be scrolled fully into view. */
+.tabs-scroll .tab { max-width: max(120px, calc(100% - 64px)); }
+.tabs-scroll .tab > span:not(.count) { overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------------------------------------------------------------- tiles */
 .grid {

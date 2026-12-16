@@ -532,6 +532,7 @@ $("tabs-scroll").addEventListener(
   "wheel",
   (e) => {
     const s = e.currentTarget;
+    if (e.ctrlKey) return; // Ctrl+wheel is the browser's zoom: leave it alone
     if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
     if (e.deltaY > 0 ? s.scrollLeft >= s.scrollWidth - s.clientWidth - 1 : s.scrollLeft <= 0) return;
     e.preventDefault();
