@@ -68,6 +68,74 @@ describe("saveSnapshot", () => {
   });
 });
 
+describe("saveSnapshot keeps what earlier sessions saved", () => {
+  const DAY = 24 * 3600 * 1000;
+  // Everything the session loaded was loaded at `at` (the time is simulated, so the entries' own dates are set too).
+  async function saved(build: (set: (key: unknown[], data: unknown) => void) => void, store: ReturnType<typeof memoryStore>, at: number, email = "dev@localhost") {
+    const qc = new QueryClient();
+    const set = (key: unknown[], data: unknown) => { qc.setQueryData(key, data, { updatedAt: at }); };
+    set(["/api/me"], { ...me, email });
+    build(set);
+    await saveSnapshot(qc, store, () => at);
+  }
+  const keysOf = (store: ReturnType<typeof memoryStore>) => store.value?.state.queries.map((q) => JSON.stringify(q.queryKey)).sort();
+
+  it("a session that did not open the library does not erase it from the copy", async () => {
+    const store = memoryStore();
+    await saved((set) => { set(["/api/dials"], [{ id: "1" }]); set(["/api/groups"], [{ id: "g-old" }]); }, store, 1000);
+    await saved((set) => set(["/api/groups"], [{ id: "g-new" }]), store, 2000);
+    assert.deepEqual(keysOf(store), ['["/api/dials"]', '["/api/groups"]', '["/api/me"]']);
+    const groups = store.value?.state.queries.find((q) => q.queryKey[0] === "/api/groups");
+    assert.deepEqual(groups?.state.data, [{ id: "g-new" }], "this session's answer wins");
+  });
+
+  it("never carries one person's data into another's copy", async () => {
+    const store = memoryStore();
+    await saved((set) => set(["/api/dials"], [{ id: "mine" }]), store, 1000, "a@b.test");
+    await saved((set) => set(["/api/groups"], []), store, 2000, "c@d.test");
+    assert.deepEqual(keysOf(store), ['["/api/groups"]', '["/api/me"]']);
+    assert.equal(store.value?.email, "c@d.test");
+  });
+
+  it("lets an entry go once it is older than the limit, even though the copy itself keeps being saved", async () => {
+    const store = memoryStore();
+    await saved((set) => set(["/api/dials"], [{ id: "1" }]), store, 1000);
+    await saved((set) => set(["/api/groups"], []), store, 1000 + 6 * DAY); // /api/dials is 6 days old: kept
+    assert.ok(keysOf(store)?.includes('["/api/dials"]'));
+    await saved((set) => set(["/api/groups"], []), store, 1000 + 8 * DAY); // 8 days old: gone
+    assert.ok(!keysOf(store)?.includes('["/api/dials"]'));
+  });
+
+  it("restores only the entries that are still inside the limit", async () => {
+    const store = memoryStore();
+    await saved((set) => set(["/api/dials"], [{ id: "1" }]), store, 1000);
+    await saved((set) => set(["/api/groups"], []), store, 1000 + 6 * DAY);
+    const qc = new QueryClient();
+    assert.equal(await restoreSnapshot(qc, store, () => 1000 + 6 * DAY + 2 * DAY, 7 * DAY), true);
+    assert.equal(qc.getQueryData(["/api/dials"]), undefined, "that entry is 8 days old now");
+    assert.deepEqual(qc.getQueryData(["/api/groups"]), []);
+  });
+});
+
+describe("stopping", () => {
+  it("keeps a save that is already under way from writing after it, so a delete made right after stopping is not undone", async () => {
+    const qc = new QueryClient();
+    qc.setQueryData(["/api/me"], me);
+    let release!: () => void;
+    const slowRead = new Promise<void>((r) => { release = r; });
+    const store = memoryStore();
+    const get = store.get;
+    store.get = async () => { await slowRead; return get(); };
+    const stop = startPersisting(qc, store, { delay: 5 });
+    qc.setQueryData(["/api/dials"], [{ id: "old" }]); // starts the timer; the save then waits on the read
+    await wait(40);
+    stop();
+    release();
+    await wait(30);
+    assert.equal(store.sets, 0, "the save that was under way wrote after it was stopped");
+  });
+});
+
 describe("restoreSnapshot", () => {
   it("puts the saved data back into a fresh client", async () => {
     const a = new QueryClient();

@@ -40,11 +40,29 @@ export function isNetworkError(e: unknown): boolean {
   return e instanceof TypeError && !e.message.startsWith("customFetch:");
 }
 
-export async function saveSnapshot(qc: QueryClient, store: SnapshotStore, now: () => number = Date.now): Promise<boolean> {
+/**
+ * Saves what this session loaded, and keeps what an earlier copy of the same person's held for queries this session has not loaded
+ * (a launch that never opened the library must not erase it), each for `maxAge` from when it was loaded. This session's answer always wins.
+ */
+export async function saveSnapshot(
+  qc: QueryClient,
+  store: SnapshotStore,
+  now: () => number = Date.now,
+  maxAge: number = OFFLINE_MAX_AGE_MS,
+  /** Asked again just before writing: false once saving has been stopped, even if this save began earlier. */
+  stillWanted: () => boolean = () => true,
+): Promise<boolean> {
   const me = qc.getQueryData<{ email?: string }>(["/api/me"]);
   if (!me?.email) return false;
-  const state = dehydrate(qc, { shouldDehydrateQuery: (q) => q.state.status === "success" && isOfflineQuery(q.queryKey) });
-  await store.set({ v: 1, savedAt: now(), email: me.email, state });
+  const fresh = dehydrate(qc, { shouldDehydrateQuery: (q) => q.state.status === "success" && isOfflineQuery(q.queryKey) });
+  const at = now();
+  const earlier = await store.get().catch(() => undefined);
+  const loaded = new Set(fresh.queries.map((q) => q.queryHash));
+  const kept = earlier && earlier.v === 1 && earlier.email === me.email
+    ? earlier.state.queries.filter((q) => !loaded.has(q.queryHash) && isOfflineQuery(q.queryKey) && at - q.state.dataUpdatedAt <= maxAge)
+    : [];
+  if (!stillWanted()) return false;
+  await store.set({ v: 1, savedAt: at, email: me.email, state: { ...fresh, queries: [...fresh.queries, ...kept] } });
   return true;
 }
 
@@ -62,7 +80,7 @@ export async function restoreSnapshot(
       await store.clear();
       return false;
     }
-    hydrate(qc, snap.state);
+    hydrate(qc, { ...snap.state, queries: snap.state.queries.filter((q) => now() - q.state.dataUpdatedAt <= maxAge) });
     return true;
   } catch {
     return false;
@@ -76,10 +94,11 @@ export async function restoreSnapshot(
 export function startPersisting(qc: QueryClient, store: SnapshotStore, opts: { delay?: number; now?: () => number } = {}): () => void {
   const { delay = 1000, now = Date.now } = opts;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let live = true;
   const unsubscribe = qc.getQueryCache().subscribe((event) => {
     if (event.type !== "updated" || event.action.type !== "success") return;
     clearTimeout(timer);
-    timer = setTimeout(() => { saveSnapshot(qc, store, now).catch(() => undefined); }, delay);
+    timer = setTimeout(() => { saveSnapshot(qc, store, now, OFFLINE_MAX_AGE_MS, () => live).catch(() => undefined); }, delay);
   });
-  return () => { clearTimeout(timer); unsubscribe(); };
+  return () => { live = false; clearTimeout(timer); unsubscribe(); };
 }
