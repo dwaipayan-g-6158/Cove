@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { HEALTH_META } from "@/lib/cove";
 import { useAppearance } from "@/lib/appearance";
 import { BRAND_ICON, SQUIRCLE_PATH, type IconPalette } from "@/lib/themes";
-import { isUserPicture, minimalThumbUri } from "@/lib/thumbs";
+import { isUserPicture, minimalThumbUri, thumbMode } from "@/lib/thumbs";
 
 /** The Haven mark in its app-icon squircle. Follows the theme when "Match app icon to theme" is on. */
 export function CoveMark({ className, size = 28, palette, bare }: { className?: string; size?: number; palette?: IconPalette; bare?: boolean }) {
@@ -58,7 +58,7 @@ export function CoveWordmark({ className }: { className?: string }) {
  * link) are always shown as is.
  */
 export function Thumb({
-  thumbnailUrl, faviconUrl, title, domain, pending, className, contentType, source, siteColor, siteDark, url, siteLayout,
+  thumbnailUrl, faviconUrl, title, domain, pending, className, contentType, source, siteColor, siteDark, url, siteLayout, framed,
 }: {
   thumbnailUrl?: string | null; faviconUrl?: string | null; title: string; domain: string; pending?: boolean; className?: string;
   contentType?: string | null; source?: string | null;
@@ -70,6 +70,8 @@ export function Thumb({
   url?: string | null;
   /** Where the page's main parts sit, read by the server; the minimal picture follows it. */
   siteLayout?: unknown;
+  /** The Framed tile style: always the real page picture, else the site's logo on white. */
+  framed?: boolean;
 }) {
   const { settings, isDark } = useAppearance();
   const style = settings?.thumbStyle ?? "minimal";
@@ -88,9 +90,9 @@ export function Thumb({
   );
   const letter = (title || domain || "?").trim().charAt(0).toUpperCase();
 
-  const mode = hasPicture && (userPicked || style === "picture") ? "picture" : hasPicture && style === "soft" ? "soft" : "minimal";
+  const mode = thumbMode({ hasPicture, userPicked, style, framed });
   return (
-    <div className={cn("relative overflow-hidden bg-muted", className)}>
+    <div className={cn("relative overflow-hidden", framed ? "bg-white" : "bg-muted", className)}>
       {mode === "picture" && (
         <img src={thumbnailUrl!} alt="" loading="lazy" onError={() => setThumbOk(false)} className="absolute inset-0 h-full w-full object-cover object-top" />
       )}
@@ -107,6 +109,17 @@ export function Thumb({
           </div>
         </>
       )}
+      {mode === "logo" && (
+        <div className="absolute inset-0 flex items-center justify-center">
+          {faviconUrl && favOk ? (
+            <img src={faviconUrl} alt="" onError={() => setFavOk(false)} className="aspect-square h-[72%] object-contain" draggable={false} />
+          ) : (
+            <svg viewBox="0 0 100 100" className="aspect-square h-[72%] font-display" aria-hidden>
+              <text x="50" y="50" textAnchor="middle" dominantBaseline="central" fontSize="64" fontWeight="600" fill="#202124">{letter}</text>
+            </svg>
+          )}
+        </div>
+      )}
       {mode === "minimal" && <img src={minimal} alt="" className="absolute inset-0 h-full w-full object-cover object-top" draggable={false} />}
       {pending && (
         <div className="absolute inset-0 flex items-end justify-center pb-2">
@@ -120,7 +133,7 @@ export function Thumb({
   );
 }
 
-export type DialStyle = "classic" | "reveal" | "badge" | "logo" | "flip" | "spotlight";
+export type DialStyle = "classic" | "reveal" | "badge" | "logo" | "flip" | "spotlight" | "frame";
 
 export const DIAL_STYLES: Array<{ id: DialStyle; label: string; hint: string }> = [
   { id: "flip", label: "Flip card", hint: "Logo, colour and name up front; flips to the page picture on hover." },
@@ -129,6 +142,7 @@ export const DIAL_STYLES: Array<{ id: DialStyle; label: string; hint: string }> 
   { id: "reveal", label: "Hover reveal", hint: "Page picture; the logo appears over it on hover." },
   { id: "spotlight", label: "Spotlight", hint: "Logo tiles; hovering one dims the rest and shows its picture." },
   { id: "classic", label: "Classic", hint: "The page picture only." },
+  { id: "frame", label: "Framed", hint: "A white frame around the real page picture, name below." },
 ];
 
 /** A stable colour for a site: the colour Cove read from the page, else one derived from the domain. */
@@ -167,7 +181,7 @@ type ThumbProps = Parameters<typeof Thumb>[0];
  */
 export function DialFace({ style, ...p }: ThumbProps & { style: DialStyle }) {
   // A picture the user chose for this tile is the tile, in every style (the styles below keep the picture for hover).
-  if (isUserPicture(p.source) && p.thumbnailUrl) return <Thumb {...p} className={cn(p.className, style === "spotlight" && "dial-spotlight")} />;
+  if (isUserPicture(p.source) && p.thumbnailUrl) return <Thumb {...p} framed={style === "frame"} className={cn(p.className, style === "spotlight" && "dial-spotlight")} />;
   const bg = brandColor(p.siteColor, p.domain);
   const ink = inkFor(bg);
   const picture = <Thumb {...p} className="absolute inset-0" />;
@@ -178,6 +192,8 @@ export function DialFace({ style, ...p }: ThumbProps & { style: DialStyle }) {
   switch (style) {
     case "classic":
       return <Thumb {...p} />;
+    case "frame":
+      return <Thumb {...p} framed />;
     case "reveal":
       return shell(<>
         <div className="absolute inset-0 transition duration-300 group-hover:scale-105 group-hover:blur-sm group-hover:brightness-75">{picture}</div>

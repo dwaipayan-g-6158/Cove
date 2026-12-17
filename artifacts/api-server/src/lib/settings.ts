@@ -23,7 +23,7 @@ export interface Prefs {
   matchIcon: boolean;
   thumbStyle: "minimal" | "soft" | "picture";
   /** How a home tile looks at rest and on hover. */
-  dialStyle: "classic" | "reveal" | "badge" | "logo" | "flip" | "spotlight";
+  dialStyle: "classic" | "reveal" | "badge" | "logo" | "flip" | "spotlight" | "frame";
   /** "theme" = use the theme's own colour; otherwise a legacy accent id or #hex override. */
   accent: string;
   backgroundLight: string | null;

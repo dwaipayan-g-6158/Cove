@@ -7,7 +7,7 @@
  */
 
 /**
- * How home tiles look. classic = picture only, reveal = logo on hover, badge = corner logo that grows, logo = logo on site colour with picture on hover, flip = logo card that flips to the picture, spotlight = logo tile that dims the others on hover
+ * How home tiles look. classic = picture only, reveal = logo on hover, badge = corner logo that grows, logo = logo on site colour with picture on hover, flip = logo card that flips to the picture, spotlight = logo tile that dims the others on hover, frame = real page picture in a white frame with the name underneath
  */
 export type SettingsDialStyle = typeof SettingsDialStyle[keyof typeof SettingsDialStyle];
 
@@ -19,4 +19,5 @@ export const SettingsDialStyle = {
   logo: 'logo',
   flip: 'flip',
   spotlight: 'spotlight',
+  frame: 'frame',
 } as const;

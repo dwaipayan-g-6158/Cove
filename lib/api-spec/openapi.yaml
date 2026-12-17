@@ -2340,8 +2340,8 @@ components:
           description: How tile pictures are drawn. minimal = text-free abstract preview, soft = blurred page picture, picture = the page picture as is
         dialStyle:
           type: string
-          enum: [classic, reveal, badge, logo, flip, spotlight]
-          description: How home tiles look. classic = picture only, reveal = logo on hover, badge = corner logo that grows, logo = logo on site colour with picture on hover, flip = logo card that flips to the picture, spotlight = logo tile that dims the others on hover
+          enum: [classic, reveal, badge, logo, flip, spotlight, frame]
+          description: How home tiles look. classic = picture only, reveal = logo on hover, badge = corner logo that grows, logo = logo on site colour with picture on hover, flip = logo card that flips to the picture, spotlight = logo tile that dims the others on hover, frame = real page picture in a white frame with the name underneath
         accent:
           type: string
           description: '"theme" uses the theme''s own colour; otherwise an accent id or #hex override'
@@ -2399,7 +2399,7 @@ components:
           enum: [minimal, soft, picture]
         dialStyle:
           type: string
-          enum: [classic, reveal, badge, logo, flip, spotlight]
+          enum: [classic, reveal, badge, logo, flip, spotlight, frame]
         accent: { type: string }
         backgroundLight: { type: ["string", "null"] }
         backgroundDark: { type: ["string", "null"] }

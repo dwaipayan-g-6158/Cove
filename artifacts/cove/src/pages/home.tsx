@@ -192,6 +192,32 @@ function GridTile({ d, idx, showTitles, selecting, selected, draggable, density,
   const pending = d.enrichmentStatus === "pending" || d.enrichmentStatus === "processing";
   const { settings } = useAppearance();
   const dialStyle: DialStyle = settings?.dialStyle ?? "flip";
+  const framed = dialStyle === "frame";
+  const overlays = (
+    <>
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/35 to-transparent opacity-0 transition-opacity group-hover:opacity-100" />
+      <div className="absolute left-2 top-2 flex gap-1">
+        {d.pinned && <span className="pop-in flex h-6 w-6 items-center justify-center rounded-full bg-dawn text-white shadow"><Icon icon="lucide:pin" className="h-3 w-3" /></span>}
+        {d.healthStatus === "broken" && <span className="flex h-6 w-6 items-center justify-center rounded-full bg-destructive text-white shadow"><Icon icon="lucide:unlink" className="h-3 w-3" /></span>}
+      </div>
+      {(selecting || selected) && (
+        <span className={cn("absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white shadow transition", selected ? "bg-primary text-primary-foreground" : "bg-black/20")}>
+          {selected && <Icon icon="lucide:check" className="pop-in h-3.5 w-3.5" />}
+        </span>
+      )}
+      {d.notes ? (
+        <span className="pointer-events-none absolute inset-x-2 bottom-2 line-clamp-2 rounded-lg bg-black/55 px-2 py-1 text-[11px] leading-snug text-white opacity-0 backdrop-blur transition-opacity group-hover:opacity-100" data-testid={`text-tile-note-${d.id}`}>
+          <Icon icon="lucide:sticky-note" className="mr-1 inline h-3 w-3 align-[-2px]" />{d.notes}
+        </span>
+      ) : d.visitCount > 0 && (
+        <span className="absolute bottom-2 right-2 rounded-full bg-black/40 px-2 py-0.5 font-mono text-[10px] text-white opacity-0 backdrop-blur transition-opacity group-hover:opacity-100">{d.visitCount} visits</span>
+      )}
+      {idx < 9 && density === "comfortable" && !d.pinned && d.healthStatus !== "broken" && (
+        <kbd className="glass absolute left-2 top-2 grid h-5 min-w-5 place-items-center rounded-md px-1 font-sans text-[10px] font-semibold text-[hsl(var(--text-2))] opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">{idx + 1}</kbd>
+      )}
+    </>
+  );
+  const face = (cls: string) => <DialFace style={dialStyle} thumbnailUrl={d.thumbnailUrl} faviconUrl={d.faviconUrl} title={d.title} domain={d.domain} contentType={d.contentType} source={d.thumbnailSource} siteColor={d.siteColor} siteDark={d.siteDark} url={d.url} siteLayout={d.siteLayout} pending={pending} className={cls} />;
   return (
     <motion.div
       ref={setNodeRef}
@@ -214,43 +240,60 @@ function GridTile({ d, idx, showTitles, selecting, selected, draggable, density,
               listeners?.onKeyDown?.(e);
             }}
             className={cn(
-              "group block w-full rounded-2xl text-left outline-none transition-transform duration-200 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background",
+              "group block w-full text-left outline-none transition-transform duration-200 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background",
+              framed ? "rounded-[6px]" : "rounded-2xl",
               isDragging ? "scale-105 cursor-grabbing" : "hover:-translate-y-1",
             )}
             data-testid={`tile-dial-${d.id}`}
           >
-            <div title={d.notes ?? undefined} className={cn("tile-shadow relative overflow-hidden rounded-tile border border-border bg-card transition-[box-shadow,transform] duration-300 group-hover:ring-4 group-hover:ring-primary/12", density === "compact" && "rounded-[calc(var(--tile-radius)*0.7)]", selected && "ring-2 ring-primary", isDragging && "shadow-xl")}>
-              <DialFace style={dialStyle} thumbnailUrl={d.thumbnailUrl} faviconUrl={d.faviconUrl} title={d.title} domain={d.domain} contentType={d.contentType} source={d.thumbnailSource} siteColor={d.siteColor} siteDark={d.siteDark} url={d.url} siteLayout={d.siteLayout} pending={pending} className={cn("aspect-[16/10] w-full", dialStyle === "classic" && "transition-transform duration-500 group-hover:scale-[1.03]")} />
-              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/35 to-transparent opacity-0 transition-opacity group-hover:opacity-100" />
-              <div className="absolute left-2 top-2 flex gap-1">
-                {d.pinned && <span className="pop-in flex h-6 w-6 items-center justify-center rounded-full bg-dawn text-white shadow"><Icon icon="lucide:pin" className="h-3 w-3" /></span>}
-                {d.healthStatus === "broken" && <span className="flex h-6 w-6 items-center justify-center rounded-full bg-destructive text-white shadow"><Icon icon="lucide:unlink" className="h-3 w-3" /></span>}
-              </div>
-              {(selecting || selected) && (
-                <span className={cn("absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white shadow transition", selected ? "bg-primary text-primary-foreground" : "bg-black/20")}>
-                  {selected && <Icon icon="lucide:check" className="pop-in h-3.5 w-3.5" />}
-                </span>
-              )}
-              {d.notes ? (
-                <span className="pointer-events-none absolute inset-x-2 bottom-2 line-clamp-2 rounded-lg bg-black/55 px-2 py-1 text-[11px] leading-snug text-white opacity-0 backdrop-blur transition-opacity group-hover:opacity-100" data-testid={`text-tile-note-${d.id}`}>
-                  <Icon icon="lucide:sticky-note" className="mr-1 inline h-3 w-3 align-[-2px]" />{d.notes}
-                </span>
-              ) : d.visitCount > 0 && (
-                <span className="absolute bottom-2 right-2 rounded-full bg-black/40 px-2 py-0.5 font-mono text-[10px] text-white opacity-0 backdrop-blur transition-opacity group-hover:opacity-100">{d.visitCount} visits</span>
-              )}
-              {idx < 9 && density === "comfortable" && !d.pinned && d.healthStatus !== "broken" && (
-                <kbd className="glass absolute left-2 top-2 grid h-5 min-w-5 place-items-center rounded-md px-1 font-sans text-[10px] font-semibold text-[hsl(var(--text-2))] opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">{idx + 1}</kbd>
-              )}
-            </div>
-            {showTitles && (
-              <div className={cn("px-0.5", density === "compact" ? "mt-1.5" : "mt-2.5")}>
-                <div className="flex items-center gap-2">
-                  <Favicon url={d.faviconUrl} domain={d.domain} className={cn("shrink-0 rounded", density === "compact" ? "h-3.5 w-3.5" : "h-4 w-4")} />
-                  <span className={cn("truncate font-medium", density === "compact" ? "text-xs" : "text-[13px]")}>{d.title}</span>
-                  {d.notes && density === "compact" && <Icon icon="lucide:sticky-note" className="h-3 w-3 shrink-0 text-muted-foreground" />}
+            {framed ? (
+              <div title={d.notes ?? undefined} className={cn("relative rounded-[4px] bg-white px-1 pt-1 shadow-[0_0_0_1px_rgb(0_0_0/0.08),0_1px_3px_rgb(0_0_0/0.25)] transition-shadow duration-300 group-hover:shadow-[0_0_0_1px_rgb(0_0_0/0.08),0_8px_20px_-6px_rgb(0_0_0/0.35)]", density === "compact" && "px-[3px] pt-[3px]", !showTitles && "pb-1", selected && "ring-2 ring-primary", isDragging && "shadow-xl")}>
+                <div className="relative overflow-hidden">
+                  {face("aspect-video w-full")}
+                  {overlays}
                 </div>
-                {density === "comfortable" && <div className="mt-0.5 truncate pl-6 text-[11.5px] text-muted-foreground">{tileSubline(d)}</div>}
+                {showTitles && (
+                  <div className={cn("flex items-center justify-center px-2", density === "compact" ? "h-[30px]" : "h-[37px]")}>
+                    <span className={cn("truncate font-normal leading-none text-[#202124]", density === "compact" ? "text-[12.5px]" : "text-[14px]")}>{d.title}</span>
+                  </div>
+                )}
               </div>
+            ) : (
+              <>
+                <div title={d.notes ?? undefined} className={cn("tile-shadow relative overflow-hidden rounded-tile border border-border bg-card transition-[box-shadow,transform] duration-300 group-hover:ring-4 group-hover:ring-primary/12", density === "compact" && "rounded-[calc(var(--tile-radius)*0.7)]", selected && "ring-2 ring-primary", isDragging && "shadow-xl")}>
+                  {face(cn("aspect-[16/10] w-full", dialStyle === "classic" && "transition-transform duration-500 group-hover:scale-[1.03]"))}
+                  <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/35 to-transparent opacity-0 transition-opacity group-hover:opacity-100" />
+                  <div className="absolute left-2 top-2 flex gap-1">
+                    {d.pinned && <span className="pop-in flex h-6 w-6 items-center justify-center rounded-full bg-dawn text-white shadow"><Icon icon="lucide:pin" className="h-3 w-3" /></span>}
+                    {d.healthStatus === "broken" && <span className="flex h-6 w-6 items-center justify-center rounded-full bg-destructive text-white shadow"><Icon icon="lucide:unlink" className="h-3 w-3" /></span>}
+                  </div>
+                  {(selecting || selected) && (
+                    <span className={cn("absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white shadow transition", selected ? "bg-primary text-primary-foreground" : "bg-black/20")}>
+                      {selected && <Icon icon="lucide:check" className="pop-in h-3.5 w-3.5" />}
+                    </span>
+                  )}
+                  {d.notes ? (
+                    <span className="pointer-events-none absolute inset-x-2 bottom-2 line-clamp-2 rounded-lg bg-black/55 px-2 py-1 text-[11px] leading-snug text-white opacity-0 backdrop-blur transition-opacity group-hover:opacity-100" data-testid={`text-tile-note-${d.id}`}>
+                      <Icon icon="lucide:sticky-note" className="mr-1 inline h-3 w-3 align-[-2px]" />{d.notes}
+                    </span>
+                  ) : d.visitCount > 0 && (
+                    <span className="absolute bottom-2 right-2 rounded-full bg-black/40 px-2 py-0.5 font-mono text-[10px] text-white opacity-0 backdrop-blur transition-opacity group-hover:opacity-100">{d.visitCount} visits</span>
+                  )}
+                  {idx < 9 && density === "comfortable" && !d.pinned && d.healthStatus !== "broken" && (
+                    <kbd className="glass absolute left-2 top-2 grid h-5 min-w-5 place-items-center rounded-md px-1 font-sans text-[10px] font-semibold text-[hsl(var(--text-2))] opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">{idx + 1}</kbd>
+                  )}
+                </div>
+                {showTitles && (
+                  <div className={cn("px-0.5", density === "compact" ? "mt-1.5" : "mt-2.5")}>
+                    <div className="flex items-center gap-2">
+                      <Favicon url={d.faviconUrl} domain={d.domain} className={cn("shrink-0 rounded", density === "compact" ? "h-3.5 w-3.5" : "h-4 w-4")} />
+                      <span className={cn("truncate font-medium", density === "compact" ? "text-xs" : "text-[13px]")}>{d.title}</span>
+                      {d.notes && density === "compact" && <Icon icon="lucide:sticky-note" className="h-3 w-3 shrink-0 text-muted-foreground" />}
+                    </div>
+                    {density === "comfortable" && <div className="mt-0.5 truncate pl-6 text-[11.5px] text-muted-foreground">{tileSubline(d)}</div>}
+                  </div>
+                )}
+              </>
             )}
           </button>
         </ContextMenuTrigger>

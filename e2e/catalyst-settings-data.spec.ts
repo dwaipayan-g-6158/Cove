@@ -241,7 +241,7 @@ test("accent, tile pictures, tile style, wallpaper, wallpaper strength and typef
       await clickSave(page, page.getByTestId("seg-thumbs-" + v));
       expect((await getSettings(page.request)).thumbStyle).toBe(v);
     }
-    for (const v of ["classic", "reveal", "badge", "logo", "spotlight", "flip"]) {
+    for (const v of ["classic", "reveal", "badge", "logo", "spotlight", "frame", "flip"]) {
       await clickSave(page, page.getByTestId("seg-dial-style-" + v));
       expect((await getSettings(page.request)).dialStyle).toBe(v);
     }
