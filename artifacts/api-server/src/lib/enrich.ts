@@ -75,6 +75,11 @@ export function faviconFallback(domain: string): string {
   return googleFaviconUrl(domain);
 }
 
+/** Pictures the user chose (an upload, an image link, a page capture) are never replaced by an automatic retake. */
+export function retakeable(source: string | null | undefined): boolean {
+  return source !== "upload" && source !== "custom" && source !== "capture";
+}
+
 /** The fields a user can edit while enrichment runs. */
 type UserEditable = Pick<Dial, "title" | "titleLocked" | "description" | "tags" | "category" | "contentType">;
 

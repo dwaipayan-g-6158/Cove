@@ -41,7 +41,7 @@ const PROTECTED: Array<[string, string]> = [
   ["GET", "/api/groups"], ["POST", "/api/groups"], ["POST", "/api/groups/reorder"], ["PATCH", "/api/groups/1"], ["DELETE", "/api/groups/1"],
   ["PUT", "/api/groups/1/password"], ["POST", "/api/groups/1/unlock"], ["PUT", "/api/groups/1/share"],
   ["GET", "/api/dials"], ["POST", "/api/dials"], ["POST", "/api/dials/preview"], ["POST", "/api/dials/bulk"], ["POST", "/api/dials/bulk-action"],
-  ["POST", "/api/dials/refresh-layouts"], ["POST", "/api/dials/reorder"], ["GET", "/api/dials/duplicates"], ["POST", "/api/dials/merge"],
+  ["POST", "/api/dials/refresh-layouts"], ["POST", "/api/dials/retake-pictures"], ["POST", "/api/dials/reorder"], ["GET", "/api/dials/duplicates"], ["POST", "/api/dials/merge"],
   ["GET", "/api/dials/1"], ["PATCH", "/api/dials/1"], ["DELETE", "/api/dials/1"], ["POST", "/api/dials/1/visit"], ["POST", "/api/dials/1/thumbnail"], ["POST", "/api/dials/1/refresh"],
   ["GET", "/api/library/facets"], ["GET", "/api/library/summary"], ["GET", "/api/library/activity"], ["GET", "/api/tags"], ["POST", "/api/tags/rename"], ["GET", "/api/rediscover"],
   ["GET", "/api/search"], ["GET", "/api/search/status"], ["GET", "/api/search/index"], ["POST", "/api/search/selections"],

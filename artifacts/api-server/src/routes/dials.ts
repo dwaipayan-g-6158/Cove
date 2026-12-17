@@ -29,7 +29,7 @@ import {
 } from "../lib/library";
 import { canonicalUrl, domainOf, normalizeInputUrl, titleFromUrl } from "../lib/urls";
 import { fetchPage, parseMeta } from "../lib/fetchPage";
-import { enrichDial, faviconFallback, FULL_SINGLE, LAYOUT_ONLY, markPending, queueEnrichment, queueHealthChecks } from "../lib/enrich";
+import { enrichDial, faviconFallback, FULL_SINGLE, LAYOUT_ONLY, markPending, queueEnrichment, queueHealthChecks, retakeable } from "../lib/enrich";
 import { createJob, runningJob, serializeJob } from "../lib/jobs";
 import { captureFailureMessage, captureWithin, downloadImage, storeImage, thumbnailPublicUrl } from "../lib/thumbnails";
 import type { SiteLayoutData } from "../lib/layout";
@@ -316,6 +316,24 @@ router.post("/dials/refresh-layouts", async (req, res) => {
   const job = await createJob(userId, "thumbnails", ids.length, LAYOUT_JOB_MESSAGE);
   queueEnrichment(ids, { ...LAYOUT_ONLY, forceLayout: !!body.all }, job.id);
   if (ids.length) await logActivity(userId, "enriched", `Refreshing tile pictures for ${ids.length} link${ids.length === 1 ? "" : "s"}`);
+  res.status(202).json(serializeJob(job));
+});
+
+const RETAKE_JOB_MESSAGE = "Retaking tile pictures";
+
+router.post("/dials/retake-pictures", async (req, res) => {
+  const userId = uid(req);
+  // One at a time per user: a second click returns the job that is already running.
+  const running = await runningJob(userId, "thumbnails", RETAKE_JOB_MESSAGE);
+  if (running) {
+    res.status(202).json(serializeJob(running));
+    return;
+  }
+  // Filtered here, not in SQL: a NOT IN would also drop the links whose source is null.
+  const ids = (await dialsRepo.listForUser(st(), userId)).filter((d) => retakeable(d.thumbnailSource)).map((d) => d.id);
+  const job = await createJob(userId, "thumbnails", ids.length, RETAKE_JOB_MESSAGE);
+  queueEnrichment(ids, { thumbnail: true, forceThumbnail: true, screenshotFirst: true }, job.id);
+  if (ids.length) await logActivity(userId, "enriched", `Retaking pictures for ${ids.length} link${ids.length === 1 ? "" : "s"}`);
   res.status(202).json(serializeJob(job));
 });
 

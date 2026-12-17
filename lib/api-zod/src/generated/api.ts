@@ -532,6 +532,25 @@ export const RefreshDialLayoutsResponse = zod.object({
 })
 
 
+/**
+ * @summary Take a fresh real screenshot of every link in the background. Pictures the user chose (upload, image link, page capture) are kept.
+ */
+export const retakeDialPicturesResponseIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
+export const RetakeDialPicturesResponse = zod.object({
+  "id": zod.string().regex(retakeDialPicturesResponseIdRegExp),
+  "kind": zod.enum(['import', 'health', 'enrich', 'thumbnails']),
+  "status": zod.enum(['queued', 'running', 'done', 'failed']),
+  "total": zod.int(),
+  "processed": zod.int(),
+  "failed": zod.int(),
+  "message": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "finishedAt": zod.coerce.date().nullable()
+})
+
+
 export const ReorderDialsBody = zod.object({
   "groupId": zod.string().nullish(),
   "ids": zod.array(zod.string())

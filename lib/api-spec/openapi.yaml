@@ -315,6 +315,17 @@ paths:
           content:
             application/json:
               schema: { $ref: "#/components/schemas/Job" }
+  /dials/retake-pictures:
+    post:
+      operationId: retakeDialPictures
+      tags: [dials]
+      summary: Take a fresh real screenshot of every link in the background. Pictures the user chose (upload, image link, page capture) are kept.
+      responses:
+        "202":
+          description: Job started (or the one already running)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Job" }
   /dials/reorder:
     post:
       operationId: reorderDials
