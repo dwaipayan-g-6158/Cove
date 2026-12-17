@@ -54,12 +54,14 @@ describe("Content-Security-Policy-Report-Only", () => {
       const r = await fetch(base + p);
       assert.equal(r.status, 200, p);
       assert.equal(r.headers.get("content-security-policy-report-only"), null, p);
+      assert.equal(r.headers.get("content-security-policy"), null, p + " must not enforce either");
     }
   });
 
   it("is not added to API answers", async () => {
     const r = await fetch(base + "/api/healthz");
     assert.equal(r.headers.get("content-security-policy-report-only"), null);
+    assert.equal(r.headers.get("content-security-policy"), null, "and nothing enforces on an API answer");
   });
 
   it("allows what the app uses and nothing more for scripts", async () => {
