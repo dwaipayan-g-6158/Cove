@@ -127,6 +127,9 @@ export default defineConfig({
   },
   // Same /api forwarding as dev so a production build can be tested locally (e2e PWA checks).
   preview: {
+    // The real host answers every response (assets included) with "Vary: Origin" (app.ts: cors({ origin: true })). Say so here too, or a Cache API match that
+    // ignores Origin differences would pass these tests and still fail on Catalyst.
+    headers: { Vary: 'Origin' },
     proxy: {
       // Keep the browser's Host: the API refuses a write whose Origin host differs from the Host it sees.
       '/api': { target: `http://localhost:${process.env.API_PORT ?? '8080'}`, changeOrigin: false },

@@ -89,7 +89,7 @@ test.describe("PWA", () => {
   });
 
   // The app requests every page's script once it is idle, and the worker caches what passes through it: a page never opened online still opens offline.
-  test("production build: a first visit, with no reload, ends with every script and stylesheet cached", async ({ page, browserName }) => {
+  test("production build: a first visit, with no reload, ends with every script and stylesheet cached, and the page boots offline", async ({ page, context, browserName }) => {
     test.skip(browserName !== "chromium", "Chromium-only");
     test.skip(!process.env.COVE_PWA_PROD, "set COVE_PWA_PROD=1 and point COVE_URL at `vite preview`");
     const dist = process.env.COVE_DIST ?? path.resolve("artifacts/cove/dist/public/assets");
@@ -104,6 +104,15 @@ test.describe("PWA", () => {
       for (const k of await caches.keys()) for (const r of await (await caches.open(k)).keys()) cached.add(new URL(r.url).pathname.replace("/assets/", ""));
       return files.filter((f) => !cached.has(f));
     }, built), { timeout: 20_000, message: "built files still not cached after a first visit" }).toEqual([]);
+
+    // The files were stored by the idle prefetch (a plain fetch), the page asks for them with an Origin header, and the host varies its answers by Origin (see vite.config.ts preview).
+    await context.setOffline(true);
+    try {
+      await page.reload();
+      await expect(page.locator("#root > *").first()).toBeAttached({ timeout: 10_000 });
+    } finally {
+      await context.setOffline(false);
+    }
   });
 
   test("production build: every script and stylesheet is cached, and a page's script loads from the cache offline", async ({ page, context, browserName }) => {
