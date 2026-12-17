@@ -1,5 +1,7 @@
 import { Suspense, useEffect, type ReactNode } from "react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { queryClient } from "@/lib/query-client";
+import { isNetworkError } from "@/lib/offline-cache";
 import { AuthShow, CatalystSignIn, SessionBridge } from "@/lib/auth";
 import { CatalystBounceRoute } from "@/components/catalyst-bounce";
 import { Route, Switch, Redirect, useLocation, Router as WouterRouter } from "wouter";
@@ -21,8 +23,6 @@ import {
   VaultPage, VaultUserPage, VaultAuditPage, VaultBookmarksPage,
 } from "@/lib/lazy-pages";
 import { LandingPage, WelcomePage, SharedGroupPage, AuthFrame } from "@/pages/public";
-
-const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } } });
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
@@ -65,9 +65,10 @@ function SuperOnly({ children }: { children: ReactNode }) {
 
 /** Signed in + activated → app; signed in + not activated → /welcome. */
 function ActivatedGate({ children }: { children: (activated: boolean) => ReactNode }) {
-  const { data: me, isLoading, isError } = useGetMe({ query: { queryKey: getGetMeQueryKey(), retry: false } });
+  const { data: me, isLoading, isError, error } = useGetMe({ query: { queryKey: getGetMeQueryKey(), retry: false } });
   if (isLoading) return <Splash />;
-  return <>{children(!isError && !!me?.activated)}</>;
+  // A failed request that never got an answer (offline) must not read as "not activated"; the copy of /api/me is still good.
+  return <>{children(!!me?.activated && (!isError || isNetworkError(error)))}</>;
 }
 
 function ProtectedApp() {

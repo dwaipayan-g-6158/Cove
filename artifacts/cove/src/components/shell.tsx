@@ -12,6 +12,7 @@ import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { SpotlightDialog } from "@/components/spotlight";
 import { GO_TO, ShortcutsDialog } from "@/components/shortcuts";
 import { Onboarding } from "@/components/onboarding";
+import { OfflineBanner } from "@/components/offline-banner";
 import { WorkspaceSwitcher } from "@/components/workspace-switcher";
 import { useWorkspaceAutoSwitch } from "@/lib/workspaces";
 import { isTypingTarget } from "@/lib/links";
@@ -268,6 +269,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </Sheet>
       {/* Bottom padding clears the floating "+" button (top edge ≈ 8.75rem) and the bottom nav. */}
       <main className="relative z-10 pb-[calc(10rem+env(safe-area-inset-bottom))] lg:pl-[248px] lg:pb-0">
+        <OfflineBanner />
         {/* No AnimatePresence "wait" exit: it could stall at opacity 0 and leave a page blank until reload. */}
         <motion.div
           key={loc.split("/")[1]}

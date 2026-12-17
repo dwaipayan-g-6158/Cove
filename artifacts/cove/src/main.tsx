@@ -1,25 +1,34 @@
 import { createRoot } from 'react-dom/client';
+import { addCollection } from '@iconify/react';
+import coveIcons from 'virtual:cove-icons';
 import { toast } from 'sonner';
 
 import App from './App';
 import { ErrorBoundary } from '@/components/error-boundary';
 import { applyLastAppearance } from '@/lib/last-appearance';
+import { prepareOffline } from '@/lib/query-client';
 
 import './index.css';
+
+// The icons the app names are in the bundle, so they draw offline and without a request each.
+addCollection(coveIcons);
 
 // Before first paint: the last signed-in theme and dark mode (or the OS preference), so sign-in looks like your Cove.
 applyLastAppearance();
 
-createRoot(document.getElementById('root')!, {
-  // Keeps caught errors off reportError(), which would raise the dev overlay.
-  onCaughtError: (error, errorInfo) => {
-    console.error(error, errorInfo.componentStack);
-  },
-}).render(
-  <ErrorBoundary>
-    <App />
-  </ErrorBoundary>,
-);
+// Offline at start: the saved copy of the signed-in user's data goes back first, so the app opens signed in (see lib/offline-cache.ts).
+void prepareOffline().then(() => {
+  createRoot(document.getElementById('root')!, {
+    // Keeps caught errors off reportError(), which would raise the dev overlay.
+    onCaughtError: (error, errorInfo) => {
+      console.error(error, errorInfo.componentStack);
+    },
+  }).render(
+    <ErrorBoundary>
+      <App />
+    </ErrorBoundary>,
+  );
+});
 
 // Offline app shell + installability. Skipped inside the desktop (Tauri) shell, which is not a browser tab.
 if ('serviceWorker' in navigator && !('__TAURI_INTERNALS__' in window)) {
