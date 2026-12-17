@@ -971,7 +971,7 @@ function RetakePicturesRow({ available }: { available: boolean }) {
   const job = useJobPoll(jobId, (j) => {
     void qc.invalidateQueries({ queryKey: ["/api/dials"] });
     void qc.invalidateQueries({ queryKey: ["/api/groups"] });
-    toast.success(j.total ? `Retook pictures for ${j.processed - j.failed} of ${j.total} links` : "No links need a new picture");
+    toast.success(j.total ? `Checked ${j.processed} of ${j.total} links for a fresh picture` : "No links need a new picture");
     setJobId(null);
   });
   const run = () =>
@@ -983,7 +983,7 @@ function RetakePicturesRow({ available }: { available: boolean }) {
   return (
     <Row
       label="Retake all pictures"
-      hint={available ? "Takes a fresh screenshot of every link in the background. Pictures you uploaded or chose yourself stay as they are. A large library takes a while." : "Not available: the server has no capture browser configured (SmartBrowz)."}
+      hint={available ? "Takes a fresh screenshot of every link in the background. Pictures you uploaded, linked or captured yourself stay as they are. A large library takes a while, and new links wait their turn meanwhile." : "Not available: the server has no capture browser configured (SmartBrowz)."}
     >
       <div className="flex flex-col items-end gap-2">
         <Button variant="outline" size="sm" disabled={!available || busy} onClick={() => setConfirm(true)} data-testid="button-retake-all"><Icon icon="lucide:camera" className={cn(busy && "animate-pulse")} />Retake all</Button>
@@ -993,7 +993,7 @@ function RetakePicturesRow({ available }: { available: boolean }) {
         open={confirm}
         onOpenChange={setConfirm}
         title="Retake every tile picture?"
-        body="Cove opens each link in a cloud browser and saves a fresh screenshot. Pictures you uploaded or chose yourself are kept."
+        body="Cove opens each link in a cloud browser and saves a fresh screenshot. Pictures you uploaded, linked or captured yourself are kept, and so is an existing screenshot when a new one can't be taken."
         confirmLabel="Retake all"
         destructive={false}
         onConfirm={run}

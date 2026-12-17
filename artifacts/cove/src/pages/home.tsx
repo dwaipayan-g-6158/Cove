@@ -254,7 +254,7 @@ function GridTile({ d, idx, showTitles, selecting, selected, draggable, density,
                 </div>
                 {showTitles && (
                   <div className={cn("flex items-center justify-center px-2", density === "compact" ? "h-[30px]" : "h-[37px]")}>
-                    <span className={cn("truncate font-normal leading-none text-[#202124]", density === "compact" ? "text-[12.5px]" : "text-[14px]")}>{d.title}</span>
+                    <span className={cn("truncate font-normal leading-[1.25] text-[#202124]", density === "compact" ? "text-[12.5px]" : "text-[14px]")}>{d.title}</span>
                   </div>
                 )}
               </div>

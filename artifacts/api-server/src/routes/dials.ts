@@ -31,6 +31,7 @@ import { canonicalUrl, domainOf, normalizeInputUrl, titleFromUrl } from "../lib/
 import { fetchPage, parseMeta } from "../lib/fetchPage";
 import { enrichDial, faviconFallback, FULL_SINGLE, LAYOUT_ONLY, markPending, queueEnrichment, queueHealthChecks, retakeable } from "../lib/enrich";
 import { createJob, runningJob, serializeJob } from "../lib/jobs";
+import { pageCaptureAvailable } from "../lib/settings";
 import { captureFailureMessage, captureWithin, downloadImage, storeImage, thumbnailPublicUrl } from "../lib/thumbnails";
 import type { SiteLayoutData } from "../lib/layout";
 import { DeadlineError, withDeadline } from "../lib/deadline";
@@ -327,6 +328,10 @@ router.post("/dials/retake-pictures", async (req, res) => {
   const running = await runningJob(userId, "thumbnails", RETAKE_JOB_MESSAGE);
   if (running) {
     res.status(202).json(serializeJob(running));
+    return;
+  }
+  if (!pageCaptureAvailable()) {
+    res.status(409).json({ error: "This server has no capture browser configured, so pictures can't be retaken." });
     return;
   }
   // Filtered here, not in SQL: a NOT IN would also drop the links whose source is null.

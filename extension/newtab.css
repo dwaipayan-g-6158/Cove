@@ -375,7 +375,7 @@
 .dial.framed:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 .dial.framed .thumb { aspect-ratio: 16 / 9; border: 0; border-radius: 0; box-shadow: none; background: #fff; container-type: size; }
 .dial.framed:hover .thumb, .dial.framed:focus-visible .thumb { transform: none; border-color: transparent; box-shadow: none; }
-.dial.framed .meta { margin: 0; height: 37px; padding: 0 8px; justify-content: center; font-size: 14px; font-weight: 400; line-height: 1; color: #202124; text-shadow: none; }
+.dial.framed .meta { margin: 0; height: 37px; padding: 0 8px; justify-content: center; font-size: 14px; font-weight: 400; line-height: 1.25; color: #202124; text-shadow: none; }
 .dial.framed .meta img { display: none; }
 .grid.no-titles .dial.framed { padding-bottom: 4px; }
 .grid:has(.dial.framed) { gap: 18px; }
