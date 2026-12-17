@@ -98,7 +98,8 @@ function joinLimited(key: string, max: number, windowMs: number): boolean {
   return hit.n > max;
 }
 
-const JOIN_OK = "Check your inbox for a link to set your password, then sign in.";
+// Same answer for a new address and an existing one (no probing), so it only promises what is true of both: Catalyst mails a link to a NEW address, and sends nothing to one that already has a user.
+const JOIN_OK = "If this address is new, Catalyst emails it a link to set a password.";
 
 /**
  * Self-service join. Creates the Catalyst App User so Catalyst emails the set-password link.

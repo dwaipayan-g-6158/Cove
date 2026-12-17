@@ -30,6 +30,16 @@ test.describe("Access rules (anonymous)", () => {
     await expect(page.getByText(/invite only|invite-only/i)).toHaveCount(0);
   });
 
+  test("a successful join offers a code instead (reply stubbed, so no invite is sent)", async ({ page }) => {
+    await page.route("**/api/auth/join", (r) => r.fulfill({ json: { ok: true, message: "If this address is new, Catalyst emails it a link to set a password." } }));
+    await page.goto("/home");
+    await page.getByTestId("button-open-join").click();
+    await page.getByTestId("input-join-email").fill("Someone@zohocorp.com");
+    await page.getByTestId("form-join").locator('button[type="submit"]').click();
+    await expect(page.getByTestId("text-join-result")).toContainText("If this address is new");
+    await expect(page.getByTestId("link-join-recover")).toHaveAttribute("href", "/recover#login=someone%40zohocorp.com");
+  });
+
   test("join form refuses a non-Zoho address in the UI", async ({ page }) => {
     await page.goto("/home");
     await page.getByTestId("button-open-join").click();

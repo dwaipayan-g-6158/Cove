@@ -13,7 +13,16 @@ export function loginFromLocation(hash: string, search: string): string {
 }
 
 /** Bump with the ?v= in public/catalyst-auth.css and catalyst-recovery.css: a stale cached sheet must never strip Zoho's step toggles. */
-export const AUTH_CSS_VERSION = 12;
+export const AUTH_CSS_VERSION = 13;
+
+/**
+ * Cove's own reset page for this address (same-origin, themed, prefilled). The address rides in the fragment, which never reaches a server log.
+ * The sign-in card uses it for Zoho's "Set password now" link, whose own target is a bare, unstyled page.
+ */
+export function recoverPath(login: string): string {
+  const v = loginFromLocation(`#login=${encodeURIComponent((login ?? "").trim())}`, "");
+  return v ? `/recover#login=${encodeURIComponent(v)}` : "/recover";
+}
 
 /** This environment's ZAID from the gateway's /__catalyst/sdk/init.js, or "". */
 export function zaidFromInit(script: string): string {

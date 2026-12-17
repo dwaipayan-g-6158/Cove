@@ -96,6 +96,27 @@ export function readFrameNotice(doc: Document): FrameNotice | null {
   return null;
 }
 
+/** The link in Zoho's "You have not set a password for this account" banner (an address invited but never confirmed). */
+export const NO_PASSWORD_LINK = ".nopassword_container .goToForgotPassword";
+
+const routedDocs = new WeakSet<Document>();
+
+/**
+ * Hands a click on that link to `go` instead of Zoho. Zoho's own handler posts a bare form to /password with no css_url, which comes back
+ * as an unstyled page inside the card; Cove's /recover page is the same reset, themed. Capture phase, once per frame document (a navigation
+ * inside the frame makes a new document, which the next tick binds again).
+ */
+export function routeNoPasswordLink(doc: Document, go: () => void): void {
+  if (routedDocs.has(doc)) return;
+  routedDocs.add(doc);
+  doc.addEventListener("click", (e) => {
+    if (!(e.target as Element | null)?.closest?.(NO_PASSWORD_LINK)) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    go();
+  }, true);
+}
+
 /** Reads a CSS custom property's current value from the host page (empty when unset). */
 export type TokenReader = (name: string) => string;
 

@@ -9,6 +9,8 @@ import { cn } from "@/lib/utils";
 import { watchRecoveryFrame } from "@/lib/skip-last-password";
 import { stepCopy, stepShowsJoin } from "@/lib/auth-step";
 import { useAuthFrame } from "@/lib/use-auth-frame";
+import { routeNoPasswordLink } from "@/lib/auth-frame";
+import { recoverPath } from "@/lib/recovery-url";
 import { captureEmailFromFrame, getRememberedEmail } from "@/lib/remembered-email";
 import {
   clearBounceGuard,
@@ -161,6 +163,9 @@ export function CatalystSignIn() {
     (frame, doc) => {
       watchRecoveryFrame(frame);
       captureEmailFromFrame(frame);
+      // An address invited but never confirmed: Zoho's "Set password now" goes to Cove's own themed reset page instead of its bare one.
+      // The address comes from the frame's own field, never from the remembered one: /recover presses Next for whatever it is given.
+      routeNoPasswordLink(doc, () => window.location.assign(recoverPath(doc.querySelector<HTMLInputElement>("#login_id, input[name='LOGIN_ID']")?.value ?? "")));
       // Prefill the remembered address once so returning users only type their password.
       const input = doc.querySelector<HTMLInputElement>("#login_id");
       const known = getRememberedEmail();
@@ -228,7 +233,16 @@ function JoinForm() {
         <Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@zohocorp.com" className="h-11 flex-1 rounded-xl bg-background/60 text-sm" data-testid="input-join-email" />
         <Button type="submit" disabled={busy || !email.trim()} className="h-11 rounded-xl px-5" data-testid="button-join">{busy ? "Sending…" : "Join"}</Button>
       </div>
-      {msg && <p className={`text-center text-xs ${msg.ok ? "text-muted-foreground" : "text-destructive"}`} data-testid="text-join-result">{msg.text}</p>}
+      {msg && (
+        <p className={`text-center text-xs ${msg.ok ? "text-muted-foreground" : "text-destructive"}`} data-testid="text-join-result">
+          {msg.text}
+          {msg.ok && (
+            <> Nothing arrived, or you already joined?{" "}
+              <a href={recoverPath(email)} className="text-primary hover:underline" data-testid="link-join-recover">Get a code instead</a>.
+            </>
+          )}
+        </p>
+      )}
     </form>
   );
 }
