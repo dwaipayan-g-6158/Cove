@@ -26,6 +26,7 @@ export interface EnrichOptions {
   health?: boolean; // store the link-health verdict (default true)
   layout?: boolean; // read the page layout for the minimal tile when the dial has none yet
   forceLayout?: boolean; // re-read the page layout even if one is stored
+  keepUserPicture?: boolean; // never replace a picture the user chose (Retake all)
 }
 
 /** Background "Refresh tile pictures": only the layout (and site colour), nothing else changes. */
@@ -78,6 +79,16 @@ export function faviconFallback(domain: string): string {
 /** Pictures the user chose (an upload, an image link, a page capture) are never replaced by an automatic retake. */
 export function retakeable(source: string | null | undefined): boolean {
   return source !== "upload" && source !== "custom" && source !== "capture";
+}
+
+/**
+ * Pure: a picture the user chose while a retake ran stays. Drops the new picture from the patch when the
+ * dial now holds an upload, an image link or a page capture; every other field still applies.
+ */
+export function keepChosenPicture(patch: DialPatch, current: { thumbnailSource?: string | null }, on: boolean): DialPatch {
+  if (!on || retakeable(current.thumbnailSource)) return patch;
+  const { thumbnailUrl: _url, thumbnailSource: _source, ...rest } = patch;
+  return rest;
 }
 
 /** The fields a user can edit while enrichment runs. */
@@ -155,6 +166,8 @@ export async function enrichDial(dialId: string, opts: EnrichOptions = FULL, sta
   const st = currentStore();
   const dial = await dialsRepo.byIdAny(st, dialId);
   if (!dial) return;
+  // Queued before the user chose a picture for it: nothing left to retake.
+  if (opts.keepUserPicture && !retakeable(dial.thumbnailSource)) return;
   await dialsRepo.update(st, dialId, { enrichmentStatus: "processing" });
   try {
     const result = await fetchPage(dial.url);
@@ -252,7 +265,7 @@ export async function enrichDial(dialId: string, opts: EnrichOptions = FULL, sta
     // Re-read right before writing: edits the user made while this ran win over the derived values.
     const current = await dialsRepo.byIdAny(st, dialId);
     if (!current) return;
-    await dialsRepo.update(st, dialId, keepUserEdits(start ?? dial, current, patch));
+    await dialsRepo.update(st, dialId, keepChosenPicture(keepUserEdits(start ?? dial, current, patch), current, !!opts.keepUserPicture));
   } catch (err) {
     logger.error({ err, dialId }, "Enrichment failed");
     await dialsRepo.update(st, dialId, { enrichmentStatus: "failed", faviconUrl: dial.faviconUrl ?? faviconFallback(domainOf(dial.url)) });

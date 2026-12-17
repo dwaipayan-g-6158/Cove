@@ -332,7 +332,7 @@ router.post("/dials/retake-pictures", async (req, res) => {
   // Filtered here, not in SQL: a NOT IN would also drop the links whose source is null.
   const ids = (await dialsRepo.listForUser(st(), userId)).filter((d) => retakeable(d.thumbnailSource)).map((d) => d.id);
   const job = await createJob(userId, "thumbnails", ids.length, RETAKE_JOB_MESSAGE);
-  queueEnrichment(ids, { thumbnail: true, forceThumbnail: true, screenshotFirst: true }, job.id);
+  queueEnrichment(ids, { thumbnail: true, forceThumbnail: true, screenshotFirst: true, keepUserPicture: true }, job.id);
   if (ids.length) await logActivity(userId, "enriched", `Retaking pictures for ${ids.length} link${ids.length === 1 ? "" : "s"}`);
   res.status(202).json(serializeJob(job));
 });
