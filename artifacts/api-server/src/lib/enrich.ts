@@ -27,6 +27,7 @@ export interface EnrichOptions {
   layout?: boolean; // read the page layout for the minimal tile when the dial has none yet
   forceLayout?: boolean; // re-read the page layout even if one is stored
   keepUserPicture?: boolean; // Retake all: keep a picture the user chose, and keep a screenshot over a lesser one
+  lowPriority?: boolean; // Retake all: own one-at-a-time lane, so a whole-library run can't hold up links you add meanwhile
 }
 
 /** Background "Refresh tile pictures": only the layout (and site colour), nothing else changes. */
@@ -69,6 +70,11 @@ async function wantsScreenshotFirst(userId: string, opt: EnrichOptions["screensh
 }
 
 const enrichRunner = createRunner(4);
+/**
+ * Whole-library work (Retake all) runs here, one link at a time. It never fills the main lane's four workers, and it holds
+ * at most one of the two screenshot slots, so a link added meanwhile (or a manual capture) always finds a free one.
+ */
+const backgroundRunner = createRunner(1);
 const healthRunner = createRunner(8);
 
 /** The placeholder icon for a link that has none yet; enrichment replaces it with a probed icon (see favicon.ts). */
@@ -319,11 +325,17 @@ function capturedStore(): Store | null {
   }
 }
 
+/** Which lane a run belongs on: only Retake all (lowPriority) is slow enough to need its own. */
+export function enrichLane(opts: EnrichOptions): "main" | "background" {
+  return opts.lowPriority ? "background" : "main";
+}
+
 export function queueEnrichment(dialIds: string[], opts: EnrichOptions = FULL, jobId?: string, starts?: ReadonlyMap<string, UserEditable>): void {
   const st = capturedStore();
   if (!st) return;
+  const runner = enrichLane(opts) === "background" ? backgroundRunner : enrichRunner;
   for (const id of dialIds) {
-    enrichRunner.push(() =>
+    runner.push(() =>
       runWithStore(st, async () => {
         let ok = true;
         try {

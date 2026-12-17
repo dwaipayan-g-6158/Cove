@@ -983,7 +983,7 @@ function RetakePicturesRow({ available }: { available: boolean }) {
   return (
     <Row
       label="Retake all pictures"
-      hint={available ? "Takes a fresh screenshot of every link in the background. Pictures you uploaded, linked or captured yourself stay as they are. A large library takes a while, and new links wait their turn meanwhile." : "Not available: the server has no capture browser configured (SmartBrowz)."}
+      hint={available ? "Takes a fresh screenshot of every link in the background, one at a time so new links aren't held up. Pictures you uploaded, linked or captured yourself stay as they are. A large library takes a while." : "Not available: the server has no capture browser configured (SmartBrowz)."}
     >
       <div className="flex flex-col items-end gap-2">
         <Button variant="outline" size="sm" disabled={!available || busy} onClick={() => setConfirm(true)} data-testid="button-retake-all"><Icon icon="lucide:camera" className={cn(busy && "animate-pulse")} />Retake all</Button>
