@@ -13,7 +13,7 @@ export function loginFromLocation(hash: string, search: string): string {
 }
 
 /** Bump with the ?v= in public/catalyst-auth.css and catalyst-recovery.css: a stale cached sheet must never strip Zoho's step toggles. */
-export const AUTH_CSS_VERSION = 13;
+export const AUTH_CSS_VERSION = 14;
 
 /**
  * Cove's own reset page for this address (same-origin, themed, prefilled). The address rides in the fragment, which never reaches a server log.

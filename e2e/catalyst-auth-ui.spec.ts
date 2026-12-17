@@ -128,6 +128,53 @@ test.describe("sign-in card (light, desktop)", () => {
 });
 
 /**
+ * Steady and never white. The box around Zoho's frame owns the height (the SDK swaps in a fresh iframe on every step it navigates, which collapsed an
+ * auto-sized card), the card's top is anchored, and the frame stays invisible until Cove's sheet is on it (Zoho's own form is white).
+ */
+test.describe("sign-in card (steady)", () => {
+  test("the logo and title do not move when the step changes", async ({ page }) => {
+    await openEmailStep(page);
+    const headingY = () => page.locator("h1").evaluate((e) => Math.round(e.getBoundingClientRect().top));
+    const y0 = await headingY();
+    await toPasswordStep(page);
+    expect(await headingY(), "email to password").toBe(y0);
+    await frameOf(page).getByText("Forgot Password?").locator("visible=true").first().click();
+    await expect(page.locator("h1")).toHaveText(/Quick security check|Check your email|Reset your password/, { timeout: 20_000 });
+    expect(await headingY(), "password to reset").toBe(y0);
+  });
+
+  test.describe("dark", () => {
+    test.use({ colorScheme: "dark" });
+    test("the frame is never visible before Cove's sheet and colours are on it, on load or on a new step", async ({ page }) => {
+      await page.addInitScript(() => {
+        const w = window as unknown as { __bad: string[] };
+        w.__bad = [];
+        const loop = () => {
+          const f = document.querySelector("iframe");
+          if (f && Number(getComputedStyle(f).opacity) > 0.02) {
+            try {
+              const cs = getComputedStyle(f.contentDocument!.documentElement);
+              if (!cs.getPropertyValue("--cove-sheet").trim()) w.__bad.push("no sheet");
+              else if (cs.colorScheme !== "dark") w.__bad.push("scheme " + cs.colorScheme);
+            } catch { /* a cross-origin hop is shown as it is */ }
+          }
+          requestAnimationFrame(loop);
+        };
+        requestAnimationFrame(loop);
+      });
+      await openEmailStep(page);
+      await page.reload();
+      await page.frameLocator("iframe").locator("#login_id").waitFor({ timeout: 30_000 });
+      // The SDK swaps in a fresh iframe when a step navigates; that one must stay hidden until it is Cove's too. No address is sent, so no lookup is spent.
+      await frameOf(page).getByText("Forgot Password?").locator("visible=true").first().click();
+      await expect(page.locator("h1")).toHaveText("Reset your password", { timeout: 20_000 });
+      await page.waitForTimeout(800);
+      expect(await page.evaluate(() => (window as unknown as { __bad: string[] }).__bad)).toEqual([]);
+    });
+  });
+});
+
+/**
  * An address that was invited but never confirmed: Zoho answers the lookup with show_setpassword and draws "You have not set a password for
  * this account. Set password now." It drew that banner 47px ABOVE a clipped frame (a 14px sliver), and its link posts a bare form that comes
  * back unstyled. Only that one flag of the REAL reply is patched, so the real frame draws its real banner. Nothing is signed in, and the
@@ -154,9 +201,13 @@ test.describe("sign-in card (address with no password yet)", () => {
 
   test("the banner is inside the card and its link opens Cove's own reset page", async ({ page }) => {
     const { banner } = await toBanner(page);
-    const [frame, box] = [await page.locator("iframe").boundingBox(), await banner.boundingBox()];
-    expect(box!.y, "banner is not above the frame").toBeGreaterThanOrEqual(frame!.y);
-    expect(box!.y + box!.height, "banner is not below the frame").toBeLessThanOrEqual(frame!.y + frame!.height + 1);
+    // The box around the frame eases to its new height, so the check waits for the settled layout instead of the first frame the banner shows in.
+    const edges = async () => {
+      const [frame, box] = [await page.locator("iframe").boundingBox(), await banner.boundingBox()];
+      return { above: frame!.y - box!.y, below: box!.y + box!.height - (frame!.y + frame!.height) };
+    };
+    await expect.poll(async () => (await edges()).above, { message: "banner is not above the frame" }).toBeLessThanOrEqual(0);
+    await expect.poll(async () => (await edges()).below, { message: "banner is not below the frame" }).toBeLessThanOrEqual(1);
     await banner.locator(".goToForgotPassword").click(); // a real click: it must be reachable, not clipped
     await expect(page).toHaveURL(new RegExp(`/recover#login=${encodeURIComponent(EMAIL.toLowerCase())}$`));
     await expect(page.locator("h1")).toHaveText(/Quick security check|Reset your password|Check your email/, { timeout: 20_000 });

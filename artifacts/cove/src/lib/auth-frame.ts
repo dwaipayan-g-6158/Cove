@@ -72,6 +72,31 @@ export function frameContentHeight(doc: Document): number {
   );
 }
 
+/** Where a frame document's height stands: the height last applied, and a different reading still waiting for a second one to agree. */
+export interface HeightState { applied: number | null; pending: number | null }
+
+/**
+ * Zoho animates between steps, so a single reading can be mid-animation (email to password read 233 px, then settled at 206). A document's first reading
+ * applies at once, so the frame is revealed at its true size; after that a changed height needs two equal readings in a row. `recheck` asks the caller
+ * for a quick second look instead of a full tick.
+ */
+export function settleHeight(s: HeightState, measured: number): { state: HeightState; apply: number | null; recheck: boolean } {
+  if (s.applied === null) return { state: { applied: measured, pending: null }, apply: measured, recheck: false };
+  if (Math.abs(measured - s.applied) <= 1) return { state: { applied: s.applied, pending: null }, apply: null, recheck: false };
+  if (s.pending !== null && Math.abs(measured - s.pending) <= 1) return { state: { applied: measured, pending: null }, apply: measured, recheck: false };
+  return { state: { applied: s.applied, pending: measured }, apply: null, recheck: true };
+}
+
+/**
+ * True once Cove's theme sheet (public/catalyst-auth-theme.css) has been applied in the frame: it sets --cove-sheet on :root. Until then the frame is
+ * Zoho's own light form, which on a dark card is a white box. Zoho's sheet, ours and Google's font stylesheet load one after another, so on a slow link
+ * this window is long.
+ */
+export function hasCoveSheet(doc: Document): boolean {
+  const win = doc.defaultView;
+  return !!win && win.getComputedStyle(doc.documentElement).getPropertyValue("--cove-sheet").trim() !== "";
+}
+
 export interface FrameNotice { kind: "error" | "info"; text: string }
 
 /** Zoho slides a toast in by setting an inline top of 20px, and out by a negative top (-100px / -150px). */

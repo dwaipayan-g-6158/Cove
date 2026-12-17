@@ -27,7 +27,7 @@ import { LandingPage, WelcomePage, SharedGroupPage, AuthFrame } from "@/pages/pu
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
 
 function SignInPage() {
-  return <AuthFrame><CatalystSignIn /></AuthFrame>;
+  return <AuthFrame anchored><CatalystSignIn /></AuthFrame>;
 }
 
 function Splash() {

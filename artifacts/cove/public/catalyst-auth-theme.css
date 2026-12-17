@@ -1,4 +1,4 @@
-/* Cove sign-in / reset form, v13. Loaded INSIDE Zoho's frame after Zoho's own sheet (see catalyst-auth.css, catalyst-recovery.css).
+/* Cove sign-in / reset form, v14. Loaded INSIDE Zoho's frame after Zoho's own sheet (see catalyst-auth.css, catalyst-recovery.css).
  *
  * RULE: never set `display` with !important on an element Zoho shows and hides (v10 did, on .textbox_actions and .user_info: it beat
  * Zoho's inline display:none and drew a second "Forgot Password?" and an empty "Change" box). Layout here uses floats, grid on the
@@ -10,6 +10,7 @@
 @import url("https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap");
 
 :root {
+  --cove-sheet: 1; /* "this sheet has applied": lib/auth-frame.ts hasCoveSheet() keeps the frame hidden until it reads this */
   --cove-font: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --cove-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
   --cove-fg: hsl(204 42% 14%);
