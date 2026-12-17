@@ -6,7 +6,7 @@ import { expect, request as pwRequest, test, type APIRequestContext, type Browse
 // Area D (non-sign-in half): access. Vault gating, tenant isolation, anonymous API, Origin check, cron routes,
 // bounce routes, /welcome, not-found, mobile layout, response headers, host probes.
 // Never signs in/out. Bounce routes are only requested with NO storageState.
-const BASE = process.env.CATALYST_BASE_URL ?? "https://cove-50048971132.development.catalystappsail.in";
+const BASE = process.env.CATALYST_BASE_URL ?? "https://mycove.development.catalystappsail.in";
 const SA = process.env.CATALYST_STATE_SUPERADMIN ?? "";
 const US = process.env.CATALYST_STATE_USER ?? "";
 const SHOTS = path.resolve(__dirname, "../docs/sweep/shots/access");

@@ -77,10 +77,12 @@ The hosted app runs on Zoho Catalyst instead (Native Auth, Data Store, Stratus);
 
 | Environment | URL |
 |---|---|
-| Development | https://cove-50048971132.development.catalystappsail.in |
-| Production | https://cove.catalystappsail.in |
+| Development | https://mycove.development.catalystappsail.in |
+| Production | https://mycove.catalystappsail.in |
 
-Test on Development first; promote to Production only after confirmation. Each environment's `APP_HOST` must match its URL (no scheme), e.g. `node scripts/write-app-config.mjs cove-50048971132.development.catalystappsail.in`.
+Test on Development first; promote to Production only after confirmation. Each environment's `APP_HOST` must match its URL (no scheme), e.g. `node scripts/write-app-config.mjs mycove.development.catalystappsail.in`.
+
+The address is the AppSail service's own URL (service name `cove`), renamed in the Console: AppSail, the service, **Edit AppSail URL**, once per environment. Production was enabled on 2026-12-17; its variables are set in the Production console's AppSail Configuration (a deploy from `app-config.json` reaches Development only). The nightly `cove_health_sweep` cron has the host in its webhook URL, so a rename means editing it in Development and promoting Job Scheduling; Production's console cannot edit crons.
 
 ## Gotchas
 

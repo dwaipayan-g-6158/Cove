@@ -9,7 +9,7 @@ import path from "node:path";
 // Real Assistant prompt: set COVE_SWEEP_AI=1 (spends 1 built-in QuickML question; keep reruns to a minimum).
 const SUPER = process.env.CATALYST_STATE_SUPERADMIN;
 const USER = process.env.CATALYST_STATE_USER;
-const BASE = process.env.CATALYST_BASE_URL ?? "https://cove-50048971132.development.catalystappsail.in";
+const BASE = process.env.CATALYST_BASE_URL ?? "https://mycove.development.catalystappsail.in";
 const SHOTS = path.resolve(__dirname, "../docs/sweep/shots/find-links");
 fs.mkdirSync(SHOTS, { recursive: true });
 
