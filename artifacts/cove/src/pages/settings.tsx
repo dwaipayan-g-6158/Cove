@@ -527,7 +527,7 @@ const mb = (bytes: number) => `${(bytes / 1_048_576).toFixed(1)} MB`;
 
 /** Step 1: one download button per platform (newest installer from this Cove server). */
 function DesktopDownloads() {
-  const [data, setData] = useState<{ files: DesktopDownload[]; releasesUrl: string | null } | null>(null);
+  const [data, setData] = useState<{ files: DesktopDownload[] } | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     fetch(`${BASE}/api/desktop/downloads`, { credentials: "include" })
@@ -564,15 +564,10 @@ function DesktopDownloads() {
           );
         })}
       </div>
-      {!any && !data.releasesUrl && (
+      {!any && (
         <p className="text-xs text-muted-foreground" data-testid="text-no-desktop-downloads">
           No installers on this server yet. Whoever runs your Cove can add them (see “Desktop app downloads” in the README).
         </p>
-      )}
-      {data.releasesUrl && (
-        <a href={data.releasesUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-primary underline-offset-4 hover:underline" data-testid="link-desktop-releases">
-          All releases <Icon icon="lucide:external-link" className="h-3 w-3" />
-        </a>
       )}
       {any && (
         <p className="text-xs text-muted-foreground">
