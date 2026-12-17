@@ -1,4 +1,4 @@
-/* Cove sign-in / reset form, v12. Loaded INSIDE Zoho's frame after Zoho's own sheet (see catalyst-auth.css, catalyst-recovery.css).
+/* Cove sign-in / reset form, v13. Loaded INSIDE Zoho's frame after Zoho's own sheet (see catalyst-auth.css, catalyst-recovery.css).
  *
  * RULE: never set `display` with !important on an element Zoho shows and hides (v10 did, on .textbox_actions and .user_info: it beat
  * Zoho's inline display:none and drew a second "Forgot Password?" and an empty "Change" box). Layout here uses floats, grid on the
@@ -163,6 +163,19 @@ a:hover, .bluetext_action:hover, .change_user:hover, .Notyou:hover, .resendotp:h
 .session_terminate_desc { display: block !important; margin: 2px 0 0 !important; font-size: 13px !important; }
 #terminate_session_submit { margin-top: 14px !important; }
 #terminate_session_form { overflow: visible !important; } /* Zoho sets overflow:auto, which drew a horizontal scrollbar under Continue */
+
+/* ---- "You have not set a password for this account. Set password now." (an address invited but never confirmed) ----
+ * Zoho draws this banner absolutely, 47px ABOVE the frame's top, so the clipped body showed a 14px sliver and hid the only way forward.
+ * Here it joins the flow as a Cove notice. Display stays Zoho's (it shows and hides the banner inline). Its link is rerouted to
+ * /recover by lib/auth-frame.ts (routeNoPasswordLink): Zoho's own target is a bare form post that comes back unstyled. */
+.nopassword_container {
+  position: static !important; top: auto !important; width: auto !important; height: auto !important; box-sizing: border-box;
+  margin: 0 0 12px !important; padding: 10px 14px !important; background: var(--cove-accent-soft) !important; border: 1px solid var(--cove-ring) !important;
+  border-radius: 12px !important; color: var(--cove-fg) !important; font-size: 13.5px !important; line-height: 1.5 !important; text-align: left;
+}
+.nopassword_message { color: var(--cove-fg) !important; }
+.nopassword_container .goToForgotPassword { display: inline; margin: 0 !important; color: var(--cove-accent) !important; font-weight: 500 !important; cursor: pointer; }
+.nopassword_container .goToForgotPassword:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 /* ---- Zoho's own toasts are replaced by a Cove notice above the form (lib/auth-frame.ts reads them first) ---- */
 .Alert, .Errormsg { display: none !important; }

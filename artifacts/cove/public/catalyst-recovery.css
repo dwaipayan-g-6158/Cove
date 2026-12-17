@@ -1,6 +1,6 @@
 /* Zoho's reset sheet MUST be first (it draws one step at a time), then the Cove theme. Bump ?v= with AUTH_CSS_VERSION in lib/recovery-url.ts. */
 @import url("/__catalyst/auth/static-file?file_name=embedded_password_reset.css");
-@import url("/catalyst-auth-theme.css?v=12");
+@import url("/catalyst-auth-theme.css?v=13");
 
 /* Fixes measured in catalyst-native-auth/password-reset.md section 3 */
 .rec_modes_contact_support, .org_admin_content { display: none !important; }

@@ -127,6 +127,51 @@ test.describe("sign-in card (light, desktop)", () => {
   });
 });
 
+/**
+ * An address that was invited but never confirmed: Zoho answers the lookup with show_setpassword and draws "You have not set a password for
+ * this account. Set password now." It drew that banner 47px ABOVE a clipped frame (a 14px sliver), and its link posts a bare form that comes
+ * back unstyled. Only that one flag of the REAL reply is patched, so the real frame draws its real banner. Nothing is signed in, and the
+ * test stops at Cove's reset page before any CAPTCHA is answered, so nothing is mailed.
+ */
+test.describe("sign-in card (address with no password yet)", () => {
+  async function toBanner(page: Page) {
+    await page.route("**/signin/v2/lookup/**", async (route) => {
+      const res = await route.fetch();
+      const body = (await res.json().catch(() => null)) as { lookup?: { show_setpassword?: boolean } } | null;
+      if (!body?.lookup) return route.fulfill({ response: res });
+      body.lookup.show_setpassword = true;
+      await route.fulfill({ response: res, json: body });
+    });
+    await openEmailStep(page);
+    const f = page.frameLocator("iframe");
+    await f.locator("#login_id").fill(EMAIL);
+    await f.locator("#nextbtn").click();
+    const banner = f.locator(".nopassword_container");
+    await expect(banner.or(page.locator("h1", { hasText: "Quick security check" }))).toBeVisible({ timeout: 20_000 });
+    if (!(await banner.isVisible())) test.skip(true, "Zoho showed its CAPTCHA after repeated automated lookups from this address; re-run after a few minutes");
+    return { f, banner };
+  }
+
+  test("the banner is inside the card and its link opens Cove's own reset page", async ({ page }) => {
+    const { banner } = await toBanner(page);
+    const [frame, box] = [await page.locator("iframe").boundingBox(), await banner.boundingBox()];
+    expect(box!.y, "banner is not above the frame").toBeGreaterThanOrEqual(frame!.y);
+    expect(box!.y + box!.height, "banner is not below the frame").toBeLessThanOrEqual(frame!.y + frame!.height + 1);
+    await banner.locator(".goToForgotPassword").click(); // a real click: it must be reachable, not clipped
+    await expect(page).toHaveURL(new RegExp(`/recover#login=${encodeURIComponent(EMAIL.toLowerCase())}$`));
+    await expect(page.locator("h1")).toHaveText(/Quick security check|Reset your password|Check your email/, { timeout: 20_000 });
+    await expectTidy(page); // Zoho's own target would have come back unstyled
+  });
+
+  test("Change hides the banner and the frame gives the room back", async ({ page }) => {
+    const { f, banner } = await toBanner(page);
+    const taller = await page.locator("iframe").evaluate((e) => e.getBoundingClientRect().height);
+    await f.getByText("Change", { exact: true }).locator("visible=true").first().click();
+    await expect(banner).toBeHidden();
+    await expect.poll(() => page.locator("iframe").evaluate((e) => e.getBoundingClientRect().height)).toBeLessThan(taller);
+  });
+});
+
 test.describe("sign-in card (dark)", () => {
   test.use({ colorScheme: "dark" });
   test("follows dark mode into the frame", async ({ page }) => {
