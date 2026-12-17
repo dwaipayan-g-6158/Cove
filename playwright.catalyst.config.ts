@@ -11,7 +11,7 @@ export default defineConfig({
   retries: 1,
   reporter: "list",
   use: {
-    baseURL: process.env.CATALYST_BASE_URL ?? "https://cove-50048971132.development.catalystappsail.in",
+    baseURL: process.env.CATALYST_BASE_URL ?? "https://mycove.development.catalystappsail.in",
     trace: "retain-on-failure",
     serviceWorkers: "block",
   },

@@ -6,7 +6,7 @@ import zlib from "node:zlib";
 // Runs as the superadmin in throwaway "E2E speed-dial-<ts>" objects and removes them in afterAll.
 const SA = process.env.CATALYST_STATE_SUPERADMIN;
 const USER = process.env.CATALYST_STATE_USER;
-const BASE = process.env.CATALYST_BASE_URL ?? "https://cove-50048971132.development.catalystappsail.in";
+const BASE = process.env.CATALYST_BASE_URL ?? "https://mycove.development.catalystappsail.in";
 const SHOTS = "docs/sweep/shots/speed-dial";
 test.skip(!SA || !fs.existsSync(SA), "no superadmin storageState");
 test.use({ storageState: SA });
