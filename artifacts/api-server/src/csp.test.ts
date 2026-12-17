@@ -12,6 +12,9 @@ import type { Server } from "node:http";
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cove-csp-"));
 fs.mkdirSync(path.join(dir, "public"));
 fs.writeFileSync(path.join(dir, "public", "index.html"), "<!doctype html><title>cove shell</title>");
+fs.mkdirSync(path.join(dir, "public", "assets"));
+fs.writeFileSync(path.join(dir, "public", "assets", "app-abc123.js"), "export {};");
+fs.writeFileSync(path.join(dir, "public", "sw.js"), "self.addEventListener('fetch', () => {});");
 process.chdir(dir);
 Object.assign(process.env, { COVE_DATA: "memory", AUTH_MODE: "dev", DEV_USER_EMAIL: "dev@localhost", SESSION_SECRET: "csp-test-not-a-secret-0123456789", LOG_LEVEL: "silent" });
 
@@ -46,9 +49,19 @@ describe("Content-Security-Policy-Report-Only", () => {
     }
   });
 
+  it("is not sent with a script, a style sheet or the service worker: it governs documents", async () => {
+    for (const p of ["/assets/app-abc123.js", "/sw.js"]) {
+      const r = await fetch(base + p);
+      assert.equal(r.status, 200, p);
+      assert.equal(r.headers.get("content-security-policy-report-only"), null, p);
+      assert.equal(r.headers.get("content-security-policy"), null, p + " must not enforce either");
+    }
+  });
+
   it("is not added to API answers", async () => {
     const r = await fetch(base + "/api/healthz");
     assert.equal(r.headers.get("content-security-policy-report-only"), null);
+    assert.equal(r.headers.get("content-security-policy"), null, "and nothing enforces on an API answer");
   });
 
   it("allows what the app uses and nothing more for scripts", async () => {

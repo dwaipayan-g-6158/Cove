@@ -3,6 +3,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { defineConfig, type Plugin } from 'vite';
 import { createRequire } from 'module';
+import { stampServiceWorker } from './src/lib/sw-stamp';
 
 import fs from 'fs';
 import { lucideNamesIn, lucideSubset, type IconSet } from './src/lib/icon-subset';
@@ -63,6 +64,23 @@ function coveIcons(): Plugin {
   };
 }
 
+// public/sw.js is copied as it is; this gives its cache a name that changes with the build, so a new worker drops the old build's bundles.
+function stampSwCache(): Plugin {
+  let outDir = '';
+  return {
+    name: 'cove-stamp-sw-cache',
+    apply: 'build',
+    configResolved(config) {
+      outDir = path.resolve(config.root, config.build.outDir);
+    },
+    closeBundle() {
+      const sw = path.join(outDir, 'sw.js');
+      if (!fs.existsSync(sw)) return;
+      fs.writeFileSync(sw, stampServiceWorker(fs.readFileSync(sw, 'utf8'), fs.readdirSync(path.join(outDir, 'assets'))));
+    },
+  };
+}
+
 export default defineConfig({
   base: basePath,
   envDir: rootDir,
@@ -70,6 +88,7 @@ export default defineConfig({
     coveIcons(),
     react(),
     tailwindcss({ optimize: false }),
+    stampSwCache(),
   ],
   resolve: {
     alias: {
@@ -108,6 +127,9 @@ export default defineConfig({
   },
   // Same /api forwarding as dev so a production build can be tested locally (e2e PWA checks).
   preview: {
+    // The real host answers every response (assets included) with "Vary: Origin" (app.ts: cors({ origin: true })). Say so here too, or a Cache API match that
+    // ignores Origin differences would pass these tests and still fail on Catalyst.
+    headers: { Vary: 'Origin' },
     proxy: {
       // Keep the browser's Host: the API refuses a write whose Origin host differs from the Host it sees.
       '/api': { target: `http://localhost:${process.env.API_PORT ?? '8080'}`, changeOrigin: false },

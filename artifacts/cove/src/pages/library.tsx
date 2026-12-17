@@ -335,7 +335,7 @@ function LibraryView({ view, dials, sel, onToggle, onOpen, onDetail }: { view: V
     <div className={gallery ? "columns-1 gap-5 sm:columns-2 xl:columns-3" : "dial-grid"} style={gallery ? undefined : { ["--cols" as string]: 4 }}>
       {dials.map((d, i) => (
         <motion.div key={d.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0, transition: { delay: Math.min(i * 0.02, 0.4) } }} className={cn("group relative", gallery && "mb-5 break-inside-avoid")}>
-          <div className="absolute left-2 top-2 z-10 opacity-0 transition-opacity group-hover:opacity-100 data-[on=true]:opacity-100" data-on={sel.has(d.id)}>{check(d)}</div>
+          <div className="pointer-events-none absolute left-2 top-2 z-10 opacity-0 transition-opacity group-hover:pointer-events-auto group-hover:opacity-100 data-[on=true]:pointer-events-auto data-[on=true]:opacity-100" data-on={sel.has(d.id)}>{check(d)}</div>
           <button onClick={() => onOpen(d)} className="block w-full overflow-hidden rounded-2xl bg-card text-left shadow-sm ring-1 ring-border/60 transition duration-300 hover:-translate-y-1 hover:shadow-lg" aria-label={`Open ${d.title}`} data-testid={`card-dial-${d.id}`}>
             <Thumb thumbnailUrl={d.thumbnailUrl} faviconUrl={d.faviconUrl} title={d.title} domain={d.domain} contentType={d.contentType} source={d.thumbnailSource} siteColor={d.siteColor} siteDark={d.siteDark} url={d.url} siteLayout={d.siteLayout} pending={d.enrichmentStatus === "pending"} className={gallery ? "aspect-[4/3] w-full" : "aspect-[16/10] w-full"} />
             {gallery && (

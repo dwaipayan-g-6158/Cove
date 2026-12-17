@@ -37,6 +37,7 @@ import { extractUrl, hasDroppableLink, isTypingTarget, openAllInTabs, urlFromDat
 import { isGroupTabId, isTileId, moveIndices } from "@/lib/dnd-ids";
 import { cn } from "@/lib/utils";
 import { usePillTransition } from "@/lib/pill-motion";
+import { pendingPoller } from "@/lib/pending-poll";
 
 const ACTIVE_KEY = "cove.activeGroup";
 const TILE_MAX: Record<string, string> = { sm: "max-w-[980px]", md: "max-w-[1200px]", lg: "max-w-[1440px]" };
@@ -414,6 +415,12 @@ function usePillStrip<T extends HTMLElement>(activeKey: string | null | undefine
   return { ref: setRef, edges, nudge };
 }
 
+// Stops when the group's list cannot be read, and after a few minutes on one unchanged set of pending links (the server's background work died).
+const pollPendingDials = pendingPoller<{ items: { id: string; updatedAt: string; enrichmentStatus: string }[] }>((data) => {
+  const pending = (data?.items ?? []).filter((d) => d.enrichmentStatus === "pending" || d.enrichmentStatus === "processing");
+  return pending.length ? pending.map((d) => `${d.id}:${d.updatedAt}:${d.enrichmentStatus}`).join(",") : null;
+});
+
 export default function HomePage() {
   const qc = useQueryClient();
   const { settings } = useAppearance();
@@ -435,7 +442,7 @@ export default function HomePage() {
     query: {
       enabled: !!active && !needsUnlock,
       queryKey: getListDialsQueryKey(params),
-      refetchInterval: (q) => ((q.state.data?.items ?? []).some((d) => d.enrichmentStatus === "pending" || d.enrichmentStatus === "processing") ? 4000 : false),
+      refetchInterval: pollPendingDials,
     },
   });
 

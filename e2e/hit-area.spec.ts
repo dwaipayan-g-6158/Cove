@@ -80,3 +80,57 @@ test("a switch can be hit from 19 px around its centre, and still draws 36 x 20"
     await page.request.delete(`/api/groups/${group.id}`);
   }
 });
+
+// In the grid and gallery views a card's checkbox is drawn only while the card is hovered or ticked. Its tap area (about 42 px square) is
+// there all the time, so on a touch screen, which has no hover, a tap meant to open the card's corner would tick it instead, unseen.
+test.describe("a card's checkbox in the grid", () => {
+  async function topmost(page: Page, id: string) {
+    return page.evaluate((id) => {
+      const box = document.querySelector(`[data-testid="check-dial-${id}"]`)!.getBoundingClientRect();
+      const at = (x: number, y: number) => {
+        const el = document.elementFromPoint(x, y);
+        return el?.closest("[data-testid^='check-dial-']") ? "checkbox" : el?.closest("button[aria-label^='Open ']") ? "card" : "other";
+      };
+      // The middle of the box, a point 4 px left of it and one 8 px right of and below it: all inside the tap area, all over the card.
+      return { middle: at(box.left + box.width / 2, box.top + box.height / 2), left: at(box.left - 4, box.top + 8), below: at(box.right + 8, box.bottom + 8) };
+    }, id);
+  }
+
+  test.describe("on a touch screen", () => {
+    test.use({ hasTouch: true, isMobile: true });
+    test("is not there to catch a tap meant for the card", async ({ page }) => {
+      const group = await (await page.request.post("/api/groups", { data: { name: "Hit area grid touch" } })).json();
+      const dial = await (await page.request.post("/api/dials", { data: { url: "https://example.com/hit-area-grid-touch", groupId: group.id } })).json();
+      try {
+        await page.addInitScript(() => localStorage.setItem("cove.libraryView", "grid"));
+        await page.goto("/library");
+        await page.getByTestId(`check-dial-${dial.id}`).scrollIntoViewIfNeeded();
+        expect(await topmost(page, dial.id)).toEqual({ middle: "card", left: "card", below: "card" });
+      } finally {
+        await page.request.delete(`/api/dials/${dial.id}`);
+        await page.request.delete(`/api/groups/${group.id}`);
+      }
+    });
+  });
+
+  test("appears under the pointer on a computer, and ticks the card", async ({ page }) => {
+    const group = await (await page.request.post("/api/groups", { data: { name: "Hit area grid mouse" } })).json();
+    const dial = await (await page.request.post("/api/dials", { data: { url: "https://example.com/hit-area-grid-mouse", groupId: group.id } })).json();
+    try {
+      await page.addInitScript(() => localStorage.setItem("cove.libraryView", "grid"));
+      await page.goto("/library");
+      const box = page.getByTestId(`check-dial-${dial.id}`);
+      await page.locator("div.group", { has: box }).hover();
+      await expect(box).toHaveCSS("opacity", "1");
+      await box.click();
+      await expect(box).toBeChecked();
+      // Ticked, it stays drawn and takes taps with the pointer away.
+      await page.mouse.move(0, 0);
+      await expect(box).toHaveCSS("opacity", "1");
+      expect(await topmost(page, dial.id)).toMatchObject({ middle: "checkbox" });
+    } finally {
+      await page.request.delete(`/api/dials/${dial.id}`);
+      await page.request.delete(`/api/groups/${group.id}`);
+    }
+  });
+});

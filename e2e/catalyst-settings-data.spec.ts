@@ -779,7 +779,7 @@ test("PWA: manifest, icons, apple-touch-icon, service worker file", async ({ pla
   expect(sw.status()).toBe(200);
   expect(sw.headers()["content-type"]).toMatch(/javascript/);
   const swText = await sw.text();
-  expect(swText).toContain('const VERSION = "cove-v3"');
+  expect(swText).toMatch(/const VERSION = "cove-v3(-[0-9a-f]{8})?";/); // the build adds a suffix, so each deploy has its own cache
   expect(swText).toContain('url.pathname.startsWith("/api/")');
   evidence.push({ test: "pwa", kind: "sw-headers", detail: JSON.stringify({ cc: sw.headers()["cache-control"], swa: sw.headers()["service-worker-allowed"] }) });
   await anon.dispose();
@@ -799,9 +799,10 @@ test("PWA: the service worker registers with scope / and never caches /api", asy
     expect(reg.scope).toBe(baseURL + "/");
     expect(reg.script).toBe(baseURL + "/sw.js");
     const keys = await p.evaluate(async () => caches.keys());
-    expect(keys).toContain("cove-v3");
+    const cacheName = keys.find((k) => /^cove-v3(-[0-9a-f]{8})?$/.test(k)) ?? "";
+    expect(cacheName, "the worker's cache").not.toBe("");
     await p.evaluate(async () => { try { await fetch("/api/health"); } catch {} });
-    const cachedApi = await p.evaluate(async () => { const c = await caches.open("cove-v3"); return (await c.keys()).map((k) => new URL(k.url).pathname).filter((x) => x.startsWith("/api/")); });
+    const cachedApi = await p.evaluate(async (name) => { const c = await caches.open(name); return (await c.keys()).map((k) => new URL(k.url).pathname).filter((x) => x.startsWith("/api/")); }, cacheName);
     expect(cachedApi).toEqual([]);
     await p.evaluate(async () => { for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister(); for (const k of await caches.keys()) await caches.delete(k); });
   } finally {

@@ -20,12 +20,13 @@ Object.assign(process.env, {
 });
 
 type Who = "A" | "B";
-type Ids = { tag: string; workspaceId: string; groupId: string; dialId: string; collectionId: string; restorePointId: string; conversationId: string };
+type Ids = { tag: string; workspaceId: string; groupId: string; dialId: string; collectionId: string; restorePointId: string; conversationId: string; tokenId: string; jobId: string; thumbKey: string };
 const USER: Record<Who, string> = { A: "dev-local-user", B: "user-b" };
 const TOKEN_B = "cove_" + "b".repeat(40);
 let server: Server;
 let base = "";
 let ds: typeof import("@workspace/datastore");
+let thumbs: typeof import("../lib/thumbnails");
 
 async function call(as: Who, method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<{ status: number; body: any }> {
   const h: Record<string, string> = { ...headers };
@@ -54,12 +55,40 @@ async function seed(who: Who): Promise<Ids> {
   });
   const c = await ds.collections.create(st, user, { name: `${tag} collection` });
   await ds.collections.addItems(st, user, c.id, [d.id]);
+  // A stored picture on the dial, an API token and a job, so requests that touch any of them show up in the snapshot.
+  // Stored in the memory store's context, as a request would: outside one the picture goes to disk and the route never finds it.
+  const thumbKey = await ds.runWithStore(st, () => thumbs.storeImage(Buffer.from(`picture of ${tag}`), "image/png"));
+  assert.equal(await blobOf(thumbKey), `200:picture of ${tag}`, "the seeded picture is served, or the picture part of the snapshot checks nothing");
+  await ds.dials.update(st, d.id, { thumbnailUrl: thumbs.thumbnailPublicUrl(thumbKey), thumbnailSource: "capture" });
+  const token = await ds.apiTokens.create(st, { userKey: user, name: `${tag} token`, prefix: "cove_zzzz…", tokenHash: sha256(`cove_${tag}`) });
+  // The columns createJob writes; createJob itself needs a request's store.
+  const job = await st.insert(ds.T.jobs, { user_key: user, kind: "health", total: 0, processed: 0, failed: 0, status: "done", message: `${tag} job`, created_at: new Date(), finished_at: new Date() });
+  await call(who, "GET", "/settings"); // creates the settings row
+  assert.equal((await call(who, "POST", "/search/saved", { query: `${tag} saved search` })).status, 200);
   // Restore points and conversations are created through the API, as the owner, because their rows are built by the routes.
   const rp = await call(who, "POST", "/restore-points", { name: `${tag} restore point` });
   const conv = await call(who, "POST", "/ai/conversations", { title: `${tag} chat` });
   assert.equal(rp.status, 201);
   assert.equal(conv.status, 201);
-  return { tag, workspaceId: ws.id, groupId: g.id, dialId: d.id, collectionId: c.id, restorePointId: rp.body.id, conversationId: conv.body.id };
+  return { tag, workspaceId: ws.id, groupId: g.id, dialId: d.id, collectionId: c.id, restorePointId: rp.body.id, conversationId: conv.body.id, tokenId: token.id, jobId: String(job.id), thumbKey };
+}
+
+/** Which parts of two snapshots differ, so a failure says where. */
+function changedParts(before: string, after: string): string {
+  const b = JSON.parse(before), a = JSON.parse(after);
+  const out: string[] = [];
+  for (const k of Object.keys(b)) {
+    if (k === "byUser") {
+      for (let i = 0; i < b.byUser.length; i++) if (JSON.stringify(b.byUser[i]) !== JSON.stringify(a.byUser[i])) out.push("byUser:" + b.byUser[i][0]);
+    } else if (JSON.stringify(b[k]) !== JSON.stringify(a[k])) out.push(k);
+  }
+  return out.join(", ");
+}
+
+/** The picture's bytes, as the browser would get them. */
+async function blobOf(key: string): Promise<string> {
+  const r = await fetch(`${base}/thumbnails/${key}`);
+  return `${r.status}:${r.status === 200 ? await r.text() : ""}`;
 }
 
 /** Everything of one user's seeded set that a request could change, read straight from the Data Store. */
@@ -74,11 +103,28 @@ async function snapshot(who: Who, ids: Ids): Promise<string> {
     items: await ds.collections.items(st, user, { collectionIds: [ids.collectionId] }),
     restorePoint: await st.first(ds.T.restorePoints, `ROWID = ${ds.id(ids.restorePointId)}`),
     conversation: await st.first(ds.T.aiConversations, `ROWID = ${ds.id(ids.conversationId)}`),
+    // Rows that hang off the user, not off one of the seeded ids: settings and preferences, the activity log, the search index
+    // (passages), what was searched, saved, pinned and blocked, tokens and jobs; and the stored picture itself.
+    // Limited to this seed's rows (its dial, or its unique tag): an earlier test's restore queues background enrichment of the dials it
+    // brought back, and those rows can land while this test is comparing. The settings row has one writer, so it is compared whole.
+    byUser: await Promise.all(
+      [ds.T.userSettings, ds.T.activity, ds.T.passages, ds.T.searchSelections, ds.T.searchHistory, ds.T.searchPins, ds.T.savedSearches, ds.T.blockedDomains, ds.T.jobs, ds.T.apiTokens].map(
+        async (table) => [
+          table,
+          (await st.select(table, `user_key = ${ds.q(user)}`)).filter(
+            (row) => table === ds.T.userSettings || String(row.dial_id) === ids.dialId || JSON.stringify(row).includes(ids.tag),
+          ),
+        ],
+      ),
+    ),
+    // The stored object itself, not GET /thumbnails/:key: that route keeps a copy in a cache that a delete does not clear.
+    picture: (await st.getObject(`thumbs/${ids.thumbKey}`))?.toString() ?? null,
   });
 }
 
 before(async () => {
   ds = await import("@workspace/datastore");
+  thumbs = await import("../lib/thumbnails");
   const app = (await import("../app")).default;
   server = app.listen(0);
   await once(server, "listening");
@@ -108,6 +154,10 @@ const OPS: Array<{ name: string; owner: number; req: (v: Ids, mine: Ids) => Req 
   { name: "PATCH /dials/:id", owner: 200, req: (v) => ["PATCH", `/dials/${v.dialId}`, { title: "hijacked" }] },
   { name: "DELETE /dials/:id", owner: 204, req: (v) => ["DELETE", `/dials/${v.dialId}`] },
   { name: "POST /dials/:id/visit", owner: 200, req: (v) => ["POST", `/dials/${v.dialId}/visit`] },
+  // Back to the site icon: for the owner it drops the stored picture, so the snapshot's picture check has something to protect.
+  { name: "POST /dials/:id/thumbnail", owner: 200, req: (v) => ["POST", `/dials/${v.dialId}/thumbnail`, { source: "favicon" }] },
+  { name: "DELETE /tokens/:id", owner: 204, req: (v) => ["DELETE", `/tokens/${v.tokenId}`] },
+  { name: "GET /jobs/:id", owner: 200, req: (v) => ["GET", `/jobs/${v.jobId}`] },
   { name: "PATCH /groups/:id", owner: 200, req: (v) => ["PATCH", `/groups/${v.groupId}`, { name: "hijacked" }] },
   { name: "DELETE /groups/:id", owner: 204, req: (v) => ["DELETE", `/groups/${v.groupId}`] },
   { name: "PUT /groups/:id/password", owner: 200, req: (v) => ["PUT", `/groups/${v.groupId}/password`, { password: "abcd" }] },
@@ -140,13 +190,35 @@ describe("another user's rows", () => {
       const [method, path, body] = op.req(a, b);
       const foreign = await call("B", method, path, body);
       assert.equal(foreign.status, 404, `B: ${method} ${path} answered ${foreign.status}`);
-      assert.equal(await snapshot("A", a), before, "B's attempt changed A's rows");
+      const after = await snapshot("A", a);
+      assert.equal(after, before, "B's attempt changed A's rows: " + changedParts(before, after));
 
       const [m2, p2, b2] = op.req(a, a);
       const own = await call("A", m2, p2, b2);
       assert.equal(own.status, op.owner, `A: ${m2} ${p2} answered ${own.status}`);
     });
   }
+});
+
+describe("the snapshot itself", () => {
+  // The cases above only prove something if the snapshot can see what a wrongly allowed request would change.
+  it("notices a change to the stored picture, a token and a job", async () => {
+    const a = await seed("A");
+    const before = await snapshot("A", a);
+    assert.equal(await snapshot("A", a), before, "the same state reads the same twice");
+
+    await ds.runWithStore(ds.sharedMemoryStore(), () => thumbs.deleteImage(a.thumbKey));
+    assert.match(changedParts(before, await snapshot("A", a)), /picture/);
+
+    const st = ds.sharedMemoryStore();
+    const afterPicture = await snapshot("A", a);
+    await ds.apiTokens.remove(st, USER.A, a.tokenId);
+    assert.match(changedParts(afterPicture, await snapshot("A", a)), /apiTokens|api_tokens|byUser/i);
+
+    const afterToken = await snapshot("A", a);
+    await st.update(ds.T.jobs, a.jobId, { status: "failed" });
+    assert.match(changedParts(afterToken, await snapshot("A", a)), /jobs|byUser/i);
+  });
 });
 
 describe("moving and bulk changes", () => {
@@ -219,6 +291,55 @@ describe("moving and bulk changes", () => {
       assert.deepEqual([own.status, own.body.affected], [200, 1]);
     });
   }
+});
+
+describe("routes that take more than one id", () => {
+  it("POST /dials/:id/refresh: 404 for B and nothing changes (the owner's refresh reaches out to the site, so it is not run here)", async () => {
+    const a = await seed("A");
+    await seed("B");
+    const before = await snapshot("A", a);
+    assert.equal((await call("B", "POST", `/dials/${a.dialId}/refresh`)).status, 404);
+    assert.equal(await snapshot("A", a), before);
+  });
+
+  it("POST /dials/reorder: a group that is not B's is 404 and nothing moves; A's dial ids are skipped", async () => {
+    const a = await seed("A");
+    const b = await seed("B");
+    const before = await snapshot("A", a);
+    const intoA = await call("B", "POST", "/dials/reorder", { ids: [b.dialId], groupId: a.groupId });
+    assert.equal(intoA.status, 404);
+    assert.equal((await ds.dials.byIds(ds.sharedMemoryStore(), USER.B, [b.dialId]))[0]!.groupId, b.groupId, "B's dial was moved into A's group");
+    // A's dial id in B's own call is ignored, and A's dial does not move into B's group.
+    const withA = await call("B", "POST", "/dials/reorder", { ids: [a.dialId, b.dialId], groupId: b.groupId });
+    assert.equal(withA.status, 200);
+    assert.equal(await snapshot("A", a), before, "B's call changed A's dial");
+    // The owner's own call works: B's dial takes position 0 (A's dial was skipped without using up a place).
+    assert.equal((await ds.dials.byIds(ds.sharedMemoryStore(), USER.B, [b.dialId]))[0]!.position, 0);
+  });
+
+  it("POST /dials/merge: B can neither keep A's dial nor merge it away", async () => {
+    const a = await seed("A");
+    const b = await seed("B");
+    const before = await snapshot("A", a);
+    assert.equal((await call("B", "POST", "/dials/merge", { keepId: a.dialId, mergeIds: [b.dialId] })).status, 404);
+    assert.equal((await ds.dials.byIds(ds.sharedMemoryStore(), USER.B, [b.dialId])).length, 1, "B's dial was merged into A's");
+    // A's id in the merge list is not B's to merge: the call answers with B's dial and A's dial is still there.
+    const r = await call("B", "POST", "/dials/merge", { keepId: b.dialId, mergeIds: [a.dialId] });
+    assert.equal(r.status, 200);
+    assert.equal(await snapshot("A", a), before, "B's call merged A's dial away");
+    // The owner merges two of their own.
+    const st = ds.sharedMemoryStore();
+    const extra = await ds.dials.create(st, USER.A, { url: `https://${a.tag}-extra.example.test/`, normalizedUrl: `${a.tag}-extra.example.test/`, title: "extra", domain: `${a.tag}-extra.example.test`, position: 1, groupId: a.groupId });
+    assert.equal((await call("A", "POST", "/dials/merge", { keepId: a.dialId, mergeIds: [extra.id] })).status, 200);
+    assert.equal((await ds.dials.byIds(st, USER.A, [extra.id])).length, 0);
+  });
+
+  it("DELETE /tokens/:id: A cannot revoke B's token, and B still gets in", async () => {
+    const b = await seed("B");
+    assert.equal((await call("A", "DELETE", `/tokens/${b.tokenId}`)).status, 404);
+    assert.equal((await ds.apiTokens.list(ds.sharedMemoryStore(), USER.B)).some((t) => t.id === b.tokenId), true);
+    assert.equal((await call("B", "GET", "/me")).status, 200);
+  });
 });
 
 describe("lists", () => {

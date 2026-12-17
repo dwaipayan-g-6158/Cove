@@ -54,7 +54,9 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (url.pathname.startsWith("/assets/")) {
-    event.respondWith(caches.match(req).then((hit) => hit || fetch(req).then((res) => put(req, res))));
+    // Hashed files never change, so ignore Vary: the host answers with "Vary: Origin", and the page's own script request carries an Origin header
+    // that a plain fetch() (the idle prefetch) does not, so without this the stored copy is not found offline and the page stays blank.
+    event.respondWith(caches.match(req, { ignoreVary: true }).then((hit) => hit || fetch(req).then((res) => put(req, res))));
     return;
   }
 

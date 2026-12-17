@@ -89,6 +89,32 @@ test.describe("PWA", () => {
   });
 
   // The app requests every page's script once it is idle, and the worker caches what passes through it: a page never opened online still opens offline.
+  test("production build: a first visit, with no reload, ends with every script and stylesheet cached, and the page boots offline", async ({ page, context, browserName }) => {
+    test.skip(browserName !== "chromium", "Chromium-only");
+    test.skip(!process.env.COVE_PWA_PROD, "set COVE_PWA_PROD=1 and point COVE_URL at `vite preview`");
+    const dist = process.env.COVE_DIST ?? path.resolve("artifacts/cove/dist/public/assets");
+    const built = fs.existsSync(dist) ? fs.readdirSync(dist).filter((f) => /\.(js|css)$/.test(f)) : [];
+    expect(built.length, "no production build in " + dist).toBeGreaterThan(1);
+
+    // A fresh context: the worker is installed by this very visit. The page's own script and styles load before it takes over.
+    await page.goto("/");
+    await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+    await expect.poll(() => page.evaluate(async (files) => {
+      const cached = new Set<string>();
+      for (const k of await caches.keys()) for (const r of await (await caches.open(k)).keys()) cached.add(new URL(r.url).pathname.replace("/assets/", ""));
+      return files.filter((f) => !cached.has(f));
+    }, built), { timeout: 20_000, message: "built files still not cached after a first visit" }).toEqual([]);
+
+    // The files were stored by the idle prefetch (a plain fetch), the page asks for them with an Origin header, and the host varies its answers by Origin (see vite.config.ts preview).
+    await context.setOffline(true);
+    try {
+      await page.reload();
+      await expect(page.locator("#root > *").first()).toBeAttached({ timeout: 10_000 });
+    } finally {
+      await context.setOffline(false);
+    }
+  });
+
   test("production build: every script and stylesheet is cached, and a page's script loads from the cache offline", async ({ page, context, browserName }) => {
     test.skip(browserName !== "chromium", "Chromium-only");
     test.skip(!process.env.COVE_PWA_PROD, "set COVE_PWA_PROD=1 and point COVE_URL at `vite preview`");
@@ -186,6 +212,37 @@ test.describe("PWA", () => {
     });
     await expect(page.getByRole("heading", { name: "Settings", level: 1 })).toBeVisible();
     expect(await page.evaluate(() => (window as unknown as { __fallbacks: number }).__fallbacks), "the loading state showed").toBe(0);
+  });
+
+  test("production build: the worker's cache is named after the build, and a new worker clears the old build's", async ({ page, request, browserName }) => {
+    test.skip(browserName !== "chromium", "service worker update check is Chromium-only");
+    test.skip(!process.env.COVE_PWA_PROD, "set COVE_PWA_PROD=1 and point COVE_URL at `vite preview`");
+    // public/sw.js says "cove-v3"; the build adds a suffix that changes with the bundles, so a deploy does not keep the last one's files.
+    const name = /const VERSION = "(cove-v3-[0-9a-f]{8})";/.exec(await (await request.get("/sw.js")).text())?.[1];
+    expect(name, "the built sw.js was not stamped").toBeTruthy();
+
+    await page.goto("/");
+    await page.evaluate(async () => { await navigator.serviceWorker.ready; });
+    await page.reload();
+    await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
+    try {
+      // What an earlier deploy left behind.
+      await page.evaluate(async () => { await (await caches.open("cove-v3-00000000")).put("/assets/index-00000000.js", new Response("old build")); });
+      expect(await page.evaluate(() => caches.keys())).toContain("cove-v3-00000000");
+
+      await page.evaluate(async () => { await navigator.serviceWorker.register("/sw.js?e2e-prune", { scope: "/" }); });
+      const toast = page.locator("[data-sonner-toast]", { hasText: "New version available" });
+      await expect(toast).toBeVisible({ timeout: 15_000 });
+      await Promise.all([page.waitForEvent("load"), toast.getByRole("button", { name: "Reload" }).click()]);
+      await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller?.scriptURL ?? "")).toContain("e2e-prune");
+
+      await expect.poll(() => page.evaluate(() => caches.keys()), { message: "the old build's cache is still there" }).toEqual([name]);
+    } finally {
+      await page.evaluate(async () => {
+        for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+        for (const k of await caches.keys()) await caches.delete(k);
+      });
+    }
   });
 
   test("a new service worker shows an update prompt and reloads onto it", async ({ page, context, browserName }) => {

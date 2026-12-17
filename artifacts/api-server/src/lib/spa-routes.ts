@@ -43,7 +43,7 @@ function toRegExp(pattern: string): RegExp {
       return "/" + seg.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     })
     .join("");
-  return new RegExp("^" + body + "/?$");
+  return new RegExp("^" + body + "/?$", "i"); // wouter matches without regard to case, so the server has to agree
 }
 
 const MATCHERS = SPA_ROUTES.map(toRegExp);
