@@ -1,12 +1,17 @@
-import type { ReactNode } from "react";
+import { forwardRef, type ReactNode } from "react";
 import { CoveMark } from "@/components/common";
+import { Skeleton } from "@/components/ui/skeleton";
 import { BASE } from "@/lib/cove";
 import { cn } from "@/lib/utils";
 
-/** The full-page backdrop for every signed-out card: the hero tinted with the user's theme, readable in dark mode. */
-export function AuthFrame({ children }: { children: ReactNode }) {
+/**
+ * The full-page backdrop for every signed-out card: the hero tinted with the user's theme, readable in dark mode.
+ * `anchored` pins the card's top where a card of the first sign-in step would sit centred, instead of centring it: the card's height changes as Zoho
+ * moves between steps, and a centred card moves its logo and title by half of every change.
+ */
+export function AuthFrame({ children, anchored }: { children: ReactNode; anchored?: boolean }) {
   return (
-    <div className="grain relative flex min-h-[100dvh] items-center justify-center px-4 py-10">
+    <div className={cn("grain relative flex min-h-[100dvh] justify-center px-4", anchored ? "items-start pb-10 pt-[max(2.5rem,calc(50dvh-13rem))]" : "items-center py-10")}>
       <div className="absolute inset-0">
         <img src={`${BASE}/cove-hero.jpg`} alt="" className="h-full w-full object-cover opacity-60 dark:opacity-25" />
         <div className="absolute inset-0 bg-background/40 backdrop-blur-[2px]" />
@@ -41,3 +46,34 @@ export function AuthCard({ title, subtitle, children, footer, testId, className 
     </div>
   );
 }
+
+/**
+ * Holds Zoho's frame. The box owns the height (lib/use-auth-frame.ts sizes it and eases the change): the Catalyst SDK swaps in a fresh iframe on every step
+ * it navigates, and an iframe sized by itself fell back to 150 px each time. While `data-ready` is "false" the frame is invisible and a skeleton stands in
+ * its place, so Zoho's own unstyled (white) form is never seen; the hook flips it once the frame carries Cove's sheet and has drawn.
+ */
+export const AuthFrameBox = forwardRef<HTMLDivElement, { initialHeight: number; skeleton?: boolean; children: ReactNode }>(function AuthFrameBox(
+  { initialHeight, skeleton = true, children },
+  ref,
+) {
+  return (
+    <div
+      ref={ref}
+      data-ready="false"
+      style={{ height: initialHeight }}
+      className={cn(
+        "group relative w-full transition-[height] duration-200 ease-out motion-reduce:transition-none",
+        "[&_iframe]:block [&_iframe]:h-full [&_iframe]:w-full [&_iframe]:border-0 [&_iframe]:bg-transparent",
+        "[&_iframe]:opacity-0 [&_iframe]:transition-opacity [&_iframe]:duration-150 data-[ready=true]:[&_iframe]:opacity-100 motion-reduce:[&_iframe]:transition-none",
+      )}
+    >
+      {children}
+      {skeleton && (
+        <div aria-hidden className="pointer-events-none absolute inset-0 space-y-3 transition-opacity duration-150 group-data-[ready=true]:opacity-0">
+          <Skeleton className="h-11 rounded-xl" />
+          <Skeleton className="h-11 rounded-xl" />
+        </div>
+      )}
+    </div>
+  );
+});

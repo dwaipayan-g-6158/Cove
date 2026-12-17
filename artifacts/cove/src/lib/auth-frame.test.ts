@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { frameTokenCss, googleFontImport, heightFromBlocks, isShownThrough, isToastShown, type BoxFacts, type BlockBox } from "./auth-frame";
+import { frameTokenCss, googleFontImport, heightFromBlocks, isShownThrough, isToastShown, settleHeight, type BoxFacts, type BlockBox, type HeightState } from "./auth-frame";
 
 const LIGHT: Record<string, string> = {
   "--foreground": " 204 42% 14%", "--muted-foreground": "202 14% 37%", "--border": "194 22% 86%", "--background": "192 30% 96%",
@@ -98,5 +98,39 @@ describe("heightFromBlocks", () => {
   });
   it("shrinks as the content shrinks (the body never could)", () => {
     assert.ok(heightFromBlocks([blk({ bottom: 152 })]) < heightFromBlocks([blk({ bottom: 191 })]));
+  });
+});
+
+describe("settleHeight", () => {
+  const fresh: HeightState = { applied: null, pending: null };
+  it("applies a document's first reading at once, so the frame is revealed at its true size", () => {
+    const s = settleHeight(fresh, 166);
+    assert.deepEqual(s, { state: { applied: 166, pending: null }, apply: 166, recheck: false });
+  });
+  it("does nothing while the reading matches what is applied (within a pixel)", () => {
+    const s = settleHeight({ applied: 166, pending: null }, 167);
+    assert.deepEqual(s, { state: { applied: 166, pending: null }, apply: null, recheck: false });
+  });
+  it("holds a changed reading until a second one agrees, and asks for a quick second look", () => {
+    const s = settleHeight({ applied: 166, pending: null }, 233);
+    assert.deepEqual(s, { state: { applied: 166, pending: 233 }, apply: null, recheck: true });
+  });
+  it("applies the change once two readings in a row agree", () => {
+    const s = settleHeight({ applied: 166, pending: 206 }, 206);
+    assert.deepEqual(s, { state: { applied: 206, pending: null }, apply: 206, recheck: false });
+  });
+  it("never applies the mid-animation overshoot (email to password read 233, then settled at 206)", () => {
+    let st: HeightState = { applied: 166, pending: null };
+    const applied: number[] = [];
+    for (const reading of [233, 206, 206, 206]) {
+      const s = settleHeight(st, reading);
+      st = s.state;
+      if (s.apply !== null) applied.push(s.apply);
+    }
+    assert.deepEqual(applied, [206]);
+  });
+  it("drops a pending height that the content has moved back from", () => {
+    const s = settleHeight({ applied: 166, pending: 233 }, 166);
+    assert.deepEqual(s, { state: { applied: 166, pending: null }, apply: null, recheck: false });
   });
 });

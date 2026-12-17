@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useGetMe, getGetMeQueryKey } from "@workspace/api-client-react";
 import { catalystSignOut, renderSignInForm } from "@/lib/catalyst-client";
-import { AuthCard } from "@/components/auth-card";
+import { AuthCard, AuthFrameBox } from "@/components/auth-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -122,6 +122,7 @@ export function SessionBridge({ fallback }: { fallback: string }) {
 export function CatalystSignIn() {
   const qc = useQueryClient();
   const slotRef = useRef<HTMLDivElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [refused, setRefused] = useState(false);
 
@@ -156,8 +157,8 @@ export function CatalystSignIn() {
     return () => { stopped = true; };
   }, [qc]);
 
-  // The SDK never resizes or themes its frame: this hugs the (same-origin) frame's content, hands it Cove's live colours,
-  // names the step on the card, and relays Zoho's toasts.
+  // The SDK never resizes or themes its frame: this sizes the box around it to the (same-origin) frame's content, hides the frame until it is themed,
+  // hands it Cove's live colours, names the step on the card, and relays Zoho's toasts.
   const { step, notice } = useAuthFrame(
     () => slotRef.current?.querySelector("iframe"),
     (frame, doc) => {
@@ -175,6 +176,7 @@ export function CatalystSignIn() {
         input.dispatchEvent(new Event("input", { bubbles: true }));
       }
     },
+    () => boxRef.current,
   );
 
   if (refused) {
@@ -194,7 +196,10 @@ export function CatalystSignIn() {
           {notice.text}
         </p>
       )}
-      <div id="cove-signin-slot" ref={slotRef} className="w-full [&_iframe]:block [&_iframe]:w-full [&_iframe]:border-0 [&_iframe]:bg-transparent" />
+      {/* 166 px is the first step (email) measured on the live form, so the card does not jump when the frame arrives. */}
+      <AuthFrameBox ref={boxRef} initialHeight={166} skeleton={!error}>
+        <div id="cove-signin-slot" ref={slotRef} className="h-full w-full" />
+      </AuthFrameBox>
       {error && <p className="mt-3 text-center text-sm text-destructive">{error}</p>}
     </AuthCard>
   );

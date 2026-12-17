@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AuthCard, AuthFrame } from "@/components/auth-card";
+import { AuthCard, AuthFrame, AuthFrameBox } from "@/components/auth-card";
 import { watchRecoveryFrame } from "@/lib/skip-last-password";
 import { loginFromLocation, recoveryUrl, zaidFromInit } from "@/lib/recovery-url";
 import { captureEmailFromFrame, getRememberedEmail, prefillRecoveryFrame } from "@/lib/remembered-email";
@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils";
 /** Signed-out page for mailed reset links: Zoho's recovery page in a same-origin frame, "last password" step skipped. */
 export default function RecoverPage() {
   const frameRef = useRef<HTMLIFrameElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
   const [src, setSrc] = useState<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [email, setEmail] = useState("");
@@ -35,6 +36,7 @@ export default function RecoverPage() {
       captureEmailFromFrame(frame);
       doc.defaultView?.scrollTo(0, 0);
     },
+    () => boxRef.current,
   );
 
   // This page only ever shows the reset flow, so an unread or sign-in-shaped frame still reads as "reset".
@@ -47,7 +49,7 @@ export default function RecoverPage() {
       : copy.subtitle;
 
   return (
-    <AuthFrame>
+    <AuthFrame anchored>
       <AuthCard
         title={copy.title}
         subtitle={subtitle}
@@ -64,10 +66,10 @@ export default function RecoverPage() {
         )}
         {failed ? (
           <p className="py-4 text-center text-sm text-destructive">Password reset isn't available here. Use "Forgot Password?" on the sign-in page.</p>
-        ) : src ? (
-          <iframe ref={frameRef} src={src} title="Reset password" className="block w-full border-0 bg-transparent" style={{ height: 160 }} />
         ) : (
-          <div style={{ height: 160 }} />
+          <AuthFrameBox ref={boxRef} initialHeight={160}>
+            {src && <iframe ref={frameRef} src={src} title="Reset password" />}
+          </AuthFrameBox>
         )}
       </AuthCard>
     </AuthFrame>

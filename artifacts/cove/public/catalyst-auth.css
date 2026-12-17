@@ -1,3 +1,3 @@
 /* Zoho's sheet MUST be first (step toggles), then the Cove theme. Bump ?v= with AUTH_CSS_VERSION in lib/recovery-url.ts. */
 @import url("/__catalyst/auth/static-file?file_name=embedded_signin.css");
-@import url("/catalyst-auth-theme.css?v=13");
+@import url("/catalyst-auth-theme.css?v=14");
