@@ -356,6 +356,29 @@ function thumbImg(dial, className = "shot") {
   return img;
 }
 
+/** Framed: the site's logo (or its first letter) centred on white, for a link with no picture. */
+function frameLogo(dial) {
+  const letter = el("span", { className: "letter", textContent: (dial.title || dial.domain || "?").trim().charAt(0).toUpperCase() });
+  const box = layer("center frame-logo");
+  const src = absolute(cfg.server, dial.faviconUrl);
+  if (!src) box.append(letter);
+  else {
+    const img = el("img", { src, alt: "", loading: "lazy", draggable: false });
+    img.addEventListener("error", () => img.replaceWith(letter));
+    box.append(img);
+  }
+  return box;
+}
+
+/** Framed: always the real page picture, whatever Tile pictures is set to; the logo when there is none. */
+function framedPicture(dial) {
+  const shot = absolute(cfg.server, dial.thumbnailUrl);
+  if (!shot) return frameLogo(dial);
+  const img = el("img", { src: shot, alt: "", className: "shot", loading: "lazy" });
+  img.addEventListener("error", () => img.replaceWith(frameLogo(dial)));
+  return img;
+}
+
 function tileAction(name, label, run) {
   const b = el("button", { type: "button", title: label }, icon(name));
   b.setAttribute("aria-label", label);
@@ -375,6 +398,7 @@ const DIAL_STYLES = [
   ["reveal", "Hover reveal"],
   ["spotlight", "Spotlight"],
   ["classic", "Classic"],
+  ["frame", "Framed"],
 ];
 const dialStyle = () => (DIAL_STYLES.some(([id]) => id === settings?.dialStyle) ? settings.dialStyle : "flip");
 
@@ -415,6 +439,9 @@ function dialFace(dial, thumb) {
   switch (style) {
     case "classic":
       thumb.append(thumbImg(dial));
+      break;
+    case "frame":
+      thumb.append(framedPicture(dial));
       break;
     case "reveal":
       thumb.append(layer("pic", thumbImg(dial)), layer("center reveal-logo", logoEl(dial, "lg")));
@@ -462,7 +489,7 @@ function dialTile(dial) {
   );
   const a = el(
     "a",
-    { className: "dial", href: dial.url, title: `${dial.title}\n${dial.url}` },
+    { className: dialStyle() === "frame" ? "dial framed" : "dial", href: dial.url, title: `${dial.title}\n${dial.url}` },
     thumb,
     actions,
     el("div", { className: "meta" }, faviconImg(dial), el("span", { textContent: dial.title })),
