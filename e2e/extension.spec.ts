@@ -441,6 +441,7 @@ test.describe("connected", () => {
   });
 
   test("new tab: Framed tile style (white card, 16:9 picture, centred name) and its Customize button", async () => {
+    const before = await api<{ dialStyle: string; themeMode: string }>("/settings");
     try {
       await api("/settings", { method: "PATCH", body: JSON.stringify({ dialStyle: "frame", themeMode: "dark" }) });
       await nt.reload();
@@ -455,7 +456,7 @@ test.describe("connected", () => {
         return { bg: card.backgroundColor, radius: card.borderTopLeftRadius, ratio: thumb.width / thumb.height, metaColor: getComputedStyle(meta).color, metaHeight: meta.getBoundingClientRect().height };
       });
       expect(m.bg, "the frame stays white even in the dark theme").toBe("rgb(255, 255, 255)");
-      expect(m.radius).toBe("4px");
+      expect(m.radius).toBe("2px");
       expect(m.ratio).toBeCloseTo(16 / 9, 1);
       expect(m.metaColor).toBe("rgb(32, 33, 36)");
       expect(m.metaHeight).toBeCloseTo(37, 0);
@@ -463,7 +464,7 @@ test.describe("connected", () => {
       await expect(nt.locator('#dial-style button[data-v="frame"]')).toHaveText("Framed");
       await nt.click("#drawer-close");
     } finally {
-      await api("/settings", { method: "PATCH", body: JSON.stringify({ dialStyle: "flip", themeMode: "auto" }) }).catch(() => {});
+      await api("/settings", { method: "PATCH", body: JSON.stringify({ dialStyle: before.dialStyle, themeMode: before.themeMode }) }).catch(() => {});
       await resetPrefs();
     }
   });

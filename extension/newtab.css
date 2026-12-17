@@ -370,8 +370,8 @@
 @media (prefers-reduced-motion: reduce) { .dial .flipper, .dial .badge, .dial .thumb .face { transition: none; } }
 
 /* Framed: a white card around the real page picture with the name underneath (matches the Cove web app's Framed style) */
-.dial.framed { background: #fff; padding: 4px 4px 0; border-radius: 4px; box-shadow: 0 0 0 1px rgb(0 0 0 / .08), 0 1px 3px rgb(0 0 0 / .25); transition: transform .2s cubic-bezier(.2,.8,.2,1), box-shadow .2s ease; }
-.dial.framed:hover, .dial.framed:focus-visible { transform: translateY(-3px); box-shadow: 0 0 0 1px rgb(0 0 0 / .08), 0 8px 20px -6px rgb(0 0 0 / .35); }
+.dial.framed { background: #fff; padding: 4px 4px 0; border-radius: 2px; box-shadow: 0 0 0 1px rgb(0 0 0 / .17); transition: transform .2s cubic-bezier(.2,.8,.2,1), box-shadow .2s ease; }
+.dial.framed:hover, .dial.framed:focus-visible { transform: translateY(-3px); box-shadow: 0 0 0 1px rgb(0 0 0 / .17), 0 8px 20px -6px rgb(0 0 0 / .35); }
 .dial.framed:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 .dial.framed .thumb { aspect-ratio: 16 / 9; border: 0; border-radius: 0; box-shadow: none; background: #fff; container-type: size; }
 .dial.framed:hover .thumb, .dial.framed:focus-visible .thumb { transform: none; border-color: transparent; box-shadow: none; }
