@@ -9,7 +9,7 @@ import {
   useListGroups, useUpdateWorkspace, useDeleteWorkspace, getListWorkspacesQueryKey,
   type Settings, type SettingsUpdate, type Workspace, type WorkspaceList, type WorkspaceUpdate,
   useGetSearchStatus, getGetSearchStatusQueryKey, useReindexSearch, useGetMe, clearSearchHistory, type SearchStatus,
-  useRefreshDialLayouts,
+  useRefreshDialLayouts, useRetakeDialPictures,
 } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -963,6 +963,45 @@ function RefreshTilesRow() {
   );
 }
 
+function RetakePicturesRow({ available }: { available: boolean }) {
+  const qc = useQueryClient();
+  const start = useRetakeDialPictures();
+  const [jobId, setJobId] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState(false);
+  const job = useJobPoll(jobId, (j) => {
+    void qc.invalidateQueries({ queryKey: ["/api/dials"] });
+    void qc.invalidateQueries({ queryKey: ["/api/groups"] });
+    toast.success(j.total ? `Checked ${j.processed} of ${j.total} links for a fresh picture` : "No links need a new picture");
+    setJobId(null);
+  });
+  const run = () =>
+    start.mutate(undefined, {
+      onSuccess: (j) => (isJobActive(j) ? setJobId(j.id) : toast.success("No links need a new picture")),
+      onError: (e) => toast.error(errMessage(e)),
+    });
+  const busy = start.isPending || isJobActive(job);
+  return (
+    <Row
+      label="Retake all pictures"
+      hint={available ? "Takes a fresh screenshot of every link in the background. Pictures you uploaded, linked or captured yourself stay as they are. A large library takes a while, and new links wait their turn meanwhile." : "Not available: the server has no capture browser configured (SmartBrowz)."}
+    >
+      <div className="flex flex-col items-end gap-2">
+        <Button variant="outline" size="sm" disabled={!available || busy} onClick={() => setConfirm(true)} data-testid="button-retake-all"><Icon icon="lucide:camera" className={cn(busy && "animate-pulse")} />Retake all</Button>
+        {job && isJobActive(job) && <div className="w-56"><JobProgress job={job} /></div>}
+      </div>
+      <Confirm
+        open={confirm}
+        onOpenChange={setConfirm}
+        title="Retake every tile picture?"
+        body="Cove opens each link in a cloud browser and saves a fresh screenshot. Pictures you uploaded, linked or captured yourself are kept, and so is an existing screenshot when a new one can't be taken."
+        confirmLabel="Retake all"
+        destructive={false}
+        onConfirm={run}
+      />
+    </Row>
+  );
+}
+
 export default function SettingsPage() {
   const qc = useQueryClient();
   const { settings: s } = useAppearance();
@@ -1012,6 +1051,7 @@ export default function SettingsPage() {
             <Seg value={s.dialStyle ?? "flip"} options={DIAL_STYLES.map((x) => [x.id, x.label] as [DialStyle, string])} onChange={(v) => save({ dialStyle: v })} testid="seg-dial-style" />
           </Row>
           <RefreshTilesRow />
+          <RetakePicturesRow available={!!s.pageCaptureAvailable} />
           <Row label="Accent colour" hint="Use the theme's own colour, or pick one to override it.">
             <div className="flex flex-wrap items-center gap-2">
               <button onClick={() => save({ accent: "theme" })} className={cn("rounded-full border px-3 py-1.5 text-xs font-medium transition", (s.accent === "theme" || !s.accent) && "border-primary bg-primary/10 text-primary")} data-testid="accent-theme">Theme</button>

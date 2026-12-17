@@ -16,4 +16,5 @@ export const SettingsUpdateDialStyle = {
   logo: 'logo',
   flip: 'flip',
   spotlight: 'spotlight',
+  frame: 'frame',
 } as const;

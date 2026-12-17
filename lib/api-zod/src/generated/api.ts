@@ -532,6 +532,25 @@ export const RefreshDialLayoutsResponse = zod.object({
 })
 
 
+/**
+ * @summary Take a fresh real screenshot of every link in the background. Pictures the user chose (upload, image link, page capture) are kept.
+ */
+export const retakeDialPicturesResponseIdRegExp = new RegExp('^[0-9]{1,20}$');
+
+
+export const RetakeDialPicturesResponse = zod.object({
+  "id": zod.string().regex(retakeDialPicturesResponseIdRegExp),
+  "kind": zod.enum(['import', 'health', 'enrich', 'thumbnails']),
+  "status": zod.enum(['queued', 'running', 'done', 'failed']),
+  "total": zod.int(),
+  "processed": zod.int(),
+  "failed": zod.int(),
+  "message": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "finishedAt": zod.coerce.date().nullable()
+})
+
+
 export const ReorderDialsBody = zod.object({
   "groupId": zod.string().nullish(),
   "ids": zod.array(zod.string())
@@ -2480,7 +2499,7 @@ export const GetSettingsResponse = zod.object({
   "autoContrast": zod.boolean().describe('Switch to High Contrast when the OS asks for more contrast'),
   "matchIcon": zod.boolean().describe('Tint the tab favicon / app icon with the current theme'),
   "thumbStyle": zod.enum(['minimal', 'soft', 'picture']).describe('How tile pictures are drawn. minimal = text-free abstract preview, soft = blurred page picture, picture = the page picture as is'),
-  "dialStyle": zod.enum(['classic', 'reveal', 'badge', 'logo', 'flip', 'spotlight']).describe('How home tiles look. classic = picture only, reveal = logo on hover, badge = corner logo that grows, logo = logo on site colour with picture on hover, flip = logo card that flips to the picture, spotlight = logo tile that dims the others on hover'),
+  "dialStyle": zod.enum(['classic', 'reveal', 'badge', 'logo', 'flip', 'spotlight', 'frame']).describe('How home tiles look. classic = picture only, reveal = logo on hover, badge = corner logo that grows, logo = logo on site colour with picture on hover, flip = logo card that flips to the picture, spotlight = logo tile that dims the others on hover, frame = real page picture in a white frame with the name underneath'),
   "accent": zod.string().describe('"theme" uses the theme\'s own colour; otherwise an accent id or #hex override'),
   "backgroundLight": zod.string().nullable().describe('Theme id or image URL used in light mode'),
   "backgroundDark": zod.string().nullable().describe('Theme id or image URL used in dark mode'),
@@ -2545,7 +2564,7 @@ export const UpdateSettingsBody = zod.object({
   "autoContrast": zod.boolean().optional(),
   "matchIcon": zod.boolean().optional(),
   "thumbStyle": zod.enum(['minimal', 'soft', 'picture']).optional(),
-  "dialStyle": zod.enum(['classic', 'reveal', 'badge', 'logo', 'flip', 'spotlight']).optional(),
+  "dialStyle": zod.enum(['classic', 'reveal', 'badge', 'logo', 'flip', 'spotlight', 'frame']).optional(),
   "accent": zod.string().optional(),
   "backgroundLight": zod.string().nullish(),
   "backgroundDark": zod.string().nullish(),
@@ -2599,7 +2618,7 @@ export const UpdateSettingsResponse = zod.object({
   "autoContrast": zod.boolean().describe('Switch to High Contrast when the OS asks for more contrast'),
   "matchIcon": zod.boolean().describe('Tint the tab favicon / app icon with the current theme'),
   "thumbStyle": zod.enum(['minimal', 'soft', 'picture']).describe('How tile pictures are drawn. minimal = text-free abstract preview, soft = blurred page picture, picture = the page picture as is'),
-  "dialStyle": zod.enum(['classic', 'reveal', 'badge', 'logo', 'flip', 'spotlight']).describe('How home tiles look. classic = picture only, reveal = logo on hover, badge = corner logo that grows, logo = logo on site colour with picture on hover, flip = logo card that flips to the picture, spotlight = logo tile that dims the others on hover'),
+  "dialStyle": zod.enum(['classic', 'reveal', 'badge', 'logo', 'flip', 'spotlight', 'frame']).describe('How home tiles look. classic = picture only, reveal = logo on hover, badge = corner logo that grows, logo = logo on site colour with picture on hover, flip = logo card that flips to the picture, spotlight = logo tile that dims the others on hover, frame = real page picture in a white frame with the name underneath'),
   "accent": zod.string().describe('"theme" uses the theme\'s own colour; otherwise an accent id or #hex override'),
   "backgroundLight": zod.string().nullable().describe('Theme id or image URL used in light mode'),
   "backgroundDark": zod.string().nullable().describe('Theme id or image URL used in dark mode'),

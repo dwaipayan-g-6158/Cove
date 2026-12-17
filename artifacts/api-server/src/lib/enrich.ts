@@ -26,6 +26,7 @@ export interface EnrichOptions {
   health?: boolean; // store the link-health verdict (default true)
   layout?: boolean; // read the page layout for the minimal tile when the dial has none yet
   forceLayout?: boolean; // re-read the page layout even if one is stored
+  keepUserPicture?: boolean; // Retake all: keep a picture the user chose, and keep a screenshot over a lesser one
 }
 
 /** Background "Refresh tile pictures": only the layout (and site colour), nothing else changes. */
@@ -73,6 +74,26 @@ const healthRunner = createRunner(8);
 /** The placeholder icon for a link that has none yet; enrichment replaces it with a probed icon (see favicon.ts). */
 export function faviconFallback(domain: string): string {
   return googleFaviconUrl(domain);
+}
+
+/** Pictures the user chose (an upload, an image link, a page capture) are never replaced by an automatic retake. */
+export function retakeable(source: string | null | undefined): boolean {
+  return source !== "upload" && source !== "custom" && source !== "capture";
+}
+
+/**
+ * Pure: what Retake all may and may not replace. Drops the new picture from the patch when the dial now holds one
+ * the user chose (an upload, an image link or a page capture, even if chosen while the retake ran), or when it
+ * holds a real screenshot and the retake only found a lesser picture (an og image, the logo). Every other field
+ * still applies.
+ */
+export function keepPictureOnRetake(patch: DialPatch, current: { thumbnailSource?: string | null }, on: boolean): DialPatch {
+  if (!on) return patch;
+  const chosen = !retakeable(current.thumbnailSource);
+  const downgrade = current.thumbnailSource === "screenshot" && patch.thumbnailSource !== undefined && patch.thumbnailSource !== "screenshot";
+  if (!chosen && !downgrade) return patch;
+  const { thumbnailUrl: _url, thumbnailSource: _source, ...rest } = patch;
+  return rest;
 }
 
 /** The fields a user can edit while enrichment runs. */
@@ -150,6 +171,8 @@ export async function enrichDial(dialId: string, opts: EnrichOptions = FULL, sta
   const st = currentStore();
   const dial = await dialsRepo.byIdAny(st, dialId);
   if (!dial) return;
+  // Queued before the user chose a picture for it: nothing left to retake.
+  if (opts.keepUserPicture && !retakeable(dial.thumbnailSource)) return;
   await dialsRepo.update(st, dialId, { enrichmentStatus: "processing" });
   try {
     const result = await fetchPage(dial.url);
@@ -247,7 +270,7 @@ export async function enrichDial(dialId: string, opts: EnrichOptions = FULL, sta
     // Re-read right before writing: edits the user made while this ran win over the derived values.
     const current = await dialsRepo.byIdAny(st, dialId);
     if (!current) return;
-    await dialsRepo.update(st, dialId, keepUserEdits(start ?? dial, current, patch));
+    await dialsRepo.update(st, dialId, keepPictureOnRetake(keepUserEdits(start ?? dial, current, patch), current, !!opts.keepUserPicture));
   } catch (err) {
     logger.error({ err, dialId }, "Enrichment failed");
     await dialsRepo.update(st, dialId, { enrichmentStatus: "failed", faviconUrl: dial.faviconUrl ?? faviconFallback(domainOf(dial.url)) });

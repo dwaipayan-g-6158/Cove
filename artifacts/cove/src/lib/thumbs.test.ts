@@ -1,6 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { hashedTone, isUserPicture, minimalThumbUri, tileDark, toneFor, toneFromHex } from "./thumbs";
+import { hashedTone, isUserPicture, minimalThumbUri, thumbMode, tileDark, toneFor, toneFromHex } from "./thumbs";
 
 describe("tileDark", () => {
   it("follows the site when Cove knows whether it renders dark", () => {
@@ -114,5 +114,26 @@ describe("isUserPicture", () => {
   });
   it("is false for pictures Cove picked itself, and for none", () => {
     for (const s of ["og", "screenshot", "favicon", "none", "", null, undefined]) assert.equal(isUserPicture(s), false, String(s));
+  });
+});
+
+describe("thumbMode", () => {
+  const base = { hasPicture: true, userPicked: false, style: "minimal" as const };
+  it("framed tiles always show the real picture, whatever Tile pictures is set to", () => {
+    assert.equal(thumbMode({ ...base, framed: true }), "picture");
+    assert.equal(thumbMode({ ...base, framed: true, style: "soft" }), "picture");
+  });
+  it("framed tiles with no picture fall back to the site's logo", () => {
+    assert.equal(thumbMode({ ...base, framed: true, hasPicture: false }), "logo");
+  });
+  it("other styles follow Tile pictures: Minimal draws, a picture the user chose shows as it is", () => {
+    assert.equal(thumbMode(base), "minimal");
+    assert.equal(thumbMode({ ...base, userPicked: true }), "picture");
+    assert.equal(thumbMode({ ...base, style: "soft" }), "soft");
+    assert.equal(thumbMode({ ...base, style: "picture" }), "picture");
+  });
+  it("other styles never show a picture they don't have", () => {
+    assert.equal(thumbMode({ ...base, hasPicture: false, style: "picture" }), "minimal");
+    assert.equal(thumbMode({ ...base, hasPicture: false, userPicked: true }), "minimal");
   });
 });

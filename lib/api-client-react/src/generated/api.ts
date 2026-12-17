@@ -1592,6 +1592,80 @@ export const useRefreshDialLayouts = <TError = ErrorType<unknown>,
       return useMutation(getRefreshDialLayoutsMutationOptions(options), queryClient);
     }
 
+export const getRetakeDialPicturesUrl = () => {
+
+
+
+
+  return `/api/dials/retake-pictures`
+}
+
+/**
+ * @summary Take a fresh real screenshot of every link in the background. Pictures the user chose (upload, image link, page capture) are kept.
+ */
+export const retakeDialPictures = async ( options?: Parameters<typeof customFetch>[1]): Promise<Job> => {
+
+  return customFetch<Job>(getRetakeDialPicturesUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+
+export const getRetakeDialPicturesMutationKey = () => ['retakeDialPictures'] as const;
+
+export const getRetakeDialPicturesMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retakeDialPictures>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof retakeDialPictures>>, TError,void, TContext> => {
+
+const mutationKey = getRetakeDialPicturesMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof retakeDialPictures>>, void> = () => {
+
+
+          return  retakeDialPictures(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RetakeDialPicturesMutationResult = NonNullable<Awaited<ReturnType<typeof retakeDialPictures>>>
+
+    export type RetakeDialPicturesMutationError = ErrorType<unknown>
+
+
+    /**
+ * @summary Take a fresh real screenshot of every link in the background. Pictures the user chose (upload, image link, page capture) are kept.
+ */
+export const useRetakeDialPictures = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retakeDialPictures>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof retakeDialPictures>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getRetakeDialPicturesMutationOptions(options), queryClient);
+    }
+
 export const getReorderDialsUrl = () => {
 
 

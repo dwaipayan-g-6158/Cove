@@ -15,6 +15,18 @@ export function isUserPicture(source: string | null | undefined): boolean {
   return source === "upload" || source === "custom" || source === "capture";
 }
 
+export type ThumbMode = "picture" | "soft" | "minimal" | "logo";
+
+/**
+ * How a tile picture is drawn. The Framed tile style always shows the real page picture, and the
+ * site's logo on white when there is none. Every other style follows Settings → Tile pictures,
+ * except that a picture the user chose always shows as it is.
+ */
+export function thumbMode(o: { hasPicture: boolean; userPicked: boolean; style: "minimal" | "soft" | "picture"; framed?: boolean }): ThumbMode {
+  if (o.framed) return o.hasPicture ? "picture" : "logo";
+  return o.hasPicture && (o.userPicked || o.style === "picture") ? "picture" : o.hasPicture && o.style === "soft" ? "soft" : "minimal";
+}
+
 /** Hues for well-known sites. sat < 0.2 = a monochrome brand. */
 const BRANDS: Record<string, [number, number]> = {
   "github.com": [220, 0.08], "gitlab.com": [18, 1], "youtube.com": [0, 1], "youtu.be": [0, 1], "google.com": [217, 0.9],
