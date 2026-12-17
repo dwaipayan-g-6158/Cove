@@ -96,6 +96,20 @@ export function keepPictureOnRetake(patch: DialPatch, current: { thumbnailSource
   return rest;
 }
 
+type PictureFields = { thumbnailUrl?: string | null; thumbnailSource?: string | null };
+
+/**
+ * Pure: a refresh decides its picture from the tile as it was when the run started, then spends seconds on the page and
+ * the screenshot. If the picture changed in that time (the user uploaded one, set an image link, captured a page, or
+ * another run finished first) the new picture is dropped from the patch; every other field still applies.
+ */
+export function keepPictureChosenMeanwhile(patch: DialPatch, started: PictureFields, current: PictureFields): DialPatch {
+  const same = (started.thumbnailUrl ?? null) === (current.thumbnailUrl ?? null) && (started.thumbnailSource ?? null) === (current.thumbnailSource ?? null);
+  if (same) return patch;
+  const { thumbnailUrl: _url, thumbnailSource: _source, ...rest } = patch;
+  return rest;
+}
+
 /** The fields a user can edit while enrichment runs. */
 type UserEditable = Pick<Dial, "title" | "titleLocked" | "description" | "tags" | "category" | "contentType">;
 
@@ -270,7 +284,8 @@ export async function enrichDial(dialId: string, opts: EnrichOptions = FULL, sta
     // Re-read right before writing: edits the user made while this ran win over the derived values.
     const current = await dialsRepo.byIdAny(st, dialId);
     if (!current) return;
-    await dialsRepo.update(st, dialId, keepPictureOnRetake(keepUserEdits(start ?? dial, current, patch), current, !!opts.keepUserPicture));
+    const write = keepPictureChosenMeanwhile(keepUserEdits(start ?? dial, current, patch), dial, current);
+    await dialsRepo.update(st, dialId, keepPictureOnRetake(write, current, !!opts.keepUserPicture));
   } catch (err) {
     logger.error({ err, dialId }, "Enrichment failed");
     await dialsRepo.update(st, dialId, { enrichmentStatus: "failed", faviconUrl: dial.faviconUrl ?? faviconFallback(domainOf(dial.url)) });
