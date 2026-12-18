@@ -196,7 +196,15 @@ fn current_server(app: &AppHandle) -> Option<String> {
 fn current_shortcut(app: &AppHandle) -> String {
     let state = app.state::<AppState>();
     let saved = state.config.lock().unwrap().shortcut.clone();
-    saved.unwrap_or_else(|| DEFAULT_SHORTCUT.to_string())
+    effective_shortcut(saved.as_deref(), cfg!(target_os = "macos"))
+}
+
+/// The saved shortcut, unless macOS keeps it for itself (an older build accepted ⌘Q): then the default.
+fn effective_shortcut(saved: Option<&str>, mac: bool) -> String {
+    match saved {
+        Some(s) if !(mac && macos_reserved(s).is_some()) => s.to_string(),
+        _ => DEFAULT_SHORTCUT.to_string(),
+    }
 }
 
 /// "Control+Shift+Space" -> "Ctrl+Shift+Space" (Windows) or "⌃⇧Space" (macOS).
@@ -224,8 +232,12 @@ fn pretty_shortcut(shortcut: &str) -> String {
 }
 
 /// A global shortcut must not swallow ordinary typing: it needs a modifier other than
-/// Shift, unless it is a function key.
+/// Shift, unless it is a function key. On macOS it must not be one the system keeps either.
 fn validate_shortcut(shortcut: &str) -> Result<(), String> {
+    validate_shortcut_on(shortcut, cfg!(target_os = "macos"))
+}
+
+fn validate_shortcut_on(shortcut: &str, mac: bool) -> Result<(), String> {
     let tokens: Vec<&str> = shortcut.split('+').map(str::trim).collect();
     let Some((key, mods)) = tokens.split_last() else {
         return Err("Press a key combination.".into());
@@ -237,7 +249,45 @@ fn validate_shortcut(shortcut: &str) -> Result<(), String> {
     if !function_key && only_shift {
         return Err("Include Ctrl, Alt or Cmd so the shortcut doesn't clash with typing.".into());
     }
-    Ok(())
+    match reserved_message(shortcut) {
+        Some(msg) if mac => Err(msg),
+        _ => Ok(()),
+    }
+}
+
+/// What macOS itself does with a shortcut it keeps for the system. A global shortcut on one of these
+/// would take it over in every app (Quit, Hide ...) or never fire. Matched as modifiers plus key,
+/// whatever the order, case or alias, so a hand-edited cove.json is caught too.
+fn macos_reserved(shortcut: &str) -> Option<&'static str> {
+    let tokens: Vec<String> = shortcut.split('+').map(|t| t.trim().to_ascii_lowercase()).collect();
+    let (key, mods) = tokens.split_last()?;
+    let (mut cmd, mut ctrl, mut alt, mut shift) = (false, false, false, false);
+    for m in mods {
+        match m.as_str() {
+            "super" | "command" | "cmd" | "commandorcontrol" | "commandorctrl" | "cmdorctrl" | "cmdorcontrol" => cmd = true,
+            "control" | "ctrl" => ctrl = true,
+            "alt" | "option" => alt = true,
+            "shift" => shift = true,
+            _ => return None,
+        }
+    }
+    let key = key.strip_prefix("key").filter(|k| k.len() == 1).unwrap_or(key.as_str());
+    match (cmd, ctrl, alt, shift, key) {
+        (true, false, false, false, "q") => Some("Quit"),
+        (true, false, false, false, "w") => Some("Close window"),
+        (true, false, false, false, "h") => Some("Hide"),
+        (true, false, false, false, "m") => Some("Minimize"),
+        (true, false, false, false, "tab") => Some("App switcher"),
+        (true, false, false, false, "space") => Some("Spotlight"),
+        (true, false, true, false, "escape" | "esc") => Some("Force Quit"),
+        (true, true, false, false, "q") => Some("Lock Screen"),
+        _ => None,
+    }
+}
+
+fn reserved_message(shortcut: &str) -> Option<String> {
+    macos_reserved(shortcut)
+        .map(|what| format!("{} is macOS's {what} shortcut. Try ⌥Space or ⌃Space.", pretty_shortcut(shortcut)))
 }
 
 /// Makes the registered global shortcut match the config (none while paused).
@@ -965,6 +1015,50 @@ mod tests {
         assert!(validate_shortcut("Super+Digit1").is_ok());
         assert!(validate_shortcut("F9").is_ok());
         assert!(validate_shortcut("Shift+F12").is_ok());
+    }
+
+    #[test]
+    fn macos_keeps_its_system_shortcuts() {
+        for s in ["Super+Q", "Super+W", "Super+H", "Super+M", "Super+Tab", "Super+Space", "Alt+Super+Escape", "Control+Super+Q"] {
+            assert!(macos_reserved(s).is_some(), "{s} is a macOS system shortcut");
+        }
+        // Order, case and aliases don't matter: the recorder writes Control, Alt, Shift, Super; a hand-edited cove.json may not.
+        for s in ["super+q", "Command+KeyQ", "CmdOrCtrl+Q", "Super+Alt+Escape", "Super+Alt+Esc", "Super+Control+Q", "Cmd+tab"] {
+            assert!(macos_reserved(s).is_some(), "{s} is a macOS system shortcut");
+        }
+        for s in ["Alt+Space", "Control+Space", "Control+Q", "Alt+Q", "Super+Alt+Q", "Super+Digit1", "Control+Shift+K", "Super+Shift+K", "F9"] {
+            assert!(macos_reserved(s).is_none(), "{s} is free");
+        }
+    }
+
+    #[test]
+    fn reserved_message_names_the_combo_pressed() {
+        let msg = reserved_message("Super+Q").expect("reserved");
+        assert!(msg.contains(&pretty_shortcut("Super+Q")), "{msg}");
+        assert!(msg.contains("Quit"), "{msg}");
+        let msg = reserved_message("Super+Tab").expect("reserved");
+        assert!(msg.contains(&pretty_shortcut("Super+Tab")), "{msg}");
+        assert!(reserved_message("Alt+Space").is_none());
+    }
+
+    #[test]
+    fn only_macos_refuses_a_system_shortcut() {
+        assert!(validate_shortcut_on("Super+Q", true).is_err());
+        assert!(validate_shortcut_on("Super+Tab", true).is_err());
+        assert!(validate_shortcut_on("Alt+Space", true).is_ok());
+        assert!(validate_shortcut_on("Super+Digit1", true).is_ok());
+        assert!(validate_shortcut_on("Super+Q", false).is_ok());
+        // the typing-clash rule still applies on both
+        assert!(validate_shortcut_on("Shift+K", true).is_err());
+        assert!(validate_shortcut_on("Shift+K", false).is_err());
+    }
+
+    #[test]
+    fn a_saved_reserved_shortcut_falls_back_to_the_default_on_macos() {
+        assert_eq!(effective_shortcut(None, true), DEFAULT_SHORTCUT);
+        assert_eq!(effective_shortcut(Some("Super+Q"), true), DEFAULT_SHORTCUT);
+        assert_eq!(effective_shortcut(Some("Control+Shift+K"), true), "Control+Shift+K");
+        assert_eq!(effective_shortcut(Some("Super+Q"), false), "Super+Q");
     }
 
     #[test]
