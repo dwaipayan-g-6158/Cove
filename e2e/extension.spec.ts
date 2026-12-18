@@ -169,6 +169,34 @@ test("Focus Mode blocked page loads nothing from outside the extension", async (
   await page.close();
 });
 
+// WCAG contrast of an element's text/icon colour against the glass card (--glass-strong) it sits on, laid over the wallpaper.
+async function glassContrast(page: Page, selector: string): Promise<number> {
+  return page.evaluate((sel) => {
+    const parse = (c: string): [number, number, number, number] => {
+      const n = (c.match(/-?[\d.]+%?/g) ?? []).map((v) => (v.endsWith("%") ? parseFloat(v) / 100 : parseFloat(v)));
+      if (c.startsWith("color(")) return [n[0] * 255, n[1] * 255, n[2] * 255, n[3] ?? 1];
+      return [n[0], n[1], n[2], n[3] ?? 1];
+    };
+    const lum = ([r, g, b]: number[]) => {
+      const l = [r, g, b].map((v) => {
+        const s = v / 255;
+        return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2];
+    };
+    const probe = document.createElement("div");
+    probe.style.background = "var(--glass-strong)";
+    document.body.append(probe);
+    const glass = parse(getComputedStyle(probe).backgroundColor);
+    probe.remove();
+    const wall = parse(getComputedStyle(document.getElementById("bg")!).backgroundColor);
+    const bg = [0, 1, 2].map((i) => glass[i] * glass[3] + wall[i] * (1 - glass[3]));
+    const fg = parse(getComputedStyle(document.querySelector(sel)!).color);
+    const [hi, lo] = [lum(fg), lum(bg)].sort((a, b) => b - a);
+    return (hi + 0.05) / (lo + 0.05);
+  }, selector);
+}
+
 test.describe("connected", () => {
   let nt: Page;
 
@@ -611,6 +639,43 @@ test.describe("connected", () => {
       await expect(nt.locator('#bg[data-scene="mist"]')).toHaveCount(1);
       await expect(nt.locator("#bg > .layer")).toHaveCount(3);
     } finally {
+      await resetPrefs();
+    }
+  });
+
+  test("new tab: a light theme over a dark wallpaper keeps its icons visible", async () => {
+    // Paper (light) has a near-black accent. On a dark wallpaper the glass cards turn dark, so an accent taken
+    // from the light palette would vanish into them: the menu, search and Manage icons all use it.
+    const before = await api<{ themeId: string; themeMode: string; accent: string }>("/settings");
+    try {
+      await api("/settings", { method: "PATCH", body: JSON.stringify({ themeId: "paper", themeMode: "light", accent: "theme" }) });
+      await store(nt, { ntPrefs: { background: { kind: "sample" } } });
+      await nt.reload();
+      await expect(tiles(nt)).toHaveCount(SEED.length, { timeout: 15_000 });
+      await expect(nt.locator("html")).toHaveClass(/on-photo/);
+      await expect(nt.locator("html")).not.toHaveClass(/dark/);
+      for (const sel of [".search .ico", ".menu .tile-ico", ".tab.manage"]) {
+        await expect.poll(() => glassContrast(nt, sel), `${sel} against the glass`).toBeGreaterThanOrEqual(3);
+      }
+    } finally {
+      await api("/settings", { method: "PATCH", body: JSON.stringify({ themeId: before.themeId, themeMode: before.themeMode, accent: before.accent }) }).catch(() => {});
+      await resetPrefs();
+    }
+  });
+
+  test("new tab: a picked accent still wins over a dark wallpaper", async () => {
+    const before = await api<{ themeId: string; themeMode: string; accent: string }>("/settings");
+    try {
+      await api("/settings", { method: "PATCH", body: JSON.stringify({ themeId: "paper", themeMode: "light", accent: "coral" }) });
+      await store(nt, { ntPrefs: { background: { kind: "sample" } } });
+      await nt.reload();
+      await expect(tiles(nt)).toHaveCount(SEED.length, { timeout: 15_000 });
+      await expect(nt.locator("html")).toHaveClass(/on-photo/);
+      await expect(nt.locator(".search .ico")).toHaveCSS("color", "rgb(201, 64, 79)"); // coral
+      // The text on the accent (the open-tab badge) keeps the light theme's colour: the dark palette's would be near-black on coral.
+      expect(await nt.evaluate(() => document.documentElement.style.getPropertyValue("--primary-ink"))).toBe("#FFFDF8");
+    } finally {
+      await api("/settings", { method: "PATCH", body: JSON.stringify({ themeId: before.themeId, themeMode: before.themeMode, accent: before.accent }) }).catch(() => {});
       await resetPrefs();
     }
   });
