@@ -5,6 +5,8 @@
 // they open in the default browser. The Spotlight window can be hidden/configured.
 // In a normal browser tab every function falls back to plain web behaviour.
 
+import { currentBrowserEnv, handOffToSafari, safariHandoffUrl, windowHooks } from "./systemBrowser";
+
 type TauriInternals = { invoke: (cmd: string, args?: Record<string, unknown>) => Promise<unknown> };
 
 function tauri(): TauriInternals | null {
@@ -16,11 +18,16 @@ function tauri(): TauriInternals | null {
 /** True when running inside the Cove desktop app (Windows / macOS). */
 export const isDesktop = (): boolean => tauri() !== null;
 
-/** Open a URL. Desktop: default browser, new tab in the active window. Web: new tab. */
+/** Open a URL. Desktop: default browser, new tab in the active window. Installed iPhone/iPad app: Safari. Web: new tab. */
 export async function openExternal(url: string): Promise<void> {
   const t = tauri();
   if (t) {
     await t.invoke("open_in_browser", { url });
+    return;
+  }
+  const toSafari = safariHandoffUrl(url, currentBrowserEnv());
+  if (toSafari) {
+    handOffToSafari(toSafari, () => window.open(url, "_blank", "noopener,noreferrer"), windowHooks);
     return;
   }
   window.open(url, "_blank", "noopener,noreferrer");
