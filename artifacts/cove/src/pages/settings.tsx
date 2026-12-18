@@ -17,7 +17,6 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Slider } from "@/components/ui/slider";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Confirm, CoveMark, DIAL_STYLES, JobProgress, PageHeader, RowSkeletons, isJobActive, useJobPoll, type DialStyle } from "@/components/common";
 import { MODES, ThemeSwatch } from "@/components/theme-switcher";
 import { useAppearance, loadFont } from "@/lib/appearance";
