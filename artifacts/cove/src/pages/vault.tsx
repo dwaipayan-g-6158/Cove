@@ -7,6 +7,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { ErrorState, Favicon, PageHeader, Pill, RowSkeletons, StatCard } from "@/components/common";
 import { ago } from "@/lib/cove";
+import { openLinkInSafariApp } from "@/lib/desktop";
 import { cn } from "@/lib/utils";
 import { arrangeLibrary, initialsOf, type GroupSection } from "@/lib/vault-library";
 
@@ -85,7 +86,7 @@ function Avatar({ name, email, size = "sm" }: { name: string | null; email: stri
 
 function LibraryRow({ d }: { d: Dial }) {
   return (
-    <a href={d.url} target="_blank" rel="noopener noreferrer" className="group/row flex items-center gap-3 border-b border-border/50 px-4 py-2.5 text-sm transition-colors last:border-0 hover:bg-primary/5 focus-visible:bg-primary/5 focus-visible:outline-none" data-testid={`row-vault-library-dial-${d.id}`}>
+    <a href={d.url} target="_blank" rel="noopener noreferrer" onClick={(e) => openLinkInSafariApp(e, d.url)} className="group/row flex items-center gap-3 border-b border-border/50 px-4 py-2.5 text-sm transition-colors last:border-0 hover:bg-primary/5 focus-visible:bg-primary/5 focus-visible:outline-none" data-testid={`row-vault-library-dial-${d.id}`}>
       <Favicon url={d.faviconUrl} domain={d.domain} className="h-4 w-4 shrink-0" />
       <div className="min-w-0 flex-1">
         <div className="truncate font-medium transition-colors group-hover/row:text-primary">{d.title || d.url}</div>
@@ -256,7 +257,7 @@ function VaultEveryonePanel() {
             <div key={b.id} className="flex items-center gap-3 border-b border-border/50 px-4 py-3 text-sm last:border-0" data-testid={`row-vault-bookmark-${b.id}`}>
               <Favicon url={b.faviconUrl} domain={b.domain} className="h-4 w-4 shrink-0" />
               <div className="min-w-0 flex-1">
-                <a href={b.url} target="_blank" rel="noopener noreferrer" className="block truncate font-medium hover:text-primary">{b.title || b.url}</a>
+                <a href={b.url} target="_blank" rel="noopener noreferrer" onClick={(e) => openLinkInSafariApp(e, b.url)} className="block truncate font-medium hover:text-primary">{b.title || b.url}</a>
                 <div className="truncate text-xs text-muted-foreground">{b.domain}{b.groupName ? ` · ${b.groupName}` : ""}</div>
               </div>
               {b.ownerEmail

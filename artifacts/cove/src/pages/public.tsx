@@ -5,6 +5,7 @@ import { useSignOut } from "@/lib/auth";
 import { useGetSharedGroup, getGetSharedGroupQueryKey } from "@workspace/api-client-react";
 import { CoveMark, CoveWordmark, Favicon, Thumb } from "@/components/common";
 import { BASE } from "@/lib/cove";
+import { openLinkInSafariApp } from "@/lib/desktop";
 import { AuthCard, AuthFrame } from "@/components/auth-card";
 import { Button } from "@/components/ui/button";
 
@@ -114,7 +115,7 @@ export function SharedGroupPage() {
           </div>
           <div className="dial-grid" style={{ ["--cols" as string]: 5 }}>
             {data.dials.map((d, i) => (
-              <motion.a key={d.url + i} href={d.url} target="_blank" rel="noopener noreferrer" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0, transition: { delay: i * 0.03 } }} className="group block" data-testid={`shared-dial-${i}`}>
+              <motion.a key={d.url + i} href={d.url} target="_blank" rel="noopener noreferrer" onClick={(e) => openLinkInSafariApp(e, d.url)} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0, transition: { delay: i * 0.03 } }} className="group block" data-testid={`shared-dial-${i}`}>
                 <div className="overflow-hidden rounded-2xl shadow-sm ring-1 ring-border/60 transition group-hover:-translate-y-1 group-hover:shadow-lg"><Thumb thumbnailUrl={d.thumbnailUrl} faviconUrl={d.faviconUrl} title={d.title} domain={d.domain} className="aspect-[16/10] w-full" /></div>
                 <div className="mt-2 flex items-center gap-1.5 px-1"><Favicon url={d.faviconUrl} domain={d.domain} className="h-3.5 w-3.5" /><span className="truncate text-[13px] font-medium">{d.title}</span></div>
               </motion.a>
