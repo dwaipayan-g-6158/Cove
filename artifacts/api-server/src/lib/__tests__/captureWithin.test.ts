@@ -40,7 +40,9 @@ describe("captureWithin", () => {
     const { DeadlineError } = await import("../deadline");
     const first = captureWithin("https://example.com/one", 60_000);
     const second = captureWithin("https://example.com/two", 60_000);
-    assert.ok(await until(() => connections === 1, 3_000), "the first two captures are talking to the browser endpoint");
+    // The first connection waits on a lazy import of puppeteer-core, which takes seconds when the whole suite runs at once. The wait
+    // ends as soon as the endpoint sees the connection; the limit is only a guard against a hang.
+    assert.ok(await until(() => connections === 1, 20_000), "the first two captures are talking to the browser endpoint");
 
     // Both slots are taken: this one queues, then its caller gives up.
     await assert.rejects(captureWithin("https://example.com/three", 300), (e: unknown) => e instanceof DeadlineError);
