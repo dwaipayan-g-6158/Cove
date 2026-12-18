@@ -27,11 +27,11 @@ export interface EnrichOptions {
   layout?: boolean; // read the page layout for the minimal tile when the dial has none yet
   forceLayout?: boolean; // re-read the page layout even if one is stored
   keepUserPicture?: boolean; // Retake all: keep a picture the user chose, and keep a screenshot over a lesser one
-  lowPriority?: boolean; // Retake all: own one-at-a-time lane, so a whole-library run can't hold up links you add meanwhile
+  lowPriority?: boolean; // Retake all, Refresh tile pictures: own one-at-a-time lane, so a whole-library run can't hold up links you add meanwhile
 }
 
-/** Background "Refresh tile pictures": only the layout (and site colour), nothing else changes. */
-export const LAYOUT_ONLY: EnrichOptions = { health: false, layout: true };
+/** Background "Refresh tile pictures": only the layout (and site colour), nothing else changes. Whole-library, so it runs on the slow lane. */
+export const LAYOUT_ONLY: EnrichOptions = { health: false, layout: true, lowPriority: true };
 
 const FULL: EnrichOptions = { metadata: true, thumbnail: true, tags: true, health: true };
 
@@ -325,7 +325,7 @@ function capturedStore(): Store | null {
   }
 }
 
-/** Which lane a run belongs on: only Retake all (lowPriority) is slow enough to need its own. */
+/** Which lane a run belongs on: only whole-library jobs (lowPriority) are slow enough to need their own. */
 export function enrichLane(opts: EnrichOptions): "main" | "background" {
   return opts.lowPriority ? "background" : "main";
 }
