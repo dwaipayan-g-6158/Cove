@@ -60,12 +60,19 @@ function toast(text, action, ms = 3200) {
 
 // ------------------------------------------------------------ theme + background
 
+// The theme's colours, then the accent the user picked, if any. Runs again when the background changes:
+// over a dark picture a light theme takes its dark palette's accent (see applyTheme), unless the user picked one.
+function paintTheme() {
+  if (!settings) return;
+  const accent = settings.accent === "theme" ? null : ACCENTS[settings.accent] || (/^#[0-9a-f]{6}$/i.test(settings.accent || "") ? settings.accent : null);
+  applyTheme(settings, root, { onPhoto: !accent && root.classList.contains("on-photo") });
+  if (accent) root.style.setProperty("--primary", accent);
+}
+
 function applySettings(s) {
   if (!s) return;
   settings = s;
-  applyTheme(s);
-  const accent = s.accent === "theme" ? null : ACCENTS[s.accent] || (/^#[0-9a-f]{6}$/i.test(s.accent || "") ? s.accent : null);
-  if (accent) root.style.setProperty("--primary", accent);
+  paintTheme();
   const iconSrc = iconUri(s);
   document.querySelectorAll("img.mark").forEach((m) => { m.src = iconSrc; });
   $("grid").style.setProperty("--cols", String(Math.min(Math.max(Number(s.columns) || 6, 2), 10)));
@@ -168,6 +175,7 @@ async function applyBackground(p) {
   root.style.backgroundColor = !custom ? "" : b.kind === "solid" ? b.color || "#12303a" : b.kind === "sample" || b.kind === "calm" ? bg.style.backgroundColor : "#000";
   root.classList.toggle("custom-bg", custom);
   root.classList.toggle("on-photo", onPhoto);
+  paintTheme();
 }
 
 // ------------------------------------------------------------ clock + greeting
