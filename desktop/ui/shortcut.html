@@ -103,6 +103,14 @@ const bridge = window.__TAURI_INTERNALS__;
       return ok.includes(code) ? code : null;
     }
 
+    // Combinations macOS keeps for itself (mirrors macos_reserved in lib.rs, which is the check that counts).
+    // mods are in the order this recorder writes them: Control, Alt, Shift, Super.
+    const MAC_RESERVED = {
+      "Super": { Q: "Quit", W: "Close window", H: "Hide", M: "Minimize", Tab: "App switcher", Space: "Spotlight" },
+      "Alt+Super": { Escape: "Force Quit" },
+      "Control+Super": { Q: "Lock Screen" },
+    };
+
     function setStatus(text, kind) {
       $("status").textContent = text || "";
       $("status").className = "status" + (kind ? " " + kind : "");
@@ -131,6 +139,14 @@ const bridge = window.__TAURI_INTERNALS__;
       const isFn = /^F\d+$/.test(key);
       if (!isFn && (mods.length === 0 || (mods.length === 1 && mods[0] === "Shift"))) {
         setStatus("Add Ctrl, Alt" + (isMac ? ", Option or Cmd" : "") + " so the shortcut doesn't clash with typing.", "error");
+        showCapture(pretty([...mods, key].join("+")), false);
+        recorded = null;
+        $("save").disabled = true;
+        return;
+      }
+      const taken = isMac ? MAC_RESERVED[mods.join("+")]?.[key] : null;
+      if (taken) {
+        setStatus(pretty([...mods, key].join("+")) + " is macOS's " + taken + " shortcut. Try ⌥Space or ⌃Space.", "error");
         showCapture(pretty([...mods, key].join("+")), false);
         recorded = null;
         $("save").disabled = true;
