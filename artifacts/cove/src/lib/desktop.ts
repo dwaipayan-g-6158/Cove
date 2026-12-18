@@ -33,6 +33,16 @@ export async function openExternal(url: string): Promise<void> {
   window.open(url, "_blank", "noopener,noreferrer");
 }
 
+/**
+ * onClick for a plain <a target="_blank"> to another site. In an installed iPhone/iPad app it opens the link in
+ * Safari like a tile does; everywhere else the link is left to behave as it always did.
+ */
+export function openLinkInSafariApp(e: { preventDefault(): void }, url: string): void {
+  if (!safariHandoffUrl(url, currentBrowserEnv())) return;
+  e.preventDefault();
+  void openExternal(url);
+}
+
 /** Hide the floating Spotlight window (desktop only; no-op on the web). */
 export async function hideSpotlight(): Promise<void> {
   const t = tauri();
