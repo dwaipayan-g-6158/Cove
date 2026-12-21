@@ -275,10 +275,10 @@ export function havenMarkSvg(mark: string, pearl: string): string {
 
 export const SQUIRCLE_PATH = "M50 0C9.8 0 0 9.8 0 50s9.8 50 50 50 50-9.8 50-50S90.2 0 50 0Z";
 
-/** Full app icon (squircle + gradient + mark) as a standalone SVG document. */
-export function appIconSvg(p: IconPalette = BRAND_ICON, opts: { markScale?: number; size?: number } = {}): string {
+/** Full app icon (squircle + gradient + mark) as a standalone SVG document. `bleed` fills the whole square with no squircle, for icons the OS masks itself (iOS home screen, Android maskable). */
+export function appIconSvg(p: IconPalette = BRAND_ICON, opts: { markScale?: number; size?: number; bleed?: boolean } = {}): string {
   const s = opts.markScale ?? 0.62;
   const off = (100 - s * 100) / 2;
   const size = opts.size ? ` width="${opts.size}" height="${opts.size}"` : "";
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"${size}><defs><linearGradient id="g" x1="15" y1="0" x2="85" y2="100" gradientUnits="userSpaceOnUse"><stop stop-color="${p.from}"/><stop offset="1" stop-color="${p.to}"/></linearGradient><linearGradient id="h" x1="50" y1="0" x2="50" y2="55" gradientUnits="userSpaceOnUse"><stop stop-color="#fff" stop-opacity=".26"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><clipPath id="c"><path d="${SQUIRCLE_PATH}"/></clipPath></defs><g clip-path="url(#c)"><rect width="100" height="100" fill="url(#g)"/><rect width="100" height="55" fill="url(#h)"/></g><svg x="${off}" y="${off}" width="${s * 100}" height="${s * 100}" viewBox="0 0 100 100">${havenMarkSvg(p.mark, p.pearl)}</svg></svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"${size}><defs><linearGradient id="g" x1="15" y1="0" x2="85" y2="100" gradientUnits="userSpaceOnUse"><stop stop-color="${p.from}"/><stop offset="1" stop-color="${p.to}"/></linearGradient><linearGradient id="h" x1="50" y1="0" x2="50" y2="55" gradientUnits="userSpaceOnUse"><stop stop-color="#fff" stop-opacity=".26"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><clipPath id="c"><path d="${SQUIRCLE_PATH}"/></clipPath></defs><g${opts.bleed ? "" : ` clip-path="url(#c)"`}><rect width="100" height="100" fill="url(#g)"/><rect width="100" height="55" fill="url(#h)"/></g><svg x="${off}" y="${off}" width="${s * 100}" height="${s * 100}" viewBox="0 0 100 100">${havenMarkSvg(p.mark, p.pearl)}</svg></svg>`;
 }

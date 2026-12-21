@@ -110,20 +110,20 @@ async function icns() {
 fs.writeFileSync(path.join(root, tauri, "icon.icns"), await icns());
 console.log("wrote desktop icons (png, ico, icns)");
 
-await write("artifacts/cove/public/apple-touch-icon.png", 180);
 await write("artifacts/cove/public/icon-512.png", 512);
 await write("artifacts/cove/public/icon-192.png", 192);
 
-// Maskable PWA icon: full-bleed square (the OS applies its own mask), mark inside the 80% safe zone.
-{
-  const size = 512;
-  const p = BRAND_ICON;
-  const markSvg = appIconSvg(p, { markScale: 0.5 }).match(/<svg x=[\s\S]*<\/svg><\/svg>$/)[0].replace(/<\/svg>$/, "");
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="${size}" height="${size}"><defs><linearGradient id="g" x1="15" y1="0" x2="85" y2="100" gradientUnits="userSpaceOnUse"><stop stop-color="${p.from}"/><stop offset="1" stop-color="${p.to}"/></linearGradient></defs><rect width="100" height="100" fill="url(#g)"/>${markSvg}</svg>`;
+// Full-bleed, fully opaque squares: the OS applies its own mask, so any transparent corner would show up
+// as a white fringe (iOS fills it white) or a halo (Android). The Android one keeps the mark smaller so it
+// sits inside the adaptive-icon safe zone (the central 66%, which a circular mask shows) with room to spare.
+async function bleedPng(size, markScale) {
+  const svg = appIconSvg(BRAND_ICON, { markScale, bleed: true }).replace("<svg ", `<svg width="${size}" height="${size}" `);
   await page.setViewportSize({ width: size, height: size });
   await page.setContent(`<html><body style="margin:0">${svg}</body></html>`);
-  fs.writeFileSync(path.join(root, "artifacts/cove/public/icon-maskable-512.png"), await page.screenshot({ clip: { x: 0, y: 0, width: size, height: size } }));
+  return page.screenshot({ clip: { x: 0, y: 0, width: size, height: size } });
 }
+fs.writeFileSync(path.join(root, "artifacts/cove/public/apple-touch-icon.png"), await bleedPng(180, 0.7));
+fs.writeFileSync(path.join(root, "artifacts/cove/public/icon-maskable-512.png"), await bleedPng(512, 0.64));
 console.log("wrote web icons");
 
 await browser.close();
