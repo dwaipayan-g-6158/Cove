@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Icon } from "@iconify/react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   DndContext, PointerSensor, KeyboardSensor, closestCenter, pointerWithin, useSensor, useSensors,
-  type CollisionDetection, type DragEndEvent, type DragStartEvent,
+  DragOverlay, type CollisionDetection, type DragEndEvent, type DragStartEvent,
 } from "@dnd-kit/core";
 import {
   SortableContext, arrayMove, horizontalListSortingStrategy, rectSortingStrategy, verticalListSortingStrategy, useSortable, sortableKeyboardCoordinates,
@@ -120,11 +121,30 @@ function TileMenu({ d, onOpen, onAction }: { d: Dial; onOpen: (d: Dial) => void;
   );
 }
 
+/** How the dragged tile looks in the grid or list: a faded outline marking where it will land. */
+const DROP_SLOT = "cursor-grabbing opacity-40 outline-dashed outline-2 outline-primary";
+
+/** The copy of a tile that follows the pointer while it is dragged. */
+function DragPreview({ d, density }: { d: Dial; density: Density }) {
+  const { settings } = useAppearance();
+  return (
+    <div className="glass-strong cursor-grabbing overflow-hidden rounded-xl border border-border shadow-2xl" data-testid="drag-preview">
+      {density !== "list" && <DialFace style={settings?.dialStyle ?? "flip"} thumbnailUrl={d.thumbnailUrl} faviconUrl={d.faviconUrl} title={d.title} domain={d.domain} contentType={d.contentType} source={d.thumbnailSource} siteColor={d.siteColor} siteDark={d.siteDark} url={d.url} siteLayout={d.siteLayout} pending={false} className="aspect-[16/10] w-full" />}
+      {(density === "list" || (settings?.showTitles ?? true)) && (
+        <div className="flex items-center gap-2 px-3 py-2">
+          <Favicon url={d.faviconUrl} domain={d.domain} className="h-4 w-4 shrink-0 rounded" />
+          <span className="truncate text-[13px] font-medium">{d.title}</span>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ListRow({ d, idx, selecting, selected, draggable, onOpen, onToggle, onAction }: TileProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: d.id, disabled: !draggable });
   const pending = d.enrichmentStatus === "pending" || d.enrichmentStatus === "processing";
   return (
-    <div ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition, zIndex: isDragging ? 30 : undefined }}>
+    <div ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }}>
       <ContextMenu>
         <ContextMenuTrigger asChild>
           <button
@@ -133,7 +153,7 @@ function ListRow({ d, idx, selecting, selected, draggable, onOpen, onToggle, onA
             data-tile={idx}
             onClick={(e) => (selecting || e.shiftKey || e.metaKey ? onToggle(d.id) : onOpen(d))}
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); onOpen(d); } listeners?.onKeyDown?.(e); }}
-            className={cn("glass group flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left outline-none transition hover:bg-card/90 focus-visible:ring-2 focus-visible:ring-ring", selected && "ring-2 ring-primary", isDragging && "shadow-xl")}
+            className={cn("glass group flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left outline-none transition hover:bg-card/90 focus-visible:ring-2 focus-visible:ring-ring", selected && "ring-2 ring-primary", isDragging && DROP_SLOT)}
             data-testid={`tile-dial-${d.id}`}
           >
             {idx < 9 && <kbd className="hidden w-4 shrink-0 text-center font-mono text-[10px] text-muted-foreground/70 md:block">{idx + 1}</kbd>}
@@ -188,7 +208,7 @@ function DialTile(props: TileProps) {
 }
 
 function GridTile({ d, idx, showTitles, selecting, selected, draggable, density, onOpen, onToggle, onAction }: TileProps) {
-  const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: d.id, disabled: !draggable });
+  const { attributes, listeners, setNodeRef, transform, transition, isDragging, active } = useSortable({ id: d.id, disabled: !draggable });
   const pending = d.enrichmentStatus === "pending" || d.enrichmentStatus === "processing";
   const { settings } = useAppearance();
   const dialStyle: DialStyle = settings?.dialStyle ?? "flip";
@@ -220,14 +240,14 @@ function GridTile({ d, idx, showTitles, selecting, selected, draggable, density,
   const face = (cls: string) => <DialFace style={dialStyle} thumbnailUrl={d.thumbnailUrl} faviconUrl={d.faviconUrl} title={d.title} domain={d.domain} contentType={d.contentType} source={d.thumbnailSource} siteColor={d.siteColor} siteDark={d.siteDark} url={d.url} siteLayout={d.siteLayout} pending={pending} className={cls} />;
   return (
     <motion.div
-      ref={setNodeRef}
       className="dial-cell"
-      layout={!isDragging}
+      // Off during a drag: dnd-kit moves the tiles then, and two animations on the same move make them jump.
+      layout={!active}
       initial={{ opacity: 0, y: 14, scale: 0.97 }}
       animate={{ opacity: 1, y: 0, scale: 1, transition: { delay: Math.min(idx * 0.025, 0.4), type: "spring", stiffness: 260, damping: 26 } }}
       exit={{ opacity: 0, scale: 0.85, transition: { duration: 0.18 } }}
-      style={{ transform: CSS.Transform.toString(transform), transition, zIndex: isDragging ? 30 : undefined }}
     >
+     <div ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }}>
       <ContextMenu>
         <ContextMenuTrigger asChild>
           <button
@@ -242,12 +262,12 @@ function GridTile({ d, idx, showTitles, selecting, selected, draggable, density,
             className={cn(
               "group block w-full text-left outline-none transition-transform duration-200 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background",
               framed ? "rounded-[6px]" : "rounded-2xl",
-              isDragging ? "scale-105 cursor-grabbing" : "hover:-translate-y-1",
+              isDragging ? DROP_SLOT : "hover:-translate-y-1",
             )}
             data-testid={`tile-dial-${d.id}`}
           >
             {framed ? (
-              <div title={d.notes ?? undefined} className={cn("relative rounded-[2px] bg-white px-1 pt-1 shadow-[0_0_0_1px_rgb(0_0_0/0.17)] transition-shadow duration-300 group-hover:shadow-[0_0_0_1px_rgb(0_0_0/0.17),0_8px_20px_-6px_rgb(0_0_0/0.35)]", density === "compact" && "px-[3px] pt-[3px]", !showTitles && "pb-1", selected && "ring-2 ring-primary", isDragging && "shadow-xl")}>
+              <div title={d.notes ?? undefined} className={cn("relative rounded-[2px] bg-white px-1 pt-1 shadow-[0_0_0_1px_rgb(0_0_0/0.17)] transition-shadow duration-300 group-hover:shadow-[0_0_0_1px_rgb(0_0_0/0.17),0_8px_20px_-6px_rgb(0_0_0/0.35)]", density === "compact" && "px-[3px] pt-[3px]", !showTitles && "pb-1", selected && "ring-2 ring-primary")}>
                 <div className="relative overflow-hidden">
                   {face("aspect-video w-full")}
                   {overlays}
@@ -260,7 +280,7 @@ function GridTile({ d, idx, showTitles, selecting, selected, draggable, density,
               </div>
             ) : (
               <>
-                <div title={d.notes ?? undefined} className={cn("tile-shadow relative overflow-hidden rounded-tile border border-border bg-card transition-[box-shadow,transform] duration-300 group-hover:ring-4 group-hover:ring-primary/12", density === "compact" && "rounded-[calc(var(--tile-radius)*0.7)]", selected && "ring-2 ring-primary", isDragging && "shadow-xl")}>
+                <div title={d.notes ?? undefined} className={cn("tile-shadow relative overflow-hidden rounded-tile border border-border bg-card transition-[box-shadow,transform] duration-300 group-hover:ring-4 group-hover:ring-primary/12", density === "compact" && "rounded-[calc(var(--tile-radius)*0.7)]", selected && "ring-2 ring-primary")}>
                   {face(cn("aspect-[16/10] w-full", dialStyle === "classic" && "transition-transform duration-500 group-hover:scale-[1.03]"))}
                   {overlays}
                 </div>
@@ -280,6 +300,7 @@ function GridTile({ d, idx, showTitles, selecting, selected, draggable, density,
         </ContextMenuTrigger>
         <TileMenu d={d} onOpen={onOpen} onAction={onAction} />
       </ContextMenu>
+     </div>
     </motion.div>
   );
 }
@@ -521,16 +542,34 @@ export default function HomePage() {
     }
     return closestCenter({ ...args, droppableContainers: tabs });
   };
-  const onDragStart = (e: DragStartEvent) => setDragKind(isTileId(e.active.id) ? "tile" : "group");
+  const [dragId, setDragId] = useState<string | null>(null);
+  const dragged = dragId ? byId.get(dragId) : undefined;
+  const onDragStart = (e: DragStartEvent) => {
+    setDragKind(isTileId(e.active.id) ? "tile" : "group");
+    if (isTileId(e.active.id)) setDragId(String(e.active.id));
+  };
+  const onDragCancel = () => { setDragKind(null); setDragId(null); };
   const onDragEnd = (e: DragEndEvent) => {
-    setDragKind(null);
+    onDragCancel();
     if (isTileId(e.active.id)) {
       const overId = e.over ? String(e.over.id) : "";
       if (isGroupTabId(overId)) return moveTileToGroup(String(e.active.id), overId.slice(2));
       if (sortMode === "manual") onDialDragEnd(e);
+      else if (overId && overId !== String(e.active.id)) explainFixedOrder();
       return;
     }
     onGroupDragEnd(e);
+  };
+  const explainFixedOrder = () => {
+    toast("Tiles can only be rearranged with manual sorting", {
+      action: {
+        label: "Switch to manual",
+        onClick: () => {
+          qc.setQueryData(getGetSettingsQueryKey(), (o: Settings | undefined) => (o ? { ...o, sortMode: "manual" as const } : o));
+          updateSettings.mutate({ data: { sortMode: "manual" } }, { onError: () => qc.invalidateQueries({ queryKey: getGetSettingsQueryKey() }) });
+        },
+      },
+    });
   };
   const moveTileToGroup = (dialId: string, groupId: string) => {
     const target = visibleGroups.find((g) => g.id === groupId);
@@ -736,7 +775,7 @@ export default function HomePage() {
         </div>
       </div>
 
-      <DndContext sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={() => setDragKind(null)}>
+      <DndContext sensors={sensors} collisionDetection={collision} onDragStart={onDragStart} onDragEnd={onDragEnd} onDragCancel={onDragCancel}>
       {/* Groups */}
       {groupsQ.isLoading ? (
         <div className="mb-8 flex gap-2">{[0, 1, 2].map((i) => <div key={i} className="shimmer h-9 w-28 rounded-full bg-muted" />)}</div>
@@ -834,6 +873,7 @@ export default function HomePage() {
             </div>
           </SortableContext>
       )}
+      {createPortal(<DragOverlay>{dragged && <DragPreview d={dragged} density={density} />}</DragOverlay>, document.body)}
       </DndContext>
       {active && !needsUnlock && dials.length > 0 && (
         <div className="mt-10 hidden flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-muted-foreground md:flex">
