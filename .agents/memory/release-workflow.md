@@ -2,8 +2,4 @@
 
 - Ship changes to **Development** only (build, test, commit, push, deploy to dev).
 - **Never deploy to Production on my own.** The user tests on Development first and explicitly says when to roll to Production.
-- Pending Production rollout (invite removal + @zohocorp.com-only access, up to `7105d04`), once the user gives the go-ahead:
-  1. Check `COVE_SUPERADMIN_EMAILS` in Production: only `@zohocorp.com` addresses or `dwaipayan.g@zohotest.com`. Show the list before changing anything.
-  2. Deploy to Production.
-  3. Smoke-check: `dwaipayan.g@zohotest.com` activated, superadmin can open the vault, gmail refused at join, `/api/invites` 404 when signed in.
-  4. Only after the deploy: drop the `invites` table and the `users.invited_by` column in Production's Data Store (Console, via Playwright). This permanently deletes their data.
+- Invite removal + @zohocorp.com-only access is rolled out. Checked in Production on 2026-12-24: no `invites` table, no `users.invited_by` column, `COVE_SUPERADMIN_EMAILS` has only an @zohocorp.com address. The signed-in smoke checks were not re-run.
