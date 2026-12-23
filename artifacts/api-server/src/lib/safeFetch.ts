@@ -1,3 +1,4 @@
+import { Agent } from "undici";
 import { isPublicHttpUrl } from "./urls";
 
 export class NotPublicError extends Error {
@@ -17,6 +18,10 @@ function safeHost(url: string): string {
 
 const MAX_REDIRECTS = 10;
 
+// Node refuses responses with more than 16 KB of headers. Some real sites send more (gemini.google.com: about
+// 30 KB). Stay on undici 7: an Agent from a newer major does not work with Node 24's built-in fetch.
+const pageAgent = new Agent({ maxHeaderSize: 64 * 1024 });
+
 /**
  * fetch() that follows redirects itself so every hop is checked with isPublicHttpUrl. A public
  * page that redirects to localhost, a home network or a cloud metadata address is refused instead
@@ -30,7 +35,7 @@ export async function fetchPublic(
   let current = url;
   for (let hop = 0; ; hop++) {
     if (!isPublicHttpUrl(current)) throw new NotPublicError(current);
-    const res = await fetch(current, { ...init, redirect: "manual" });
+    const res = await fetch(current, { ...init, redirect: "manual", dispatcher: pageAgent } as RequestInit);
     const location = res.headers.get("location");
     const isRedirect = res.status >= 300 && res.status < 400 && res.status !== 304 && !!location;
     if (!isRedirect) return { res, url: current };
