@@ -200,7 +200,7 @@ export const HEALTH_META: Record<string, { label: string; tone: string; icon: st
   redirected: { label: "Moved", tone: "text-[hsl(42_70%_40%)] dark:text-[hsl(42_80%_62%)] bg-[hsl(42_80%_58%/.14)]", icon: "lucide:corner-down-right", blurb: "Now lives at a different address" },
   broken: { label: "Broken", tone: "text-destructive bg-destructive/10", icon: "lucide:unlink", blurb: "The page is gone or erroring" },
   blocked: { label: "Blocked", tone: "text-dawn bg-dawn/14", icon: "lucide:shield-x", blurb: "The site refused our visit" },
-  unreadable: { label: "Unreadable", tone: "text-[hsl(282_32%_48%)] dark:text-[hsl(280_44%_72%)] bg-[hsl(282_32%_50%/.12)]", icon: "lucide:file-question", blurb: "Loads, but has nothing to read" },
+  unreadable: { label: "Unreadable", tone: "text-[hsl(282_32%_48%)] dark:text-[hsl(280_44%_72%)] bg-[hsl(282_32%_50%/.12)]", icon: "lucide:file-question", blurb: "Cove couldn't read it" },
   timeout: { label: "Timed out", tone: "text-[hsl(214_52%_46%)] dark:text-[hsl(212_70%_70%)] bg-[hsl(214_52%_50%/.12)]", icon: "lucide:hourglass", blurb: "Took too long to answer" },
   unchecked: { label: "Unchecked", tone: "text-muted-foreground bg-muted", icon: "lucide:circle-dashed", blurb: "Not looked at yet" },
 };
