@@ -197,10 +197,11 @@ export function classify(result: FetchResult, meta: PageMeta | null): HealthVerd
     if (/ENOTFOUND|EAI_AGAIN/i.test(e))
       return { status: "broken", note: `The domain ${domainOf(result.requestedUrl)} no longer resolves. The site appears to be gone.` };
     if (/ECONNREFUSED/i.test(e)) return { status: "broken", note: "The server refused the connection." };
-    if (/CERT|SSL|TLS/i.test(e))
+    if (/CERT|SSL|TLS|LEAF_SIGNATURE/i.test(e))
       return { status: "broken", note: "The site's security certificate is invalid or expired, so browsers will warn before opening it." };
     if (/public internet/i.test(e)) return { status: "unreadable", note: "This address points to a private or local network, so Cove can't check it." };
-    return { status: "broken", note: `Cove couldn't connect (${e}).` };
+    // Anything else may be Cove's own limit or a passing fault, so it is not proof that the link is dead.
+    return { status: "unreadable", note: `Cove couldn't read this page (${e}). It may still open in your browser.` };
   }
   const code = result.httpStatus ?? 0;
   const html = (result.html ?? "").slice(0, 200_000).toLowerCase();
