@@ -474,13 +474,10 @@ export default function HomePage() {
   const items = dialsQ.data?.items;
   useEffect(() => { setOrder((items ?? []).map((d) => d.id)); }, [items]);
   const byId = useMemo(() => new Map((items ?? []).map((d) => [d.id, d])), [items]);
-  const [filter, setFilter] = useState("");
   const deleting = usePendingDeletes();
-  const fl = filter.toLowerCase();
   const dials = order
     .map((id) => byId.get(id))
-    .filter((d): d is Dial => !!d && !deleting.has(d.id))
-    .filter((d) => !fl || `${d.title} ${d.domain} ${d.notes ?? ""} ${d.tags.join(" ")}`.toLowerCase().includes(fl));
+    .filter((d): d is Dial => !!d && !deleting.has(d.id));
   const density: Density = (settings?.density as Density | undefined) ?? "comfortable";
 
   const [selecting, setSelecting] = useState(false);
@@ -507,7 +504,7 @@ export default function HomePage() {
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
 
-  const selectGroup = (id: string) => { setActiveId(id); localStorage.setItem(ACTIVE_KEY, String(id)); setSelected(new Set()); setFilter(""); };
+  const selectGroup = (id: string) => { setActiveId(id); localStorage.setItem(ACTIVE_KEY, String(id)); setSelected(new Set()); };
   const toggleSel = (id: string) => { setSelecting(true); setSelected((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; }); };
   const clearSel = () => { setSelecting(false); setSelected(new Set()); };
 
@@ -530,7 +527,7 @@ export default function HomePage() {
     if (isTileId(e.active.id)) {
       const overId = e.over ? String(e.over.id) : "";
       if (isGroupTabId(overId)) return moveTileToGroup(String(e.active.id), overId.slice(2));
-      if (sortMode === "manual" && !filter) onDialDragEnd(e);
+      if (sortMode === "manual") onDialDragEnd(e);
       return;
     }
     onGroupDragEnd(e);
@@ -689,7 +686,7 @@ export default function HomePage() {
   };
 
   const draggable = !selecting;
-  const reorderable = sortMode === "manual" && !filter;
+  const reorderable = sortMode === "manual";
   const cols = Math.min(14, (settings?.columns ?? 5) + (density === "compact" ? 2 : 0));
 
   if (groupsQ.isError) return <ErrorState message="Your groups didn't load. Your links are safe; this is usually a dropped connection." onRetry={() => groupsQ.refetch()} />;
@@ -720,11 +717,11 @@ export default function HomePage() {
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <div className="glass flex items-center gap-2 rounded-full px-3.5 py-2">
-            <Icon icon="lucide:search" className="h-4 w-4 text-muted-foreground" />
-            <input id="page-search" value={filter} onChange={(e) => setFilter(e.target.value)} onKeyDown={(e) => e.key === "Escape" && (e.currentTarget.blur(), setFilter(""))} placeholder="Filter this group" className="w-32 bg-transparent text-sm outline-none placeholder:text-muted-foreground md:w-40" data-testid="input-filter-dials" />
-            <kbd className="rounded border px-1 font-mono text-[10px] text-muted-foreground">/</kbd>
-          </div>
+          <button type="button" onClick={() => window.dispatchEvent(new Event("cove:search"))} className="glass flex items-center gap-2 rounded-full px-3.5 py-2 text-sm text-muted-foreground transition hover:text-foreground" data-testid="button-home-search">
+            <Icon icon="lucide:search" className="h-4 w-4" />
+            <span className="w-32 text-left md:w-40">Search all bookmarks</span>
+            <kbd className="rounded border px-1 font-mono text-[10px]">/</kbd>
+          </button>
           <div className="glass hidden items-center gap-0.5 rounded-full p-1 sm:flex" role="radiogroup" aria-label="Density">
             {DENSITY.map((o) => (
               <button key={o.id} role="radio" aria-checked={density === o.id} title={o.label} onClick={() => setDensity(o.id)} className={cn("grid h-7 w-8 place-items-center rounded-full transition", density === o.id ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")} data-testid={`button-density-${o.id}`}>
@@ -811,7 +808,7 @@ export default function HomePage() {
         <UnlockPanel group={active} onUnlocked={() => setUnlockTick((t) => t + 1)} />
       ) : dialsQ.isError ? (
         <ErrorState message={`“${active?.name}” didn't load. Nothing was lost; try again in a moment.`} onRetry={() => dialsQ.refetch()} />
-      ) : !dialsQ.isLoading && active && dials.length === 0 && !filter ? (
+      ) : !dialsQ.isLoading && active && dials.length === 0 ? (
         <EmptyState
           icon="lucide:link-2"
           title={`${active.name} is empty`}
@@ -826,7 +823,7 @@ export default function HomePage() {
                   {dials.map((d, i) => (
                     <DialTile key={d.id} d={d} idx={i} density={density} showTitles={settings?.showTitles ?? true} selecting={selecting} selected={selected.has(d.id)} draggable={draggable} onOpen={openDial} onToggle={toggleSel} onAction={tileAction} />
                   ))}
-                  {!filter && density !== "list" && (
+                  {density !== "list" && (
                     <motion.button key="add" layout initial={{ opacity: 0 }} animate={{ opacity: 1 }} onClick={() => setAddOpen(true)} className="group flex aspect-[16/10] flex-col items-center justify-center gap-2 rounded-tile border-2 border-dashed border-border text-muted-foreground transition hover:border-primary/50 hover:bg-primary/5 hover:text-primary" data-testid="button-add-tile">
                       <Icon icon="lucide:plus" className="h-6 w-6 transition-transform group-hover:rotate-90" />
                       <span className="text-xs font-medium">Save a link</span>
@@ -838,15 +835,6 @@ export default function HomePage() {
           </SortableContext>
       )}
       </DndContext>
-      {!dialsQ.isLoading && active && !needsUnlock && dials.length === 0 && filter && (
-        <EmptyState
-          className="mt-4"
-          icon="lucide:search-x"
-          title={`Nothing in ${active.name} matches “${filter}”`}
-          body="The filter checks titles, sites, tags and notes in this group only."
-          action={<Button variant="outline" onClick={() => setFilter("")} data-testid="button-clear-filter"><Icon icon="lucide:x" />Clear filter</Button>}
-        />
-      )}
       {active && !needsUnlock && dials.length > 0 && (
         <div className="mt-10 hidden flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-muted-foreground md:flex">
           {([["1–9", "open"], [isMac ? "⌘V" : "Ctrl V", "paste to save"], ["T", "switch theme"], ["?", "all shortcuts"]] as const).map(([k, l]) => (

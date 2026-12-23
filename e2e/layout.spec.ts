@@ -146,7 +146,7 @@ test.describe("wide desktop", () => {
     await page.setViewportSize({ width: 1600, height: 900 });
     await h1Box(page, "/");
     const select = page.getByTestId("button-select-mode");
-    const filter = page.getByTestId("input-filter-dials");
+    const filter = page.getByTestId("button-home-search");
     const density = page.getByRole("radiogroup", { name: "Density" });
     const xs = async () => ({ filter: (await filter.boundingBox())!.x, density: (await density.boundingBox())!.x, select: (await select.boundingBox())!.width });
     const before = await xs();

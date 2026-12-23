@@ -236,8 +236,10 @@ export function AppShell({ children }: { children: ReactNode }) {
         else setSpot(true);
       }
     };
+    const search = () => setSpot(true);
     window.addEventListener("keydown", on);
-    return () => window.removeEventListener("keydown", on);
+    window.addEventListener("cove:search", search);
+    return () => { window.removeEventListener("keydown", on); window.removeEventListener("cove:search", search); };
   }, [setLoc]);
 
   return (
