@@ -20,7 +20,7 @@ const SECTIONS: { title: string; rows: [string[], string][] }[] = [
     title: "Anywhere",
     rows: [
       [[MOD, "K"], "Spotlight: search links, run commands, switch workspace"],
-      [["/"], "Filter the current page"],
+      [["/"], "Search (on Library, filter the page)"],
       [["T"], "Switch theme, light or dark"],
       [["?"], "Show this list"],
       [["Esc"], "Close a dialog or clear the filter"],
