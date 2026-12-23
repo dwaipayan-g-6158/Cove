@@ -130,10 +130,12 @@ function DragPreview({ d, density }: { d: Dial; density: Density }) {
   return (
     <div className="glass-strong cursor-grabbing overflow-hidden rounded-xl border border-border shadow-2xl" data-testid="drag-preview">
       {density !== "list" && <DialFace style={settings?.dialStyle ?? "flip"} thumbnailUrl={d.thumbnailUrl} faviconUrl={d.faviconUrl} title={d.title} domain={d.domain} contentType={d.contentType} source={d.thumbnailSource} siteColor={d.siteColor} siteDark={d.siteDark} url={d.url} siteLayout={d.siteLayout} pending={false} className="aspect-[16/10] w-full" />}
-      <div className="flex items-center gap-2 px-3 py-2">
-        <Favicon url={d.faviconUrl} domain={d.domain} className="h-4 w-4 shrink-0 rounded" />
-        <span className="truncate text-[13px] font-medium">{d.title}</span>
-      </div>
+      {(density === "list" || (settings?.showTitles ?? true)) && (
+        <div className="flex items-center gap-2 px-3 py-2">
+          <Favicon url={d.faviconUrl} domain={d.domain} className="h-4 w-4 shrink-0 rounded" />
+          <span className="truncate text-[13px] font-medium">{d.title}</span>
+        </div>
+      )}
     </div>
   );
 }
