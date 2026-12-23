@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { HomeSearch } from "@/components/home-search";
 import { Icon } from "@iconify/react";
 import { AnimatePresence, motion } from "framer-motion";
 import { useQueryClient } from "@tanstack/react-query";
@@ -756,11 +757,7 @@ export default function HomePage() {
           </h1>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <button type="button" onClick={() => window.dispatchEvent(new Event("cove:search"))} className="glass flex items-center gap-2 rounded-full px-3.5 py-2 text-sm text-muted-foreground transition hover:text-foreground" data-testid="button-home-search">
-            <Icon icon="lucide:search" className="h-4 w-4" />
-            <span className="w-32 text-left md:w-40">Search all bookmarks</span>
-            <kbd className="rounded border px-1 font-mono text-[10px]">/</kbd>
-          </button>
+          <HomeSearch />
           <div className="glass hidden items-center gap-0.5 rounded-full p-1 sm:flex" role="radiogroup" aria-label="Density">
             {DENSITY.map((o) => (
               <button key={o.id} role="radio" aria-checked={density === o.id} title={o.label} onClick={() => setDensity(o.id)} className={cn("grid h-7 w-8 place-items-center rounded-full transition", density === o.id ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")} data-testid={`button-density-${o.id}`}>
